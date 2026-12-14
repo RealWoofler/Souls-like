@@ -47,6 +47,12 @@ const LESSONS = {
   bolt: "polegasz na zwykłych strzałach",
   parry: "odbijasz wszystko tarczą",
 };
+/** Skradzione zaklęcia są zawsze groźniejsze od oryginałów: każde dostaje własną sztuczkę (metody cast_<id>). */
+const STOLEN = {
+  chain: 'Klatka piorunów: zejdź z linii między słupami!',
+  hole: 'Głodna otchłań: zjada strzały i nimi pluje!',
+  meteor: 'Rozbite słońce: uważaj na odłamki!',
+};
 /** W trakcie tych ataków karze zryw uderzeniem w miejsce lądowania. */
 const READS_DASH = ["fists", "rain", "cast", "slam", "spiral"];
 /** W trakcie tych ataków (i między atakami) potrafi uskoczyć przed meteorem. */
@@ -179,7 +185,7 @@ export class Boss {
   }
 
   clearAttacks() {
-    this.endBeam(); this.endVortex(); this.endHook(); this.evade = null;
+    this.endBeam(); this.endVortex(); this.endHook(); this.endNet(); this.evade = null;
     this.waves = []; this.drops = []; this.guarding = false; this.G.player.held = null;
     for (const h of this.hands) { h.lift = 0; h.over = null; }
     for (const g of this.ghosts) g.visible = false;
@@ -406,18 +412,54 @@ export class Boss {
     yield* this[`cast_${this.stolen}`]();
   }
 
+  /** Pioruny zostawiają słupy, a na koniec prąd przeskakuje między nimi po zaznaczonych liniach. */
   *cast_chain() {
-    const { player } = this.G;
-    this.mouthTo = .8; this.last = 'cast';
+    const { player, fx } = this.G, net = this.net = { nodes: [], marks: [] }, spin = Math.random() * TAU;
+    this.mouthTo = .8;
     let prev = null;
     for (let i = 0; i < 7; i++) {
-      const p = this.addDrop(player.pos.x + player.vel.x * .4, player.pos.z + player.vel.z * .4, 2.7, { kind: 'bolt', dur: .8, dmg: 15, prev });
+      // co drugi piorun bije obok gracza, żeby słupy otaczały go z różnych stron
+      const a = spin + i * 2.1, side = i % 2 ? 8 : 0;
+      const p = this.addDrop(player.pos.x + player.vel.x * .4 + Math.sin(a) * side, player.pos.z + player.vel.z * .4 + Math.cos(a) * side, 2.7, { kind: 'bolt', dur: .8, dmg: 15, prev });
       prev = p;
+      if (net.nodes.every((q) => q.distanceTo(p) > 4)) { net.nodes.push(p); this.pillar(p, net, .8); }
       yield* this.wait(.4 * this.tempo, (k, dt) => this.turn(3, dt));
     }
-    this.mouthTo = 0;
-    yield* this.wait(.7);
+    yield* this.wait(.6, (k, dt) => this.turn(3, dt));
+    for (let step = 1; step < Math.max(2, this.phase); step++) { // w fazie III drugie wyładowanie, po innych liniach
+      const lines = net.nodes.slice(step).map((q, i) => [net.nodes[i], q]);
+      net.marks = lines.map(([m, q]) => fx.telegraph(m, { w: 2.4, len: m.distanceTo(q), angle: Math.atan2(q.x - m.x, q.z - m.z), dur: 1, color: [1.5, .25, 1.9] }));
+      play('charge');
+      yield* this.wait(1, (k, dt) => { this.turn(2, dt); for (const n of net.nodes) if (Math.random() < dt * 14) fx.burst({ x: n.x, y: 2.6, z: n.z }, { n: 2, color: TOXIC, speed: 5, size: .4, life: .3 }); });
+      this.discharge(lines);
+      yield* this.wait(.35);
+    }
+    this.mouthTo = 0; this.endNet();
+    yield* this.wait(.5);
   }
+
+  pillar(p, net, delay) {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(.42, 3.4, 5).translate(0, 1.7, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, .35, 2.3) }));
+    m.position.copy(p);
+    this.G.fx.mesh(m, 12, (k, dt, o, e) => {
+      const t = k * 12 - delay; m.visible = t > 0; m.rotation.y += dt * 3;
+      m.scale.set(1, Math.min(1, Math.max(.01, t / .12)), 1);
+      if (this.net !== net && e) this.G.fx.remove(e);
+    });
+  }
+
+  discharge(lines) {
+    const { fx, player } = this.G, P = player.pos; let hit = false;
+    for (const [m, q] of lines) {
+      const dx = q.x - m.x, dz = q.z - m.z, len = Math.hypot(dx, dz), along = ((P.x - m.x) * dx + (P.z - m.z) * dz) / len, off = Math.abs((P.x - m.x) * dz - (P.z - m.z) * dx) / len;
+      for (const [y, w] of [[.6, .13], [1.8, .07]]) fx.lightning(m.clone().setY(y), q.clone().setY(y), TOXIC, .4, w);
+      if (off < 1.2 && along > 0 && along < len && P.y < 2) hit = true;
+    }
+    play('lightning'); fx.shake(.4); fx.light(this.center, 0xff55ff, 260, .3);
+    if (hit) player.hurt(15, null, 16);
+  }
+
+  endNet() { if (this.net) { for (const e of this.net.marks) this.G.fx.remove(e); this.net = null; } }
 
   *cast_hole() {
     const { player, fx, scene } = this.G;
@@ -429,22 +471,30 @@ export class Boss {
     this.endVortex();
     const g = vortexMesh([1.8, .12, .9], [3, .9, 1.3]);
     g.position.copy(p); scene.add(g);
-    this.vortex = { g, t: 0 };
+    this.vortex = { g, t: 0, eaten: 0 };
     play('hole');
     this.mouthTo = 0;
-    yield* this.wait(3); // zaczyna następny atak dopiero, gdy dziura się kończy
+    yield* this.wait(3.8, (k, dt) => this.turn(2, dt)); // zaczyna następny atak dopiero, gdy dziura się kończy i kule odlecą
   }
 
+  /** Dziura wciąga strzały gracza, a przy wybuchu wypluwa je na wszystkie strony. */
   updateVortex(dt) {
-    const h = this.vortex, { player, fx, world } = this.G;
+    const h = this.vortex, { player, fx, world, scene, orbs } = this.G;
     if (!h) return;
     const D = 3.4, p = h.g.position, disk = h.g.userData.disk;
     h.t += dt;
     disk.material.uniforms.uT.value = h.t; disk.rotation.y -= dt * 2.5;
-    const s = Math.min(1, h.t / .3) * Math.min(1, Math.max(.01, (D - h.t) / .2)) * .85;
+    const s = Math.min(1, h.t / .3) * Math.min(1, Math.max(.01, (D - h.t) / .2)) * .85 * (1 + h.eaten * .035);
     h.g.scale.setScalar(Math.max(.01, s));
     world.setLens(p, 1.5 * s, .4);
     if (Math.random() < dt * 60) suction(fx, p, TOXIC, 9);
+    const bolts = this.G.spells.bolts;
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const q = bolts[i].m.position; if (q.distanceTo(p) > 3.4) continue;
+      fx.lightning(q, p, TOXIC, .2, .05); fx.burst(q, { n: 8, color: TOXIC, speed: 6, size: .4, life: .3 });
+      scene.remove(bolts[i].m); bolts.splice(i, 1);
+      if (h.eaten < 8 && ++h.eaten === 1) this.G.hud.number(p, 'Pożarty strzał!', '#ff8adf', true);
+    }
     const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
     if (d < 18 && player.dashT <= 0) { player.pos.x += dx / d * 4.8 * dt; player.pos.z += dz / d * 4.8 * dt; }
     if (d < 1.6 && player.pos.y < 3) player.hurt(14, p);
@@ -453,6 +503,10 @@ export class Boss {
     fx.burst(p, { n: 130, color: TOXIC, speed: 24, size: .5, life: .8 });
     fx.light(p, 0xff44cc, 500, .5); fx.shake(.5); play('boom');
     if (d < 8) player.hurt(24, p, 22);
+    if (this.vortex !== h) return; // odbicie mogło go właśnie ogłuszyć
+    const n = 8 + h.eaten, a0 = Math.random() * TAU;
+    for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; orbs.spawn(p.x + Math.sin(a) * 2, p.y, p.z + Math.cos(a) * 2, Math.sin(a) * 11.5, Math.cos(a) * 11.5, 10); }
+    play('orb');
     this.endVortex();
   }
   endVortex() { if (this.vortex) { this.G.fx.dispose(this.vortex.g); this.vortex = null; this.G.world.setLens(null); } }
@@ -462,9 +516,23 @@ export class Boss {
     this.mouthTo = 1; this.hoverTo = 7; play('roar');
     const p = this.addDrop(player.pos.x + player.vel.x * .3, player.pos.z + player.vel.z * .3, 9, { kind: 'giant', dur: 2.2, dmg: 32 });
     fallingRock(fx, p, 2.2, 2.6); play('fall');
-    yield* this.wait(2.3, (k, dt) => this.turn(2, dt));
+    yield* this.wait(2.25, (k, dt) => this.turn(2, dt));
+    // słońce pęka: odłamki lecą łukiem, na zmianę w gracza i obok niego
+    for (let i = 0; i <= this.phase; i++) {
+      const a = Math.random() * TAU, r = i % 2 ? 6.5 : 0;
+      this.ember(p, this.addDrop(player.pos.x + player.vel.x * .45 + Math.sin(a) * r, player.pos.z + player.vel.z * .45 + Math.cos(a) * r, 3.3, { kind: 'ember', dur: 1.15, dmg: 14 }), 1.15);
+      yield* this.wait(.38, (k, dt) => this.turn(2, dt));
+    }
     this.mouthTo = 0; this.hoverTo = 5.2;
-    yield* this.wait(.8);
+    yield* this.wait(1);
+  }
+
+  ember(from, to, dur) {
+    const { fx } = this.G, m = new THREE.Mesh(new THREE.DodecahedronGeometry(1), toon({ color: 0x3a2420, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true }));
+    fx.mesh(m, dur, (k, dt) => {
+      m.position.lerpVectors(from, to, k); m.position.y = .8 + 13 * 4 * k * (1 - k); m.rotation.x += dt * 8;
+      if (dt) fx.burst(m.position, { n: 4, color: ORANGE, speed: 2, size: .8, life: .45 });
+    });
   }
 
   // ---------- pomocnicze
@@ -504,7 +572,7 @@ export class Boss {
       return;
     }
     const spell = SPELLS.find((s) => s.id === this.stolen);
-    this.G.hud.attack(name === 'cast' ? `Skradziony spell: ${spell.name}` : name === 'guard' ? 'Garda: nie strzelaj, rozbij ją spellem!' : name === 'hookshot' ? 'Kradzież: Shift albo odbij!' : ATTACKS[name].text, 2.2);
+    this.G.hud.attack(name === 'cast' ? STOLEN[spell.id] : name === 'guard' ? 'Garda: nie strzelaj, rozbij ją spellem!' : name === 'hookshot' ? 'Kradzież: Shift albo odbij!' : ATTACKS[name].text, 2.2);
   }
 
   *tricked(fake, name, real) {
@@ -1167,7 +1235,7 @@ export class Boss {
       } else if (d.kind === 'giant') {
         meteorImpact(this.G, d.p, 1.3);
         arena.ignite(arena.at(d.p.x, d.p.z), .8, 6);
-        this.addWave(d.p);
+        this.addWave(d.p, { r: .8, hold: .3 });
       } else {
         fx.burst(d.p, { n: d.kind === 'fist' ? 50 : 28, color: ORANGE, speed: 11, size: .45, life: .6, gravity: 16, up: 5 });
         fx.ring(d.p, ORANGE, d.r * 1.3, .3); fx.shake(d.kind === 'fist' ? .3 : .08); play('thud');
