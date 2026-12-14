@@ -340,7 +340,7 @@ export class Ultimate {
   slam() {
     const { fx, boss } = this.G, great = this.power === 2, c = great ? EMBER : DIM;
     this.clearSky(); this.fallHit = false; this.faceTo(this.fwd); boss.angle = this.az;
-    this.G.arena.starfall(c, great ? 1 : this.power ? .8 : .6);
+    this.G.arena.starfall(c, great ? 1 : this.power ? .8 : .6, this.home.clone().multiplyScalar(1.3));
     this.flash(.14); fx.shake(1); play('impact'); play('boom'); this.G.hitstop(.14);
     const at = new THREE.Vector3(0, 1.5, 0);
     fx.sphere(at, c.map((v) => v * .3), 11, .4); fx.ring(at, c, 30, .9); fx.ring(at, DIM, 18, .6);

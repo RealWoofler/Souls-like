@@ -1,2 +1,2 @@
 Notatki:
-- Przy cięciu finiszera, po tym jak jest kamera na bossa jak jego ciało jest przecięte, kamera wędruje na bohatera, i ziemia się z jakiegoś powodu podnosi na chwilę i wchodzi w bohatera, jak jakiś bug
+- [NAPRAWIONE] Przy cięciu finiszera, po tym jak jest kamera na bossa jak jego ciało jest przecięte, kamera wędruje na bohatera, i ziemia się z jakiegoś powodu podnosi na chwilę i wchodzi w bohatera, jak jakiś bug

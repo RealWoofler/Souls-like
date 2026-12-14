@@ -232,7 +232,7 @@ export class Finale {
   burst() {
     const { fx, world, arena, boss, player, scene } = this.G, p = new THREE.Vector3(0, 2.6, 0);
     this.scale = .5; this.clearBodies(); this.hide();
-    world.setMood(.001); arena.phase = 1; arena.starfall([2.6, .16, .1], .5);
+    world.setMood(.001); arena.phase = 1; arena.starfall([2.6, .16, .1], .5, this.dir.clone().multiplyScalar(-BEHIND - 3)); // pod magiem i kamerą podłoga stoi
     for (const s of arena.rocks) s.off = Math.hypot(s.x + this.dir.x * (BEHIND + 3), s.z + this.dir.z * (BEHIND + 3)) < 9; // skały przy magu zostają na ziemi
     this.flash(.16); fx.shake(1); play('impact'); play('boom'); play('crumble');
     fx.light(p, 0xff2a14, 600, 1.2); fx.ring(p, BLOOD, 38, 1.1); fx.ring(p, EMBER, 22, .7);

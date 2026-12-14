@@ -200,9 +200,10 @@ export class Arena {
   }
 
   /** Siódma gwiazda uderza w arenę: płyty falują, skały tracą ciężar, a z ziemi wyrastają kryształy. */
-  starfall(color, power = 1) {
+  starfall(color, power = 1, calm = null) { // calm = miejsce, w którym podłoga ma się nie ruszyć
     const { fx } = this.G;
     this.fallT = 0; this.power = power;
+    for (const p of this.plates) p.sway = calm ? THREE.MathUtils.smoothstep(Math.hypot(p.x - calm.x, p.z - calm.z), 13, 24) : 1;
     this.sigil.material.uniforms.uC.value.setRGB(...color).multiplyScalar(.4); this.sigil.visible = true;
     for (const o of [...this.rocks, ...this.crown]) o.m.visible = true;
     for (const s of this.rocks) { s.y = 0; s.vy = 0; s.off = false; }
@@ -226,7 +227,7 @@ export class Arena {
     if (t >= FALL) return this.endFall();
     const wave = (r) => { const q = t - r / 34; return q > 0 ? Math.abs(Math.sin(q * 8)) * Math.exp(-5 * q) * 2.6 * P : 0; };
     if (t < 1.4) {
-      for (const p of this.plates) if (p.state !== 'warn') p.mesh.position.y = wave((p.r0 + p.r1) / 2);
+      for (const p of this.plates) if (p.state !== 'warn') p.mesh.position.y = wave((p.r0 + p.r1) / 2) * p.sway;
       this.core.position.y = -.5 * Math.exp(-2.4 * t) * P;
     } else if (t - dt < 1.4) { this.core.position.y = 0; for (const p of this.plates) p.mesh.position.y = 0; }
     const u = this.sigil.material.uniforms, fade = .75 * THREE.MathUtils.smoothstep(t, 2.3, 4) + .25 * THREE.MathUtils.smoothstep(t, 5, FALL); // przygasa, zanim Malgor znowu zaatakuje
