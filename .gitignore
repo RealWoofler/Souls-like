@@ -10,3 +10,6 @@ __pycache__/
 
 # sceny Blendera odtwarza się ze skryptów .py
 *.blend
+
+# surowe nagrania pobiera dzwieki/pobierz.py
+dzwieki/surowe/

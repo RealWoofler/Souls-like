@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Odsłuch dźwięków</title>
+<style>
+  body { margin: 0; background: #0d0b14; color: #e9e2d4; font: 16px/1.45 Georgia, serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 110px; }
+  h1 { font-size: 30px; margin: 0 0 6px; } h2 { margin: 30px 0 10px; font-size: 20px; color: #e0b56c; } p { margin: 0; color: #b5adc2; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+  .row { display: flex; border: 1px solid #332c44; border-radius: 6px; overflow: hidden; background: #171322; }
+  .row.bad { border-color: #d3465a; background: #2a1420; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 10px 12px; min-height: 44px; }
+  .go { flex: 1; text-align: left; } .go:hover, .no:hover { background: #2a2340; } .no { border-left: 1px solid #332c44; font-size: 14px; color: #b5adc2; } .bad .no { color: #ff8a99; }
+  button:focus-visible { outline: 2px solid #e0b56c; outline-offset: -2px; }
+  footer { position: fixed; inset: auto 0 0; background: #171322; border-top: 1px solid #332c44; padding: 10px 20px; display: flex; gap: 14px; align-items: center; justify-content: center; }
+  #copy { background: #e0b56c; color: #17121f; border-radius: 6px; font-weight: bold; }
+</style></head><body><main>
+  <h1>Odsłuch dźwięków</h1><p>Kliknij nazwę, żeby posłuchać (kilka razy, jeśli jest parę wersji). Co nie pasuje, oznacz „do wymiany”, a na końcu skopiuj listę i wklej Claude’owi.</p><div id="list"></div>
+</main><footer><span id="count">Nic do wymiany</span><button id="copy">Kopiuj listę</button></footer>
+<script type="module">
+  import { initAudio, play, audio } from './src/audio.js';
+  const GROUPS = {
+    'Mag': { bolt: 'Zwykły strzał', hit: 'Trafienie w Malgora', ready: 'Strzał naładowany (puść teraz!)', perfect: 'Idealny strzał', jump: 'Skok', dash: 'Szczelina', shield: 'Przygotowanie odbicia', parry: 'Odbicie ataku', hurt: 'Mag dostaje', deny: 'Nie możesz tego użyć', shard: 'Zebrany odłamek' },
+    'Zaklęcia': { lightning: 'Rozdarte niebo', hole: 'Otchłań', fall: 'Upadłe słońce leci', boom: 'Wybuch', combine: 'Połączenie zaklęć', zap: 'Porażenie', ignite: 'Podpalenie podłogi' },
+    'Malgor': { roar: 'Ryk', charge: 'Szykuje atak', cue: 'Nagła zmiana ataku', orb: 'Kula', laser: 'Spojrzenie otchłani', thud: 'Uderzenie pięścią', crack: 'Pęknięcie', crumble: 'Podłoga się sypie', steal: 'Kradzież zaklęcia', stagger: 'Ogłuszenie' },
+    'Cięcia i łańcuchy': { slash: 'Pazury', carve: 'Cięcie w super ataku', sever: 'Ostatnie cięcie', rip: 'Rozrywanie na pół', whoosh: 'Zamach kosy', draw: 'Odciągnięcie kosy', lunge: 'Wybicie', skid: 'Hamowanie', chain: 'Łańcuch', bind: 'Łańcuch się zaciska', snap: 'Łańcuch pęka' },
+    'Wielkie chwile': { ultready: 'Siedem Kaźni gotowe', ultcharge: 'Ładowanie super ataku', star: 'Kaźń (niski cios)', plunge: 'Spadanie z ostrzem', impact: 'Wielkie uderzenie', win: 'Wygrana', lose: 'Przegrana' },
+  };
+  const bad = new Set(), list = document.getElementById('list'), count = document.getElementById('count');
+  for (const [title, items] of Object.entries(GROUPS)) {
+    const h = document.createElement('h2'), grid = document.createElement('div'); h.textContent = title; grid.className = 'grid'; list.append(h, grid);
+    for (const [name, label] of Object.entries(items)) {
+      const row = document.createElement('div'), go = document.createElement('button'), no = document.createElement('button'), n = audio.SOUNDS[name][0]; row.className = 'row'; go.className = 'go'; no.className = 'no';
+      go.textContent = `▶ ${label}${n > 1 ? ` (${n} wersje)` : ''}`; no.textContent = 'do wymiany'; no.setAttribute('aria-pressed', 'false'); no.setAttribute('aria-label', `${label}: do wymiany`);
+      let i = 0;
+      go.onclick = () => { initAudio(); const t = setInterval(() => { if (audio.bank[name]?.length) { clearInterval(t); play(name, name === 'shard' ? ++i % 8 + 1 : i++ % 6); } }, 30); };
+      no.onclick = () => { const on = !bad.has(label); on ? bad.add(label) : bad.delete(label); row.classList.toggle('bad', on); no.setAttribute('aria-pressed', on); count.textContent = bad.size ? `Do wymiany: ${bad.size}` : 'Nic do wymiany'; };
+      row.append(go, no); grid.append(row);
+    }
+  }
+  document.getElementById('copy').onclick = async () => { const t = bad.size ? `Dźwięki do wymiany: ${[...bad].join(', ')}` : 'Dźwięki są ok'; try { await navigator.clipboard.writeText(t); count.textContent = 'Skopiowane'; } catch { count.textContent = t; } };
+</script></body></html>
