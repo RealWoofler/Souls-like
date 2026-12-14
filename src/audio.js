@@ -31,7 +31,7 @@ export function initAudio() {
   try { ctx = new AudioContext(); } catch { return; }
   const vol = ctx.createGain(), limit = ctx.createDynamicsCompressor(); vol.gain.value = .45; vol.connect(ctx.destination);
   limit.threshold.value = -9; limit.knee.value = 8; limit.ratio.value = 5; limit.attack.value = .006; limit.release.value = .18; // początek ciosu przechodzi nietknięty
-  bus = ctx.createGain(); bus.gain.value = .65; bus.connect(limit); limit.connect(vol);
+  bus = ctx.createGain(); bus.gain.value = .45; bus.connect(limit); limit.connect(vol);
   initMusic(ctx, vol);
   for (const name in files) {
     bank[name] = []; state[name] = { last: -1, at: -1, on: [] };
