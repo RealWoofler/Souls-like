@@ -1,0 +1,9 @@
+# stare ręczne kopie (zostają tylko na dysku)
+wersje/
+
+# kopie zapasowe Blendera i pliki Pythona
+*.blend1
+__pycache__/
+
+# ustawienia lokalne
+.claude/

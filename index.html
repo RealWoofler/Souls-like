@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pożeracz Zaklęć</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud" hidden>
+    <div id="boss-panel">
+      <div id="boss-name">Malgor, Pożeracz Zaklęć</div>
+      <div class="bar boss"><i id="boss-lag"></i><b id="boss-hp"></b></div>
+      <div class="bar poise"><b id="poise"></b></div>
+      <div id="lesson"></div>
+      <div id="attack-name"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="charge" hidden></div>
+    <div id="streak"></div>
+    <div id="perfect"></div>
+    <div id="numbers"></div>
+    <div id="bottom">
+      <div id="mask-slot"></div>
+      <div class="bar player"><i id="player-lag"></i><b id="player-hp"></b><span id="player-hp-text"></span></div>
+      <div class="bar ult"><b id="ult"></b><span id="ult-text"></span></div>
+      <div id="skills"></div>
+    </div>
+  </div>
+
+  <div id="cine" hidden>
+    <canvas id="speedlines"></canvas>
+    <i class="letterbox top"></i><i class="letterbox bottom"></i>
+    <div id="cine-title"></div>
+    <p id="skip" hidden>Spacja: pomiń</p>
+    <div id="combo" hidden>
+      <div id="combo-dial"><div id="combo-target"></div><div id="combo-ring"></div><b id="combo-key"></b></div>
+      <div id="combo-stars"></div>
+      <p id="combo-hint"></p>
+    </div>
+  </div>
+  <div id="impact" hidden></div>
+
+  <p id="trening-hint" hidden>Trening. Tab: panel, T: powtórz ostatnie</p>
+  <div id="trening" hidden>
+    <div id="trening-panel">
+      <h2>Trening</h2>
+      <p>Wybierz, co ma się wydarzyć. Tab zamyka panel, a T w trakcie gry powtarza ostatni wybór.</p>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div id="menu">
+      <h1 id="menu-title">Pożeracz Zaklęć</h1>
+      <p id="menu-text">Wczytywanie…</p>
+      <button id="menu-btn" hidden>Walcz</button>
+      <button id="trening-btn" hidden>Trening</button>
+      <dl id="controls">
+        <div><dt>WASD</dt><dd>ruch</dd></div>
+        <div><dt>Mysz</dt><dd>kamera i celowanie</dd></div>
+        <div><dt>LPM</dt><dd>przytrzymaj i puść, gdy pierścień błyśnie złotem</dd></div>
+        <div><dt>PPM / F</dt><dd>odbicie ataku tuż przed trafieniem</dd></div>
+        <div><dt>Spacja</dt><dd>skok nad falami</dd></div>
+        <div><dt>Shift</dt><dd>Szczelina: przeskok z nietykalnością</dd></div>
+        <div><dt>Q</dt><dd>Rozdarte niebo: błyskawice, niszczą kule</dd></div>
+        <div><dt>E</dt><dd>Otchłań: czarna dziura; wrzuć w nią Q albo R</dd></div>
+        <div><dt>R</dt><dd>Upadłe słońce: meteor</dd></div>
+        <div><dt>X</dt><dd>Siedem Kaźni: super atak, gdy niebieski pasek jest pełny</dd></div>
+        <div><dt>Esc</dt><dd>pauza</dd></div>
+        <div><dt>M</dt><dd>muzyka</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <script>
+    // Gdy moduly sie nie wczytaja (np. brak internetu), gracz ma zobaczyc dlaczego
+    const failed = () => {
+      if (!window.__game) document.getElementById('menu-text').textContent =
+        location.protocol.startsWith('http')
+          ? 'Nie udało się wczytać gry. Sprawdź połączenie z internetem i odśwież stronę.'
+          : 'Tego pliku nie otwiera się bezpośrednio. Uruchom graj.bat z folderu gry.';
+    };
+    window.addEventListener('error', failed, true);
+    window.addEventListener('unhandledrejection', failed);
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
