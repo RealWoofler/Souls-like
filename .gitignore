@@ -7,3 +7,6 @@ __pycache__/
 
 # ustawienia lokalne
 .claude/
+
+# sceny Blendera odtwarza się ze skryptów .py
+*.blend
