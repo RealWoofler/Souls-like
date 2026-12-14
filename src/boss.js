@@ -95,20 +95,33 @@ export class Boss {
   /** Składa Malgora z części modelu; nazwy obiektów i materiałów nadaje modele/malgor.py. */
   build() {
     const g = this.mesh = new THREE.Group();
-    const rock = toon({ color: 0x7d5a9c }), dark = toon({ color: 0x33284f }), bone = toon({ color: 0xf0dcb4 });
-    this.rocks = [rock, dark];
+    const rock = toon({ color: 0x7d5a9c }), dark = toon({ color: 0x33284f }), bone = toon({ color: 0xbfa985, hatch: true });
+    const maska = toon({ color: 0xb8a78a, hatch: true }), zloto = toon({ color: 0xb87a24 }), krew = toon({ color: 0x7a0c1a }), tusz = new THREE.MeshBasicMaterial({ color: 0x0a0610 });
+    this.rocks = [rock, dark, maska];
     this.eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, .5) });
     this.coreMat = toon({ color: 0x2a0610, emissive: 0xff2436, emissiveIntensity: 1.8, flatShading: true });
-    const mats = { rock, dark, bone, eye: this.eyeMat, core: this.coreMat };
+    const mats = { rock, dark, bone, eye: this.eyeMat, core: this.coreMat, maska, zloto, krew, tusz };
     this.upper = new THREE.Group(); this.lower = new THREE.Group();
-    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 1), this.coreMat);
+    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 1), this.coreMat);
+    this.core.position.set(0, -.35, -.2);
     g.add(this.core, this.upper, this.lower);
+    // pożarte zaklęcia krążą wokół rdzenia; widać je, gdy otwiera paszczę
+    const gem = new THREE.CylinderGeometry(0, .3, .75, 6).translate(0, .375, 0), tip = new THREE.CylinderGeometry(.3, 0, .5, 6).translate(0, -.25, 0);
+    this.hoard = Array.from({ length: 9 }, (_, i) => {
+      const spell = SPELLS[i % SPELLS.length], m = new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ color: spell.color }));
+      m.add(new THREE.Mesh(tip, m.material)); m.scale.setScalar(.8 + (i * 7 % 5) * .12); g.add(m);
+      return { m, id: spell.id, color: new THREE.Color(spell.color).offsetHSL(0, .2, -.22), a: i / 9 * Math.PI * 2, y: (i * 5 % 9) / 9 - .75, heat: 0 };
+    });
+    this.halo = new THREE.Group(); g.add(this.halo);
+    this.mask = [0, 1, 2].map(() => new THREE.Group()); this.upper.add(...this.mask); // 1 odpada w fazie II, 2 w fazie III
 
     this.shards = [];
     const hand = new THREE.Group();
     for (const o of [...this.G.models.malgor.children]) {
       o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name]; m.castShadow = m.material !== this.eyeMat; } });
       if (o.name.startsWith('hand_')) { hand.add(o); continue; }
+      if (o.name.startsWith('halo_')) { this.halo.position.copy(o.position); o.position.set(0, 0, 0); this.halo.add(o); continue; }
+      if (o.name.startsWith('maska')) { this.mask[+o.name[5]].add(o); continue; }
       const low = o.name.startsWith('lower_') || o.name.startsWith('shardL_');
       (low ? this.lower : this.upper).add(o);
       if (o.name.startsWith('shard')) this.shards.push({ m: o, dir: o.position.clone().normalize(), r: o.position.length(), ph: Math.random() * 6 });
@@ -227,10 +240,27 @@ export class Boss {
       if (!m.visible) continue;
       m.visible = false;
       if (n++ > 5) continue;
-      const d = new THREE.Mesh(m.geometry.clone(), toon({ color: 0x4a3a6a }));
+      const d = new THREE.Mesh((m.geometry ? m : m.children[0]).geometry.clone(), toon({ color: 0x4a3a6a }));
       const p = m.getWorldPosition(new THREE.Vector3()), v = p.clone().sub(this.center).setLength(7 + Math.random() * 5); v.y += 4;
       this.G.fx.mesh(d, 1.6, (k, dt) => { v.y -= 24 * dt; p.addScaledVector(v, dt); d.position.copy(p); d.rotation.x += dt * 8; d.scale.setScalar(1 - k * .6); });
     }
+  }
+
+  /** Kawałek maski odłamuje się, spada na arenę i po chwili się zapada. */
+  dropMask(piece) {
+    const { fx } = this.G, g = new THREE.Group(), c = new THREE.Box3().setFromObject(piece.children[0]).getCenter(new THREE.Vector3());
+    const inv = piece.matrixWorld.clone().invert(), local = c.clone().applyMatrix4(inv);
+    for (const o of piece.children) o.traverse((m) => { if (m.isMesh) { const q = new THREE.Mesh(m.geometry.clone().translate(-local.x, -local.y, -local.z), m.material.clone()); q.castShadow = true; g.add(q); } });
+    g.position.copy(c); piece.getWorldQuaternion(g.quaternion);
+    const v = c.clone().sub(this.center).setY(0).setLength(7); v.y = 9;
+    const spin = new THREE.Vector3(v.z, 0, -v.x).normalize(), Q = new THREE.Quaternion(); let down = false;
+    fx.burst(c, { n: 60, color: [1.6, 1.3, .9], speed: 10, size: .4, life: .8, gravity: 16 }); fx.burst(c, { n: 40, color: HOT, speed: 8, size: .4, life: .6 }); play('crack');
+    fx.mesh(g, 5, (k, dt) => {
+      if (!down) {
+        v.y -= 24 * dt; g.position.addScaledVector(v, dt); g.quaternion.premultiply(Q.setFromAxisAngle(spin, dt * 3.2));
+        if (g.position.y < .7 && v.y < 0) { down = true; g.position.y = .7; fx.burst(g.position, { n: 24, color: [.5, .45, .5], speed: 6, size: .4, life: .5, gravity: 10 }); fx.shake(.35); play('thud'); }
+      } else if (k > .75) g.position.y = .7 - (k - .75) * 14;
+    });
   }
 
   *stagger() {
@@ -1198,15 +1228,27 @@ export class Boss {
     this.lower.rotation.x = .04 + this.mouth * .5;
     this.upper.rotation.x = -this.mouth * .24;
     for (const s of this.shards) if (s.m.visible) s.m.position.copy(s.dir).multiplyScalar(s.r + this.spread + Math.sin(t * 2 + s.ph) * .06);
+    for (const i of [1, 2]) { // maska pęka razem z fazami
+      const piece = this.mask[i], whole = this.phase <= i;
+      if (piece.visible && !whole && this.mesh.visible && this.hp > 0 && dt) { this.mesh.updateMatrixWorld(); this.dropMask(piece); }
+      piece.visible = whole;
+    }
+    this.halo.rotation.z = -t * .12;
+    for (const s of this.hoard) {
+      const mine = s.id === this.stolen; s.heat += ((mine ? 1 : 0) - s.heat) * ease(4); // skradziony spell rozżarza się w środku
+      const a = s.a + t * .5, r = 1.72;
+      s.m.position.set(Math.sin(a) * r, -.35 + s.y * .55 + Math.sin(t * 1.4 + s.a * 3) * .08, -.1 + Math.cos(a) * r); s.m.rotation.set(Math.sin(s.a * 5) * .5, t * .8 + s.a, Math.cos(s.a * 5) * .5);
+      s.m.material.color.copy(s.color).multiplyScalar(.75 + this.mouth * .5 + s.heat * 2.4);
+    }
     this.core.rotation.y = t * .6;
     this.core.scale.setScalar(1 + Math.sin(t * 5) * .03 + this.mouth * .08);
     this.coreMat.emissive.setHex(this.stunned ? 0xffb030 : 0xff2436);
     this.coreMat.emissiveIntensity = 1.4 + this.phase * .4 + this.mouth * 1.2 + this.flash * 3;
-    if (this.cueT > 0) this.eyeMat.color.setRGB(9, 9, 10);
-    else if (this.guarding) this.eyeMat.color.setRGB(3.5, 3.8, 5);
-    else if (this.stunned) this.eyeMat.color.setRGB(.25, .2, .2); else this.eyeMat.color.setRGB(5, 2.6 / this.phase, .5);
+    if (this.cueT > 0) this.eyeMat.color.setRGB(6, 6, 7);
+    else if (this.guarding) this.eyeMat.color.setRGB(1.8, 2.1, 3);
+    else if (this.stunned) this.eyeMat.color.setRGB(.25, .2, .2); else this.eyeMat.color.setRGB(2.5, .95 / this.phase, .14);
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .2, this.flash * .08, this.flash * .06);
-    this.glow.intensity = 50 + this.mouth * 90 + this.phase * 20;
+    this.glow.intensity = 14 + this.mouth * 34 + this.phase * 5;
 
     this.loot.visible = !!this.stolen && this.mesh.visible;
     this.loot.position.set(this.center.x + Math.cos(t * 1.7) * 5.2, this.center.y + 3 + Math.sin(t * 2.3) * .5, this.center.z + Math.sin(t * 1.7) * 5.2);

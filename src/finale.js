@@ -255,13 +255,13 @@ export class Finale {
     const bone = []; boss.upper.traverse((o) => { if (o.isMesh && o.geometry && (o.name + (o.parent?.name || '')).includes('upper_hornR')) bone.push(o); });
     const src = bone.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0] || null;
     if (!src) return;
-    const horn = new THREE.Mesh(src.geometry.clone().center(), toon({ color: 0xc9b28c })), to = this.dir.clone().multiplyScalar(-BEHIND + 5.5).addScaledVector(this.right, 2.6).setY(1.1);
-    horn.scale.setScalar(.6);
+    const horn = new THREE.Mesh(src.geometry.clone().center(), toon({ color: 0xbfa985, hatch: true })), to = this.dir.clone().multiplyScalar(-BEHIND + 5.5).addScaledVector(this.right, 2.6).setY(1.1);
+    horn.scale.setScalar(.52);
     horn.castShadow = true;
     const LAND = 1.75 * .5; // w zwolnionym czasie świata
     fx.mesh(horn, 400, (_, dt2, o, e) => {
       const k = Math.min(1, e.t / LAND); o.position.lerpVectors(p, to, k); o.position.y += Math.sin(k * Math.PI) * 11;
-      o.rotation.set(2.7 + (1 - k) * 14, .6, .35 + (1 - k) * 5);
+      o.rotation.set(.2 + (1 - k) * 14, .6, .35 + (1 - k) * 5);
     });
   }
 

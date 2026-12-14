@@ -138,7 +138,7 @@ def halo(c, r, gap, rays, long=1.5, w=.16):
 
 
 # ---------- dłoń wspólna dla wszystkich: obecna, z gry
-bpy.ops.import_scene.gltf(filepath=os.path.join(HERE_K, '..', 'malgor.glb'))
+bpy.ops.import_scene.gltf(filepath=os.path.join(HERE_K, 'malgor_stary.glb'))
 OLD = {o.name: o for o in list(bpy.data.objects) if o.type == 'MESH'}
 SWAP = {'rock': 'skora', 'dark': 'ciemny', 'bone': 'kosc', 'eye': 'zar', 'core': 'zar'}
 
