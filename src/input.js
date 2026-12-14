@@ -4,7 +4,7 @@ export class Input {
     this.canvas = canvas;
     this.held = new Set(); this.fresh = new Set();
     this.fire = false; this.active = false;
-    this.onLook = this.onPause = () => {};
+    this.onLook = this.onPause = this.onPress = () => {};
 
     addEventListener('keydown', (e) => {
       if (!this.active) return;
@@ -18,10 +18,10 @@ export class Input {
     addEventListener('mousedown', (e) => {
       if (!this.active) return;
       this.fresh.add(`Mouse${e.button}`);
-      if (e.button === 0) this.fire = true;
+      if (e.button === 0) { this.fire = true; this.onPress(true); }
       if (!document.pointerLockElement) this.lock();
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; });
+    addEventListener('mouseup', (e) => { if (e.button !== 0) return; this.fire = false; if (this.active) this.onPress(false); });
     addEventListener('mousemove', (e) => { if (this.active) this.onLook(e.movementX, e.movementY); });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('blur', () => { if (this.active) this.onPause(); });

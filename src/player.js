@@ -111,6 +111,7 @@ export class Player {
       this.vel.x = dx / d * 14; this.vel.z = dz / d * 14;
     }
     hud.hurt(); play('hurt');
+    if (this.G.boss.rage > 0) this.G.boss.eat(60); // w szale Malgor leczy się ciosami
     return true;
   }
 
@@ -195,7 +196,7 @@ export class Player {
     this.grounded = pos.y <= 0;
     if (this.grounded) { pos.y = 0; vel.y = Math.max(vel.y, 0); }
     if (boss.hp > 0 && !warped) {
-      const dx = pos.x - boss.pos.x, dz = pos.z - boss.pos.z, d = Math.hypot(dx, dz), R = 4;
+      const dx = pos.x - boss.pos.x, dz = pos.z - boss.pos.z, d = Math.hypot(dx, dz), R = boss.body;
       if (d < R) { const q = d || 1; pos.x = boss.pos.x + (d ? dx / q : 1) * R; pos.z = boss.pos.z + dz / q * R; }
     }
     const r = Math.hypot(pos.x, pos.z), lim = ARENA_R - .6;
@@ -206,7 +207,7 @@ export class Player {
 
   /** Gdzie kończy się zryw: w granicach areny i nigdy w środku Malgora, ale przez niego można przejść na drugą stronę. */
   landing() {
-    const { boss } = this.G, d = this.dashDir, to = this.pos.clone().addScaledVector(d, DASH_LEN), R = 4.3, lim = ARENA_R - .6;
+    const { boss } = this.G, d = this.dashDir, to = this.pos.clone().addScaledVector(d, DASH_LEN), R = boss.body + .3, lim = ARENA_R - .6;
     if (boss.hp > 0) {
       const x = to.x - boss.pos.x, z = to.z - boss.pos.z, along = x * d.x + z * d.z, gap = x * x + z * z - R * R;
       if (gap < 0) to.addScaledVector(d, -along + Math.sqrt(along * along - gap));
@@ -321,7 +322,7 @@ export class Player {
 
     // --- głowa patrzy na cel, o ile kark na to pozwala
     const neck = wrap(look - torsoY - (act ? b.rotation.y : 0)), headY = Math.abs(look) > 2.1 ? 0 : clamp(neck, -1.05, 1.05);
-    this.head.rotation.set(this.spring('headX', -bend * .7 + (Math.abs(look) < 1.6 ? G.pitch * .35 : 0), 14, .7, dt), this.spring('headY', headY - swing * .12 * run, 13, .8, dt), this.spring('headZ', -tilt * .8, 10, .6, dt));
+    this.head.rotation.set(this.spring('headX', -bend * .7 + (Math.abs(look) < 1.6 ? G.pitch * .35 : 0) + (act?.look?.[0] ?? 0), 14, .7, dt), this.spring('headY', headY - swing * .12 * run + (act?.look?.[1] ?? 0), 13, .8, dt), this.spring('headZ', -tilt * .8, 10, .6, dt));
 
     // --- ręce: [bark w przód, bark w bok, łokieć]; kostur ma jeszcze pochylenie i obrót w poprzek
     const breathe = Math.sin(t * 1.9) * .03;

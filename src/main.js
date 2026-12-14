@@ -5,16 +5,19 @@ import { Input } from './input.js';
 import { Arena } from './arena.js';
 import { Player } from './player.js';
 import { Boss } from './boss.js';
+import { Dyrygent } from './dyrygent.js';
 import { Orbs } from './orbs.js';
 import { Spells } from './spells.js';
 import { Hud } from './hud.js';
 import { Ultimate } from './ultimate.js';
+import { Duel } from './pojedynek.js';
 import { Shards } from './shards.js';
 import { Finale } from './finale.js';
-import { Training } from './trening.js';
+import { LastBeat } from './ostatni_takt.js';
+import { Picker, loadout } from './wybor.js';
 import { initAudio, play } from './audio.js';
 import { loadModels } from './models.js';
-import { updateMusic, toggleMusic } from './music.js';
+import { updateMusic, toggleMusic, setScore } from './music.js';
 
 const canvas = document.getElementById('game');
 const world = createWorld(canvas);
@@ -65,13 +68,15 @@ G.parried = (poise) => {
 const SENS = .0023;
 G.input.onLook = (dx, dy) => {
   if (G.ult.active || G.finale.on) return;
+  if (G.spells.silence) { G.spells.steer(dx, dy); return; }
   G.yaw -= dx * SENS;
   G.pitch = THREE.MathUtils.clamp(G.pitch - dy * SENS, -.95, .55);
 };
+G.input.onPress = (down) => G.spells.grip(down);
 G.input.onPause = () => {
   if (G.state !== 'playing') return;
   setState('paused');
-  menu('Pauza', 'Malgor czeka. Nie jest cierpliwy.', G.trening.on ? 'Wróć do treningu' : 'Wróć do walki');
+  menu('Pauza', `${G.boss.name} czeka. Nie jest cierpliwy.`, G.trening.on ? 'Wróć do treningu' : 'Wróć do walki');
 };
 
 function setState(s) {
@@ -80,18 +85,34 @@ function setState(s) {
   if (s !== 'playing') G.input.unlock();
 }
 
-/** Drugi przycisk: wejście do treningu, a w jego trakcie wyjście. W pauzie zwykłej walki go nie ma, żeby nie przerwać jej przypadkiem. */
-const second = document.getElementById('trening-btn');
+/** Wyposaża maga w trzy zaklęcia: zmienia ikony i kryształy w paszczy Malgora. */
+G.equip = (ids) => { G.spells.reset(); G.spells.equip(ids); G.hud.equip(G.spells.hand); G.boss.fill(G.spells.hand); };
+
 function menu(title, text, button) {
   G.hud.menu(title, text, button);
-  second.textContent = G.trening.on ? 'Wyjdź z treningu' : 'Trening'; second.hidden = G.state === 'paused' && !G.trening.on;
+  bosses.hidden = G.state === 'paused' || G.trening.on;
+  picker.show(G.state !== 'paused' || G.trening.on); // w środku walki zaklęć się nie zmienia
+  G.trening.menu();
 }
-const intro = () => menu('Pożeracz Zaklęć', 'Malgor żywi się magią i właśnie wyczuł twoją. Pokonaj go, zanim cię dopadnie.', 'Walcz');
-second.addEventListener('click', () => {
-  second.blur(); initAudio();
-  if (G.trening.on) { G.trening.stop(); reset(); G.hud.show(false); setState('menu'); intro(); return; }
-  G.hud.menu(null); G.hud.show(true); G.trening.start();
-});
+
+// ---------- wybór przeciwnika
+const BOSSES = {
+  malgor: { make: () => malgor, name: 'Malgor', note: 'Pożera i kradnie zaklęcia', won: ['Zwycięstwo', 'Malgor oddał wszystko, co pożarł.'], text: 'Malgor żywi się magią i właśnie wyczuł twoją. Pokonaj go, zanim cię dopadnie.' },
+  dyrygent: { make: () => new Dyrygent(G), name: 'Dyrygent', note: 'Walczy w rytm, w trzech aktach', won: ['Kurtyna', 'Metronom stanął, a ostatni takt należał do ciebie.'], text: 'Każdy jego cios pada w takt. Słuchaj muzyki, patrz na wahadło i odbijaj serie.' },
+};
+const malgor = G.boss, kazn = G.ult, pojedynek = new Duel(G, kazn), egzekucja = G.finale, takt = new LastBeat(G), made = {}, bosses = document.getElementById('bossowie');
+G.setBoss = (id) => {
+  if (!BOSSES[id]) id = 'malgor';
+  G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? pojedynek : kazn; G.finale = id === 'dyrygent' ? takt : egzekucja; G.bossId = id; G.boss.hide(false);
+  try { localStorage.setItem('boss', id); } catch { /* bez zapisu też działa */ }
+  for (const b of bosses.children) b.setAttribute('aria-pressed', b.dataset.id === id);
+  G.arena.setStage(G.world.setTheme(id === 'dyrygent' ? 'opera' : 'otchlan', G.models), id === 'dyrygent'); G.boss.fill(G.spells.hand); G.hud.markPhases(); reset(); G.trening.build();
+};
+for (const id in BOSSES) {
+  const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.dataset.id = id; b.textContent = BOSSES[id].name; s.textContent = BOSSES[id].note; b.append(s);
+  b.onclick = () => { b.blur(); G.setBoss(id); setState('menu'); G.hud.show(false); intro(); }; bosses.append(b);
+}
+const intro = () => menu('Siedem Kaźni', BOSSES[G.bossId].text, 'Walcz');
 
 function reset() {
   slowT = 0; snap = true;
@@ -141,10 +162,13 @@ function updateAim() {
   toBoss.copy(boss.center).sub(o);
   const along = toBoss.dot(dir), miss2 = toBoss.lengthSq() - along * along, r2 = boss.radius ** 2;
   aim.onBoss = boss.hp > 0 && along > 0 && miss2 < r2;
+  aim.onFake = boss.copies.find((c) => { toBoss.copy(c.center).sub(o); const d = toBoss.dot(dir); return d > 0 && toBoss.lengthSq() - d * d < r2; }); // podróbki wyglądają w celowniku jak on
   const tGround = dir.y < -.01 ? -o.y / dir.y : Infinity;
   if (aim.onBoss) {
     aim.point.copy(o).addScaledVector(dir, Math.max(8, along - Math.sqrt(r2 - miss2)));
     aim.ground.copy(boss.pos);
+  } else if (aim.onFake) {
+    aim.point.copy(aim.onFake.center); aim.ground.copy(aim.onFake.pos);
   } else {
     aim.point.copy(o).addScaledVector(dir, Math.min(tGround, 70));
     if (tGround < 70) aim.ground.copy(aim.point);
@@ -153,7 +177,7 @@ function updateAim() {
   aim.ground.y = 0;
   aim.ground.clampLength(0, ARENA_R - 1);
   reticle.position.copy(aim.ground).setY(.1);
-  reticle.visible = G.state === 'playing' && !aim.onBoss;
+  reticle.visible = G.state === 'playing' && !aim.onBoss && !aim.onFake;
 }
 
 function step(dt) {
@@ -161,6 +185,8 @@ function step(dt) {
   if (G.finale.on) G.finale.update(dt); // scena końcowa liczy prawdziwy czas, świat może płynąć wolniej
   const body = dt * (G.finale.body ?? G.finale.scale); // w czasie cięcia ciało maga ma własne tempo, niezależne od zwolnionego świata
   dt *= G.finale.scale;
+  const silent = G.state === 'playing' && !!G.spells.silence;
+  if (silent) dt *= G.spells.updateSilence(dt, G.input); // Cięcie Ciszy: świat stoi, płynie tylko czas gracza
   G.time += dt;
   const alive = G.player.hp > 0;
   if (G.finale.on) {
@@ -171,6 +197,8 @@ function step(dt) {
     G.ult.update(dt);
     if (G.ult.active) { G.player.animate(dt); G.boss.animate(dt); }
     updateCamera(dt);
+  } else if (silent) {
+    G.player.animate(dt); G.boss.animate(dt); updateCamera(dt);
   } else if (G.state === 'playing') {
     G.fightT += dt;
     if (G.input.pressed('KeyX')) G.ult.tryStart();
@@ -187,10 +215,10 @@ function step(dt) {
     if (G.state === 'menu') G.player.animate(dt);
     updateCamera(dt); updateAim();
   }
-  if (G.state === 'playing' && !G.ult.active && !G.finale.on) { G.arena.update(dt); G.shards.update(dt); }
+  if (G.state === 'playing' && !silent && !G.ult.active && !G.finale.on) { G.arena.update(dt); G.shards.update(dt); }
   G.arena.animate(dt); G.ult.chains.update(dt);
   G.fx.update(dt);
-  world.update(dt, G.time);
+  world.update(dt, G.time, G.boss);
   G.hud.update(dt);
   G.input.endFrame();
 }
@@ -202,7 +230,7 @@ function finish(dt) {
     G.finale.start(() => {
       if (G.trening.on) { G.trening.finished(); return; }
       setState('won'); play('win');
-      menu('Zwycięstwo', `Malgor oddał wszystko, co pożarł. Czas walki: ${clock(fightT)}.`, 'Walcz jeszcze raz');
+      const [title, text] = BOSSES[G.bossId].won; menu(title, `${text} Czas walki: ${clock(fightT)}.`, 'Walcz jeszcze raz');
     });
     return;
   }
@@ -213,7 +241,7 @@ function finish(dt) {
   }
   if ((G.endT += dt) < 1.8) return;
   setState('lost');
-  menu('Pożarty', `Padłeś w fazie ${boss.phase} z 3. Malgorowi zostało ${Math.ceil(boss.hp / boss.maxHp * 100)}% życia. Czas walki: ${clock(G.finalT)}.`, 'Spróbuj ponownie');
+  menu(boss.acts ? 'Wypadłeś z rytmu' : 'Pożarty', `${boss.acts ? `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][boss.phase - 1]} akcie. Dyrygentowi` : `Padłeś w fazie ${boss.phase} z 3. Malgorowi`} zostało ${Math.ceil(boss.hp / boss.maxHp * 100)}% życia. Czas walki: ${clock(G.finalT)}.`, 'Spróbuj ponownie');
 }
 
 let last = performance.now();
@@ -224,13 +252,16 @@ function frame(now) {
   slowT -= dt;
   G.trening.tick(dt);
   step((slowT > 0 ? dt * .12 : dt) * (G.trening.on ? G.trening.set.speed : 1));
-  updateMusic(G.state === 'playing' && G.boss.hp > 0 && G.player.hp > 0 ? G.boss.phase : 0, G.boss.stunned && !G.ult.chains.pinned, G.ult, G.finale.on ? G.finale.part : '');
+  setScore(G.boss.score, G.boss.hush > 0 || G.boss.held);
+  updateMusic(G.state === 'playing' && G.boss.hp > 0 && G.player.hp > 0 ? G.boss.phase : 0, G.boss.stunned && !G.ult.chains.pinned || !!G.spells.silence, G.ult, G.finale.on ? G.finale.part : '', !!G.spells.silence);
   world.render();
 }
 
-G.hud.markPhases();
 G.step = step; G.reset = reset;
 window.__game = G; // do testów z konsoli
-G.trening = new Training(G, { reset, setState });
-intro();
+G.equip(loadout());
+G.trening = { on: false, menu() {}, build() {}, tick() {} }; // w samej grze treningu nie ma
+const picker = new Picker(G, document.getElementById('wybor'));
+let saved = null; try { saved = localStorage.getItem('boss'); } catch { /* jw. */ }
+G.setBoss(saved); intro();
 requestAnimationFrame(frame);

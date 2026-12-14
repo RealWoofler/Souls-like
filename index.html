@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pożeracz Zaklęć</title>
+  <title>Siedem Kaźni</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
@@ -51,22 +51,16 @@
       <p id="combo-hint"></p>
     </div>
   </div>
+  <div id="cisza" hidden><canvas id="cisza-linia"></canvas><p id="cisza-opis"></p></div>
   <div id="impact" hidden></div>
-
-  <p id="trening-hint" hidden>Trening. Tab: panel, T: powtórz ostatnie</p>
-  <div id="trening" hidden>
-    <div id="trening-panel">
-      <h2>Trening</h2>
-      <p>Wybierz, co ma się wydarzyć. Tab zamyka panel, a T w trakcie gry powtarza ostatni wybór.</p>
-    </div>
-  </div>
 
   <div id="overlay">
     <div id="menu">
-      <h1 id="menu-title">Pożeracz Zaklęć</h1>
+      <h1 id="menu-title">Siedem Kaźni</h1>
       <p id="menu-text">Wczytywanie…</p>
+      <div id="bossowie" hidden></div>
+      <div id="wybor" class="wybor" hidden><p class="wybor-tytul">Weź trzy zaklęcia: kliknij klawisz, potem kartę</p></div>
       <button id="menu-btn" hidden>Walcz</button>
-      <button id="trening-btn" hidden>Trening</button>
       <dl id="controls">
         <div><dt>WASD</dt><dd>ruch</dd></div>
         <div><dt>Mysz</dt><dd>kamera i celowanie</dd></div>
@@ -74,9 +68,7 @@
         <div><dt>PPM / F</dt><dd>odbicie ataku tuż przed trafieniem</dd></div>
         <div><dt>Spacja</dt><dd>skok nad falami</dd></div>
         <div><dt>Shift</dt><dd>Szczelina: przeskok z nietykalnością</dd></div>
-        <div><dt>Q</dt><dd>Rozdarte niebo: błyskawice, niszczą kule</dd></div>
-        <div><dt>E</dt><dd>Otchłań: czarna dziura; wrzuć w nią Q albo R</dd></div>
-        <div><dt>R</dt><dd>Upadłe słońce: meteor</dd></div>
+        <div><dt>Q, E, R</dt><dd>twoje trzy zaklęcia</dd></div>
         <div><dt>X</dt><dd>Siedem Kaźni: super atak, gdy niebieski pasek jest pełny</dd></div>
         <div><dt>Esc</dt><dd>pauza</dd></div>
         <div><dt>M</dt><dd>muzyka</dd></div>

@@ -101,17 +101,18 @@ export class Fx {
   }
 
   /** Znacznik ataku: wypełnia się do krawędzi w chwili uderzenia. */
-  telegraph(pos, { r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1] }) {
-    const geo = r ? new THREE.PlaneGeometry(r * 2, r * 2) : new THREE.PlaneGeometry(w, len).translate(0, -len / 2, 0);
-    const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-      uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform float uK, uCircle, uI; uniform vec3 uC; varying vec2 vUv;
+  telegraph(pos, { path = null, r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1], clears = false }) {
+    const geo = path ? lane(path, w) : r ? new THREE.PlaneGeometry(r * 2, r * 2) : new THREE.PlaneGeometry(w, len).translate(0, -len / 2, 0);
+    const m = new THREE.Mesh(path ? geo : geo.rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: path ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2,
+      uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner }, uG: { value: clears ? 1 : 0 } }, // clears: to, co już przeszło, znika z podłogi, bo tam jest bezpiecznie
+      vertexShader: 'varying vec2 vUv, vW; void main(){ vUv=uv; vW=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform float uK, uCircle, uI, uG; uniform vec3 uC; varying vec2 vUv, vW;
         void main(){
+          if (dot(vW, vW) > 912.) discard; // nie wystaje poza krawędź areny
           float d, f;
           if (uCircle > .5) { d = length(vUv-.5)*2.; if (d>1. || d<uI) discard; f = step((d-uI)/(1.-uI), uK); d = max(smoothstep(.9,.97,d), uI>0. ? 1.-smoothstep(uI,uI+.02,d) : 0.); }
-          else { f = step(1.-vUv.y, uK); d = smoothstep(.88,.97,abs(vUv.x-.5)*2.); }
+          else { f = step(1.-vUv.y, uK); if (uG * f > .5) discard; d = smoothstep(.88,.97,abs(vUv.x-.5)*2.); }
           gl_FragColor = vec4(uC, .14 + f*.24 + d*.7);
         }`,
     }));
@@ -162,4 +163,14 @@ export class Fx {
     for (const s of this.lights) s.i = s.l.intensity = 0;
     this.trauma = 0;
   }
+}
+
+/** Zakrzywiony pas na ziemi wzdłuż punktów P; uv układa się tak jak w prostym. */
+function lane(P, w) {
+  const n = P.length, pos = [], uv = [], idx = [];
+  P.forEach((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = (b.z - a.z) / l * w / 2, z = -(b.x - a.x) / l * w / 2, v = 1 - i / (n - 1);
+    pos.push(p.x - x, 0, p.z - z, p.x + x, 0, p.z + z); uv.push(0, v, 1, v); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }

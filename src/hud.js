@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { SPELLS, DASH_ICON, PARRY_ICON, CHARGE } from './spells.js';
+import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js';
 import { PARRY_CD } from './player.js';
-import { PHASES } from './boss.js';
 import { maskIcon } from './mask.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +14,12 @@ export class Hud {
     this.attackT = 0; this.red = 0;
     $('mask-slot').innerHTML = maskIcon();
     this.cracks = [...$('mask').querySelectorAll('[data-at]')].map((el) => ({ el, at: +el.dataset.at }));
-    this.skills = [...SPELLS, { id: 'dash', name: 'Szczelina', key: 'Shift', cd: 1.1, color: '#8ff0e0', icon: DASH_ICON },
+  }
+
+  /** Rysuje ikony: trzy wybrane zaklęcia, zryw i odbicie. */
+  equip(hand) {
+    $('skills').textContent = '';
+    this.skills = [...hand, { id: 'dash', name: 'Szczelina', key: 'Shift', cd: 1.1, color: '#8ff0e0', icon: DASH_ICON },
       { id: 'parry', name: 'Odbicie', key: 'PPM', cd: PARRY_CD, color: '#ffe08a', icon: PARRY_ICON }].map((s) => {
       const el = document.createElement('div');
       el.className = 'skill'; el.title = s.name; el.style.setProperty('--c', s.color);
@@ -25,8 +29,10 @@ export class Hud {
     });
   }
 
+  /** Nazwa bossa i kreski w miejscach, w których zaczyna się nowa faza. */
   markPhases() {
-    for (const p of PHASES.slice(1)) {
+    $('boss-name').textContent = this.G.boss.title; for (const u of $('boss-hp').parentElement.querySelectorAll('u')) u.remove();
+    for (const p of this.G.boss.limits.slice(1)) {
       const el = document.createElement("u"); el.style.left = `${p * 100}%`;
       $("boss-hp").parentElement.append(el);
     }
@@ -79,9 +85,10 @@ export class Hud {
     for (const { el, at } of this.cracks) el.style.opacity = Math.min(1, Math.max(0, (player.broken - at) * 14));
     this.bar('boss', boss.hp, boss.maxHp, dt);
     this.bar('player', player.hp, player.maxHp, dt);
+    if (spells.owed > 0) $('player-lag').style.transform = `scaleX(${Math.min(1, (player.hp + spells.owed) / player.maxHp)})`; // życie, które można jeszcze odzyskać
     $('player-hp-text').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
     if (this.attackT > 0 && (this.attackT -= dt) <= 0) $('attack-name').classList.remove('on');
-    $('crosshair').classList.toggle('enemy', aim.onBoss);
+    $('crosshair').classList.toggle('enemy', aim.onBoss || !!aim.onFake); $('crosshair').classList.toggle('blood', spells.pactT > 0);
     $('poise').style.transform = `scaleX(${Math.min(1, boss.poise / boss.maxPoise)})`;
     $('poise').parentElement.classList.toggle('stun', boss.stunned);
     $('poise').parentElement.classList.toggle('tough', boss.toughT > 0 && !boss.stunned);
@@ -99,9 +106,10 @@ export class Hud {
     for (const { s, el, cd, time } of this.skills) {
       const move = s.id === 'dash' || s.id === 'parry', stolen = boss.stolen === s.id;
       const left = s.id === 'dash' ? player.dashCd : s.id === 'parry' ? player.parryCd : spells.cds[s.id];
-      el.classList.toggle('stolen', stolen);
-      cd.style.setProperty('--p', `${left / s.cd * 100}%`);
-      time.textContent = stolen ? '✕' : left > 0 && !move ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+      const mark = stolen ? null : spells.mark(s.id);
+      el.classList.toggle('stolen', stolen); el.classList.toggle('active', !!mark); el.classList.toggle('hot', !!mark?.hot);
+      cd.style.setProperty('--p', `${mark ? 0 : left / s.cd * 100}%`);
+      time.textContent = stolen ? '✕' : mark ? mark.text : left > 0 && !move ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
       el.classList.toggle('ready', left === 0 && !stolen);
     }
     for (let i = this.nums.length - 1; i >= 0; i--) {

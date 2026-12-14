@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toon } from './toon.js';
 import { play } from './audio.js';
+import { more, PACT } from './nowe.js';
 
 const CYAN = [.6, 2.8, 3.4], BLUE = [1.6, 2.4, 5], VIOLET = [2.2, 1, 4], FIRE = [4.5, 1.7, .4], GOLD = [4.5, 3, .8];
 const HOLE_R = 10; // zasięg czarnej dziury
@@ -9,15 +10,25 @@ const ICONS = {
   chain: '<path d="M23 3 9 22h10l-4 15 16-21H20z"/>',
   hole: '<circle cx="20" cy="20" r="6"/><path d="M3 23c2-10 14-15 24-11M37 17c-2 10-14 15-24 11"/>',
   meteor: '<circle cx="14" cy="26" r="9"/><path d="M18 14 32 3M24 20 37 9M27 27l9-7"/>',
+  cut: '<path d="M3 35C12 29 28 14 37 4 30 17 15 31 3 35z" fill="currentColor"/><path d="M7 17A14 14 0 0 1 18 7M33 23a14 14 0 0 1-11 10"/>',
+  spears: '<path d="M8 37 14 13M20 37V11M32 37 26 13"/><path d="M12 14 16 3l1 11zM17 12l3-10 3 10zM23 14l1-11 4 11z" fill="currentColor"/>',
+  shade: '<path d="M27 5c-7 4-9 10-8 16l-4 16h22l-4-16c1-6 0-12-6-16z"/><path d="M14 5C7 9 5 15 6 21L3 37h9l4-16c-1-5 0-10 3-13-1-1-3-2-5-3z" fill="currentColor"/>',
+  pact: '<path d="M20 3c7 10 11 16 11 22a11 11 0 0 1-22 0C9 19 13 13 20 3z"/><path d="M20 14c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="currentColor"/>',
 };
+/** Klawisze trzech miejsc na zaklęcia. */
+export const SLOTS = [{ key: 'Q', codes: ['KeyQ', 'Digit1'] }, { key: 'E', codes: ['KeyE', 'Digit2'] }, { key: 'R', codes: ['KeyR', 'Digit3'] }];
 export const DASH_ICON = '<path d="M8 8l12 12L8 32M21 8l12 12-12 12"/>';
 export const PARRY_ICON = '<path d="M20 4 33 9v10c0 9-6 14-13 17C13 33 7 28 7 19V9z"/>';
 
-/** Nowy spell = nowy wpis tutaj + metoda o tej samej nazwie w klasie Spells (i cast_<id> u bossa). */
+/** Na walkę gracz zabiera trzy z nich. Nowy spell = nowy wpis tutaj + metoda o tej samej nazwie w klasie Spells, a u bossa cast_<id> i napis w STOLEN. */
 export const SPELLS = [
-  { id: 'chain', name: 'Rozdarte niebo', key: 'Q', codes: ['KeyQ', 'Digit1'], cd: 5, color: '#8fb4ff', icon: ICONS.chain },
-  { id: 'hole', name: 'Otchłań', key: 'E', codes: ['KeyE', 'Digit2'], cd: 12, color: '#c39bff', icon: ICONS.hole },
-  { id: 'meteor', name: 'Upadłe słońce', key: 'R', codes: ['KeyR', 'Digit3'], cd: 15, color: '#ffad6b', icon: ICONS.meteor },
+  { id: 'chain', name: 'Rozdarte niebo', hint: 'Piorun skacze po kulach do bossa', cd: 5, color: '#8fb4ff', icon: ICONS.chain },
+  { id: 'hole', name: 'Otchłań', hint: 'Wciąga kule. Wrzuć w nią inne zaklęcie', cd: 12, color: '#c39bff', icon: ICONS.hole },
+  { id: 'meteor', name: 'Upadłe słońce', hint: 'Meteor. Wolny, ale bardzo ciężki', cd: 15, color: '#ffad6b', icon: ICONS.meteor },
+  { id: 'cut', name: 'Cięcie Ciszy', hint: 'Czas staje. Narysuj linię: utniesz rogi albo uciszysz orkiestrę', cd: 28, color: '#ff6a5a', icon: ICONS.cut },
+  { id: 'spears', name: 'Włócznie z kości', hint: 'Wbij, odczekaj i wyrwij drugim wciśnięciem', cd: 12, color: '#efe0b4', icon: ICONS.spears },
+  { id: 'shade', name: 'Sobowtór', hint: 'Cień zbiera ciosy za ciebie i oddaje je w wybuchu', cd: 17, color: '#a78bff', icon: ICONS.shade },
+  { id: 'pact', name: 'Krwawy pakt', hint: 'Oddaj życie, trzymaj LPM i odzyskaj je trafieniami', cd: 20, color: '#ff3f56', icon: ICONS.pact },
 ];
 
 /** Ładowany strzał: puść w oknie PERFECT_FROM..PERFECT_TO (sekundy). */
@@ -56,12 +67,15 @@ export class Spells {
   constructor(G) {
     this.G = G;
     this.bolts = [];
-    this.cds = {}; this.used = {};
+    this.cds = {}; this.used = {}; this.equip(['chain', 'hole', 'meteor']);
     this.boltGeo = new THREE.OctahedronGeometry(.17).scale(1, 1, 3.2);
     const mat = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) });
-    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), pink: mat([5, 1.4, 3]) };
+    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), pink: mat([5, 1.4, 3]), blood: mat([6, .5, .35]) };
     this.reset();
   }
+
+  /** Trzy zaklęcia na walkę, w kolejności klawiszy Q, E, R. */
+  equip(ids) { this.hand = ids.map((id, i) => ({ ...SPELLS.find((s) => s.id === id), ...SLOTS[i] })); }
 
   reset() {
     for (const b of this.bolts) this.G.scene.remove(b.m);
@@ -71,34 +85,42 @@ export class Spells {
     this.boltCd = 0;
     this.charging = false; this.charge = 0; this.streak = 0; this.streakT = 0;
     for (const s of SPELLS) this.cds[s.id] = this.used[s.id] = 0;
+    this.resetMore();
     this.G.world.setLens(null);
   }
 
   /** Dobra gra (idealny strzał, odbicie) przyspiesza odnowienie spelli. */
-  refund(sec) { for (const s of SPELLS) this.cds[s.id] = Math.max(0, this.cds[s.id] - sec); }
+  refund(sec) { for (const s of this.hand) this.cds[s.id] = Math.max(0, this.cds[s.id] - sec); }
 
   update(dt, input) {
     const { boss, hud } = this.G;
     this.boltCd -= dt;
-    for (const s of SPELLS) {
+    for (const s of this.hand) {
       this.cds[s.id] = Math.max(0, this.cds[s.id] - dt);
       if (!input.pressed(...s.codes)) continue;
       if (boss.stolen === s.id) { hud.attack('Ten spell ma Malgor. Ogłusz go, żeby go odzyskać!', 1.5); play('deny'); continue; }
-      if (this.cds[s.id] > 0) continue;
+      if (this.second(s.id) || this.cds[s.id] > 0) continue;
       this.cds[s.id] = s.cd; this.used[s.id]++;
       this.G.player.cast(.4);
       this[s.id]();
+      if (this.silence) return; // czas właśnie stanął
     }
     this.updateCharge(dt, input);
     this.updateBolts(dt);
     this.updateHole(dt);
     this.updateMeteors(dt);
+    this.updateMore(dt);
   }
 
   // --- zwykły atak: szybki klik albo ładowanie i puszczenie w idealnym momencie
   updateCharge(dt, input) {
     const { player, fx, hud } = this.G;
     if ((this.streakT -= dt) <= 0) this.streak = 0;
+    if (this.pactT > 0) { // w pakcie wystarczy trzymać przycisk, każdy strzał jest idealny
+      this.charging = false; this.charge = 0;
+      if (this.boltCd <= 0 && (input.fire || input.pressed('Mouse0'))) { player.cast(); this.perfectShot(true); this.boltCd = PACT.gap; }
+      return;
+    }
     if (!this.charging) {
       if (this.boltCd > 0 || !(input.fire || input.pressed('Mouse0'))) return;
       this.charging = true; this.charge = 0;
@@ -113,22 +135,26 @@ export class Spells {
     this.charging = false; this.charge = 0;
     if (c < CHARGE.tap) { this.boltCd = .16; this.shoot({ dmg: 6, poise: 1 }); play('bolt'); return; }
     if (c >= CHARGE.from && c <= CHARGE.to) {
-      this.streak = Math.min(3, this.streak + 1); this.streakT = 4;
-      this.boltCd = .1;
-      this.shoot({ dmg: 20 + this.streak * 5, poise: 6 + this.streak * 2, mat: 'gold', size: 1.9, color: GOLD, perfect: true });
-      for (let i = 0; i < this.streak; i++) this.shoot({ dmg: 4, poise: 1, size: .8, side: (i - (this.streak - 1) / 2) * 12 || 7, home: true });
-      this.refund(.4);
-      this.G.ult.gain(.8 + this.streak * .3);
-      hud.perfect(this.streak); play('perfect'); fx.shake(.1);
-      fx.light(player.center, 0xffcc66, 60, .2);
-      return;
+      this.boltCd = .1; this.perfectShot(); return;
     }
     this.streak = 0; this.boltCd = .2;
     this.shoot({ dmg: c < CHARGE.from ? 5 + 7 * c / CHARGE.from : 12, poise: 4, size: 1.3 });
     play('bolt');
   }
 
-  shoot({ dmg, poise, mat = 'cyan', size = 1, color = CYAN, side = 0, home = false, from = null, perfect = false }) {
+  /** blood: strzał w Krwawym pakcie, oddaje życie i słabiej przyspiesza resztę. */
+  perfectShot(blood = false) {
+    const { player, fx, hud, ult } = this.G;
+    this.streak = Math.min(3, this.streak + 1); this.streakT = 4;
+    this.shoot({ dmg: 20 + this.streak * 5, poise: blood ? 6 : 6 + this.streak * 2, mat: blood ? 'blood' : 'gold', size: 1.9, color: blood ? [4.5, .4, .25] : GOLD, perfect: true, blood });
+    if (!blood) for (let i = 0; i < this.streak; i++) this.shoot({ dmg: 4, poise: 1, size: .8, side: (i - (this.streak - 1) / 2) * 12 || 7, home: true });
+    this.refund(blood ? .2 : .4);
+    ult.gain((.8 + this.streak * .3) * (blood ? .6 : 1));
+    if (!blood) hud.perfect(this.streak);
+    play('perfect'); fx.shake(.1); fx.light(player.center, blood ? 0xff3322 : 0xffcc66, 60, .2);
+  }
+
+  shoot({ dmg, poise, mat = 'cyan', size = 1, color = CYAN, side = 0, home = false, from = null, perfect = false, blood = false }) {
     const { player, aim, scene } = this.G;
     if (!from && !side) player.thrust = perfect ? 1.25 : 1; // pchnięcie kosturem
     const m = new THREE.Mesh(this.boltGeo, this.mats[mat]);
@@ -138,7 +164,7 @@ export class Spells {
     if (side) { v.x += Math.cos(this.G.yaw) * side; v.z -= Math.sin(this.G.yaw) * side; v.y += 6; }
     m.lookAt(m.position.clone().add(v));
     scene.add(m);
-    this.bolts.push({ m, v, life: 2, dmg, poise, color, home, perfect });
+    this.bolts.push({ m, v, life: 2, dmg, poise, color, home, perfect, blood });
   }
 
   /** Kula bossa odbita tarczą wraca do niego. */
@@ -160,6 +186,7 @@ export class Spells {
       b.life -= dt;
       fx.burst(p, { n: b.perfect ? 3 : 1, color: b.color.map((c) => c * .5), speed: .6, size: b.perfect ? .8 : .4, life: .28 });
       const hit = boss.hp > 0 && p.distanceTo(boss.center) < boss.radius;
+      if (hit && b.blood && !boss.guarding && !boss.invuln) this.repay();
       if (hit) { boss.hurt(b.dmg, p, { poise: b.poise, big: b.perfect, bolt: true }); play('hit'); }
       if (hit || (p.y < 0 && p.y > -2)) fx.burst(p, { n: b.perfect ? 40 : 10, color: b.color, speed: b.perfect ? 14 : 8, size: .35, life: .4 });
       if (hit || p.y < 0 || b.life <= 0) { scene.remove(b.m); this.bolts.splice(i, 1); }
@@ -247,7 +274,8 @@ export class Spells {
       if (o) { orbs.kill(o); h.eaten++; }
       if (near) { boss.hurt(11, boss.center, { poise: 4, source: 'combo' }); play('zap'); }
     }
-    if (!h.tornado) return;
+    if (h.blades) this.whirl(h, p, dt, near);
+    if (!h.tornado || this.vortex !== h) return;
     h.fire += dt;
     const u = h.tornado.material.uniforms, left = h.end - h.t, s = Math.min(1, h.fire / .35) * Math.min(1, Math.max(.01, left / .3));
     u.uT.value = h.fire; u.uA.value = s * .9; h.tornado.scale.set(s, .3 + s * .7, s); h.tornado.rotation.y -= dt * 4;
@@ -294,7 +322,7 @@ export class Spells {
     this.updateCombo(h, p, dt);
     if (this.vortex !== h) return; // porażenie mogło skończyć fazę albo walkę
     if (h.t >= DUR) {
-      const C = h.tornado ? FIRE : h.storm ? BLUE : VIOLET;
+      const C = h.tornado ? FIRE : h.storm ? BLUE : h.blades ? GOLD : VIOLET;
       fx.sphere(p, C, 9, .45); fx.ring(p, C, 14, .7);
       fx.burst(p, { n: 160, color: C, speed: 26, size: .5, life: .9 });
       fx.light(p, 0xaa66ff, 700, .6); fx.shake(.5); play('boom');
@@ -332,6 +360,8 @@ export class Spells {
     }
   }
 }
+
+Object.assign(Spells.prototype, more);
 
 export function fallingRock(fx, to, dur, size) {
   const rock = new THREE.Group();

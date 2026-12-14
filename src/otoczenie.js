@@ -57,7 +57,7 @@ export class Surroundings {
       (shapes[group] ||= []).push([lit ? shade(o.geometry) : o.geometry, mats[mat]]);
     });
 
-    this.items = []; this.sets = [];
+    this.items = []; this.sets = []; this.on = true;
     const put = (kind, a, r, y, s, o = {}) => {
       const it = { kind, p: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), s: [].concat(s), q: new THREE.Euler(o.rx || 0, o.ry ?? Math.atan2(-Math.cos(a), -Math.sin(a)), o.rz || 0, 'YXZ'), amp: o.amp ?? .7, w: .25 + Math.random() * .35, t: Math.random() * 9, spin: o.spin || 0, m: new THREE.Matrix4() };
       this.items.push(it); return it;
@@ -82,7 +82,10 @@ export class Surroundings {
     this.update(0, 0, 0, 0);
   }
 
+  set(on) { this.on = on; for (const { mesh } of this.sets) mesh.visible = on; }
+
   update(dt, t, mood, dark) {
+    if (!this.on) return;
     for (const [c, key] of [[this.gem.color, 'gem'], [this.vein.color, 'vein'], [this.under, 'under']]) {
       const pulse = key === 'vein' ? .8 + .2 * Math.sin(t * 1.7) : 1;
       c.setRGB(...CALM[key].map((v, i) => { const k = v + (RAGE[key][i] - v) * mood; return (k + (DARK[key][i] - k) * dark) * pulse; }));

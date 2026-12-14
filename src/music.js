@@ -2,6 +2,12 @@ import { loadInstruments, hall } from './instruments.js';
 
 // Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Siedem Kaźni.
 const BPM = [0, 126, 140, 156], ULT_BPM = 150;
+/** Walc Dyrygenta: ćwierćnuty na minutę. Na te uderzenia padają jego ciosy. */
+export const WALC = 144;
+/** Drugi akt: marsz, szybszy i na cztery. */
+export const MARSZ = 156;
+/** Trzeci akt: solo, presto. */
+export const SOLO = 176;
 
 // ---------- nuty (MIDI), tonacja d-moll
 const Dm = { r: 38, t: [62, 65, 69] }, Bb = { r: 34, t: [58, 62, 65] }, C = { r: 36, t: [60, 64, 67] }, Gm = { r: 43, t: [62, 67, 70] }, A = { r: 33, t: [61, 64, 69] }, Eb = { r: 39, t: [63, 67, 70] }, F = { r: 41, t: [60, 65, 69] };
@@ -13,6 +19,27 @@ const THEME = [
   [[0, 79, 4], [4, 82, 4], [8, 86, 8]], [[0, 81, 12], [12, 77, 4]], [[0, 79, 4], [4, 82, 4], [8, 87, 8]], [[0, 85, 8], [8, 81, 8]],
   [[0, 86, 6], [6, 84, 2], [8, 82, 8]], [[0, 84, 6], [6, 82, 2], [8, 79, 8]], [[0, 81, 4], [4, 77, 4], [8, 74, 8]], [[0, 73, 4], [4, 76, 4], [8, 81, 8]],
 ];
+// walc Dyrygenta, takt po takcie po sześć ósemek: [ósemka, nuta, długość]
+const WALTZ = [Dm, Dm, A, A, Gm, A, Dm, Dm, Dm, Eb, Eb, Dm, Gm, Dm, A, Dm];
+const TUNE = [
+  [[0, 74, 4], [4, 77, 2]], [[0, 81, 4], [4, 80, 1], [5, 81, 1]], [[0, 79, 4], [4, 76, 2]], [[0, 73, 6]], [[0, 74, 2], [2, 79, 2], [4, 82, 2]], [[0, 81, 3], [3, 79, 1], [4, 76, 2]], [[0, 77, 2], [2, 76, 2], [4, 74, 2]], [[0, 69, 6]],
+  [[0, 74, 4], [4, 77, 2]], [[0, 82, 4], [4, 79, 2]], [[0, 75, 2], [2, 79, 2], [4, 82, 2]], [[0, 81, 6]], [[0, 86, 4], [4, 82, 2]], [[0, 81, 2], [2, 77, 2], [4, 74, 2]], [[0, 73, 2], [2, 76, 2], [4, 79, 2]], [[0, 74, 6]],
+];
+// marsz, takt po takcie po szesnaście szesnastek; kropkowany rytm jak rozkaz
+const MARCH = [Dm, Dm, A, Dm, Bb, Gm, A, A, F, C, Dm, A, Bb, Eb, A, Dm];
+const ORDER = [
+  [[0, 69, 3], [3, 69, 1], [4, 74, 4], [8, 74, 3], [11, 76, 1], [12, 77, 4]], [[0, 76, 3], [3, 74, 1], [4, 77, 4], [8, 74, 8]], [[0, 73, 3], [3, 74, 1], [4, 76, 4], [8, 79, 3], [11, 77, 1], [12, 76, 4]], [[0, 77, 3], [3, 76, 1], [4, 74, 12]],
+  [[0, 74, 3], [3, 74, 1], [4, 77, 4], [8, 82, 3], [11, 81, 1], [12, 79, 4]], [[0, 79, 3], [3, 77, 1], [4, 74, 4], [8, 70, 8]], [[0, 69, 2], [2, 73, 2], [4, 76, 4], [8, 79, 2], [10, 76, 2], [12, 73, 4]], [[0, 76, 4], [4, 81, 12]],
+  [[0, 81, 3], [3, 81, 1], [4, 84, 4], [8, 81, 3], [11, 79, 1], [12, 77, 4]], [[0, 79, 3], [3, 77, 1], [4, 76, 4], [8, 72, 8]], [[0, 77, 3], [3, 79, 1], [4, 81, 4], [8, 86, 4], [12, 81, 4]], [[0, 82, 3], [3, 81, 1], [4, 79, 4], [8, 76, 4], [12, 73, 4]],
+  [[0, 74, 3], [3, 77, 1], [4, 82, 4], [8, 86, 8]], [[0, 87, 3], [3, 86, 1], [4, 82, 4], [8, 79, 8]], [[0, 81, 2], [2, 79, 2], [4, 76, 2], [6, 73, 2], [8, 76, 2], [10, 79, 2], [12, 85, 4]], [[0, 86, 4], [4, 81, 2], [6, 77, 2], [8, 74, 8]],
+];
+/** Finał Dyrygenta: uderzenia batuty maga (od początku części „graja”) i ostatnie tyknięcia metronomu (od początku części „kurtyna”). */
+export const DOWNBEATS = [.2, 1, 1.8], TICKS = [.55, .9, 1.3, 1.8, 2.5];
+// solo: skrzypce gonią szesnastkami po akordach (0-2 akord, 3-5 oktawę wyżej), a w drugiej części śpiewa nad nimi motyw walca
+const CADENZA = [Dm, Dm, Gm, A, Dm, Bb, Eb, A, Dm, C, Bb, A, Gm, Dm, Eb, A];
+const RUNS = [[0, 1, 2, 1, 3, 2, 1, 2, 4, 3, 2, 3, 5, 4, 3, 2], [5, 4, 5, 3, 5, 2, 5, 1, 5, 2, 5, 3, 5, 4, 5, 3], [5, 4, 3, 4, 3, 2, 3, 2, 1, 2, 1, 0, 1, 2, 3, 4], [0, 3, 1, 4, 2, 5, 1, 4, 0, 3, 2, 5, 4, 3, 2, 1]];
+const CRY = [[[0, 86, 6], [6, 89, 2], [8, 88, 4], [12, 86, 4]], [[0, 84, 6], [6, 88, 2], [8, 91, 8]], [[0, 89, 4], [4, 86, 4], [8, 82, 8]], [[0, 85, 4], [4, 88, 4], [8, 81, 8]], [[0, 82, 3], [3, 86, 3], [6, 91, 2], [8, 90, 4], [12, 91, 4]], [[0, 89, 6], [6, 88, 2], [8, 86, 8]], [[0, 87, 3], [3, 91, 3], [6, 94, 10]], [[0, 93, 4], [4, 91, 4], [8, 88, 4], [12, 85, 4]]];
+const ROLL = [.55, 0, .3, .3, 1, 0, .5, .3, .55, 0, .3, .3, 1, .4, .5, .5]; // werbel marszowy
 // rytm gitar: 2 akcent, 1 tłumione uderzenie
 const RIFF = [null, null, [2, 0, 1, 1, 0, 1, 1, 0, 2, 0, 1, 1, 0, 1, 1, 1], [2, 1, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 2, 1]];
 const KICK = [null, null, [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0], [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1]];
@@ -139,6 +166,63 @@ export class Band {
     }
   }
 
+  /** Jedna ósemka walca. quiet = Cięcie Ciszy uciszyło orkiestrę: zostaje tykanie i samotna melodia. */
+  waltz(i, t, len, quiet) {
+    const s = i % 6, bar = Math.floor(i / 6) % 16, round = Math.floor(i / 96), ch = WALTZ[bar], low = ch.r - (ch.r > 38 ? 24 : 12), full = round % 2 === 1;
+    if (s % 2 === 0) this.hit('hat', t, s ? .55 : 1.1, s ? 1.5 : 1.15); // metronom
+    for (const [at, n, l] of TUNE[bar]) if (at === s) {
+      this.note('strs', n - 12, t, len * l * .95, quiet ? .5 : 1.15, .15); if (quiet) continue;
+      this.note(full ? 'brass' : 'organ', n - 12, t, len * l * .9, full ? .9 : 1.5, .12); if (round) this.note('choir', n, t, len * l * .95, .55, .2);
+    }
+    if (quiet) return;
+    if (s === 0) { // RAZ
+      this.hit('kick', t, 1); this.hit('tom', t, .75, .8); this.note('bass', low, t, len * 1.7, 1.1); this.note('monks', Math.max(38, ch.r), t, len * 5.4, .65, .2);
+      if (bar % 8 === 0) { this.hit('crash', t, .6); this.hit('boom', t, .5); }
+    } else if (s === 2 || s === 4) { // dwa, trzy
+      for (const n of ch.t) this.note('stac', n, t, .16, .7); this.hit('snare', t, s === 4 ? .4 : .26, 1.2); if (full) this.riff('chug', ch.r, t, 0, .6);
+    } else if (full) this.note('stac', ch.t[(i >> 1) % 3] + 12, t, .12, .5);
+    if (bar % 8 === 7 && s > 1) this.hit('tom', t, .35 + s * .09, 1.5 - s * .1);
+  }
+
+  /** Jedna szesnastka marszu: dwa takty samego werbla, a potem cała armia. */
+  march(i, t, len, quiet) {
+    if (i < 32) {
+      this.hit('snare', t, (.1 + i * .022) * (i % 4 ? .6 : 1)); if (i % 8 === 0) { this.hit('kick', t, .9); this.hit('tom', t, .5 + i * .015, .7); }
+      if (i === 0) this.hit('boom', t, 1); if (i === 16) { this.hit('riser', t, .6, 1.2); for (const n of [38, 45, 50]) this.note('monks', n, t, len * 15.5, .9, .1); } if (i > 23) this.hit('tom', t, .3 + (i - 24) * .09, 1.5 - (i - 24) * .07); return;
+    }
+    i -= 32; const s = i % 16, bar = Math.floor(i / 16) % 16, round = Math.floor(i / 256), ch = MARCH[bar], low = ch.r - (ch.r > 38 ? 24 : 12), B = bar >= 8;
+    for (const [at, n, l] of ORDER[bar]) if (at === s) {
+      this.note('strs', n - 12, t, len * l * .85, quiet ? .55 : .95, .08); if (quiet) continue;
+      this.note('brass', n - 12, t, len * l * .85, 1.2, .08); if (B || round % 2) this.note('choir', n, t, len * l * .95, .7, .12);
+    }
+    if (quiet) { if (s % 4 === 0) this.hit('hat', t, s ? .6 : 1.1, 1.3); if (ROLL[s]) this.hit('snare', t, ROLL[s] * .25); return; }
+    if (ROLL[s]) this.hit('snare', t, ROLL[s] * .62); if (bar % 4 === 3 && s > 7) this.hit('snare', t, .2 + (s - 8) * .05);
+    if (s % 8 === 0) { this.hit('kick', t, 1.1); this.hit('tom', t, .8, .75); this.note('bass', s ? low + 7 : low, t, len * 2.6, 1.15); } // lewa, prawa
+    if (s % 8 === 4) { for (const n of ch.t) this.note('stac', n, t, .14, .8); this.riff('chug', ch.r, t, 0, .8); }
+    if (B && s % 4 !== 1) this.riff('chug', ch.r, t, 0, s % 4 ? .45 : .75); // w drugiej połowie galop
+    if (s === 0) { if (bar % 8 === 0) { this.hit('crash', t, .8); this.hit('boom', t, .5); } for (const n of ch.t) this.note('organ', n - 12, t, len * 15, .55, .15); }
+    if (bar % 4 === 1 && (s === 8 || s === 12)) for (const n of [50, 57, 62]) this.note('ha', n, t, .3, .75); // okrzyk szeregów
+  }
+
+  /** Jedna szesnastka solo. Cztery takty wstępu: orkiestra milknie, zostaje tykanie, a potem skrzypce ruszają pod górę. quiet = fermata: samo tykanie. */
+  solo(i, t, len, quiet) {
+    if (i < 64) {
+      if (i % 4 === 0) this.hit('hat', t, i % 16 ? 1 : 1.5, i % 16 ? 1.5 : 1.15); if (i === 0) this.hit('boom', t, .9);
+      const cut = [16, 20, 24].indexOf(i); if (cut >= 0) { this.hit('tom', t, 1, .7 - cut * .06); for (const n of [[62, 65, 69], [58, 62, 67], [50, 55, 61]][cut]) { this.note('ha', n, t, .22, .8); this.note('brass', n - 12, t, .2, .8, .05); } }
+      if (i >= 32) { const k = i - 32, scale = [0, 2, 3, 5, 7, 8, 11]; this.note('stac', 50 + 12 * Math.floor(k / 2 / 7 + (k % 2 ? .5 : 0)) + scale[(Math.floor(k / 2) + (k % 2 ? 4 : 0)) % 7], t, .13, .55 + k * .03); if (i === 32) this.hit('riser', t, .8, 1.1); if (k > 15) { this.hit('tom', t, .25 + (k - 16) * .05, .8 + k * .02); if (k % 2) this.hit('snare', t, .15 + (k - 16) * .03); } }
+      return;
+    }
+    i -= 64; const s = i % 16, bar = Math.floor(i / 16) % 16, round = Math.floor(i / 256), ch = CADENZA[bar], low = ch.r - (ch.r > 38 ? 24 : 12), B = bar >= 8;
+    if (s % 4 === 0) this.hit('hat', t, s ? .8 : 1.3, s ? 1.5 : 1.15); if (quiet) return; // metronom tyka zawsze
+    const k = RUNS[(bar + round) % 4][s], n = ch.t[k % 3] + (k > 2 ? 12 : 0), bend = s % 4 === 1 && bar % 2 ? -1 : 0; // co drugi takt ociera się o półton
+    this.note('stac', n + bend, t, .13, s % 4 ? .85 : 1.35); if (round % 2 || bar > 11) this.note('stac', n + 12 + bend, t, .1, s % 4 ? .35 : .6);
+    if (s % 4 === 0) { this.hit('kick', t, s % 8 ? .85 : 1.1); this.note('bass', s % 8 ? low + 12 : low, t, len * 2, 1); }
+    if (s === 4 || s === 12) this.hit('snare', t, .85, 1.1); if (bar % 4 === 3 && s > 9) this.hit(s % 2 ? 'snare' : 'tom', t, .5 + (s - 10) * .06, 1.5 - (s - 10) * .09);
+    if (B || round) { if (RIFF[3][s]) { if (RIFF[3][s] === 2) this.riff('gtr', ch.r, t, len * 1.6, .75); else this.riff('chug', ch.r, t, 0, .7); } } else if (s % 8 === 6) this.riff('chug', ch.r, t, 0, .8);
+    if (B) for (const [at, m, l] of CRY[bar - 8]) if (at === s) { this.note('strs', m - 12, t, len * l * .95, 1.5, .1); this.note('lead', m - 12, t, len * l * .95, .8, .1); }
+    if (s === 0) { if (bar % 8 === 0) { this.hit('crash', t, 1); this.hit('boom', t, .7); } this.note('organ', ch.r, t, len * 15, .8, .15); if (B) for (const m of ch.t) this.note('organ', m, t, len * 15, .5, .15); }
+  }
+
   // ---------- Siedem Kaźni
   /** Przywołanie: serce bije coraz mocniej, mnisi trzymają zgrzytający półton, gitara wyje na dole. */
   gather(t) {
@@ -210,6 +294,30 @@ export class Band {
     }
     for (const [at, n] of [[0, 74], [.8, 76], [1.05, 77], [2.1, 74], [2.9, 70], [3.15, 73], [4.2, 74]]) this.note('brass', n - 12, t + at, at > 4 ? 3 : .8, .9, .2);
   }
+  /** Finał Dyrygenta, część po części. */
+  encore(part, t) {
+    const all = (names, notes, at, dur, vol, rel = .2) => { for (const k of names) for (const n of notes) this.note(k, n, t + at, dur, vol, rel); };
+    if (part === 'niemy') { // sam próbuje melodii walca; nikt nie podejmuje
+      this.choke(t, .15); for (const [i, x] of [.1, .6, 1.2, 1.95].entries()) this.hit('hat', t + x, 1.2 - i * .15, 1.4); for (const [x, n, l, v] of [[.45, 74, .42, 1], [.95, 77, .3, .85], [1.3, 81, .28, .7], [1.62, 80, .5, .45]]) this.note('strs', n - 12, t + x, l, v, .25);
+    } else if (part === 'budza') { // głosy dołączają jeden po drugim
+      this.choke(t, .2); this.note('monks', 38, t + .15, 3.1, 1, .15); this.note('bass', 26, t + .15, 3.1, .8, .15); for (const [i, n] of [50, 57, 62, 65, 69].entries()) { this.note('choir', Math.max(50, n), t + .3 + i * .26, 2.95 - i * .26, .5 + i * .08, .1); this.note('strs', n, t + .3 + i * .26, 2.95 - i * .26, .4 + i * .06, .1); }
+      this.hit('riser', t + 1.7, 1, 1.1); for (let i = 0; i < 10; i++) this.hit('tom', t + 2.2 + i * .11, .3 + i * .08, .8 + i * .04); for (const x of [.2, 1, 1.8, 2.5]) this.hit('kick', t + x, .9);
+    } else if (part === 'graja') { // trzy znaki: smyczki, chór, bębny, a pod nimi cały skład
+      this.choke(t, .08); for (const [i, ch] of [Dm, Eb, A].entries()) {
+        const at = DOWNBEATS[i], len = i < 2 ? .78 : .62; this.hit('boom', t + at, .75); this.hit('kick', t + at, .8); this.hit('crash', t + at, .45 + i * .15); this.hit('tom', t + at, .7, .65); this.riff('gtr', ch.r, t + at, len, .6); this.note('bass', ch.r - (ch.r > 38 ? 24 : 12), t + at, len, .75);
+        all(['strs', 'brass'], ch.t, at, len, .68, .06); all(['choir'], ch.t.map((n) => n + (i > 1 ? 12 : 0)), at, len, .55 + i * .12, .06); this.note('organ', ch.r, t + at, len, .75, .06); if (i) all(['ha'], ch.t, at, .4, .55);
+        for (let k = 0; k < 8; k++) this.note('stac', ch.t[k % 3] + (k > 2 ? 12 : 0) + (k > 5 ? 12 : 0), t + at + k * .1, .12, .75 + (k % 4 ? 0 : .3)); for (let k = 4; k < 8; k++) this.hit('snare', t + at + k * .1, .3 + k * .05);
+      }
+    } else if (part === 'cios') { this.hit('boom', t, 1.2); this.hit('crash', t, 1.1, .8); all(['brass', 'ha'], [50, 56, 62], 0, .35, 1, .3); this.note('bass', 26, t, .7, 1.2, .2); this.note('strs', 86, t + .4, .42, .6, .05);
+    } else if (part === 'lina') { // wszystko zjeżdża w dół
+      this.choke(t, .05); for (let i = 0; i < 15; i++) { const n = 88 - i * 3; this.note('stac', n, t + i * .07, .12, 1 + i * .04); if (i % 2) this.note('strs', Math.max(50, n - 6), t + i * .07, .12, .6, .03); } this.hit('riser', t, .9, 1.6);
+    } else if (part === 'krach') { this.choke(t, .02); this.hit('boom', t, 1.3); this.hit('crash', t, 1.3, .75); this.hit('crash', t + .12, .8, 1.15); this.hit('kick', t, 1.1); this.riff('gtr', 38, t, 1.1, 1); all(['organ', 'brass'], [38, 39, 45], 0, 1, 1, .4); all(['monks'], [38, 44], 0, 1.1, 1, .5);
+    } else if (part === 'kurtyna') { // metronom dobija do końca, a nad nim ostatni raz walc
+      for (const [i, x] of TICKS.entries()) { this.hit('hat', t + x, 1.5 - i * .12, 1.35); this.note('strs', [74, 77, 81, 80, 81][i] - 12, t + x, (TICKS[i + 1] ?? 3) - x, .75, .2); }
+      for (const [i, ch] of [Gm, A, Dm].entries()) { const at = 2.95 + i * .85, len = i === 2 ? 3.6 : .85; all(['choir', 'strs'], ch.t, at, len, .75, .5); this.note('monks', Math.max(38, ch.r), t + at, len, .9, .5); this.note('organ', ch.r, t + at, len, 1, .5); this.hit('tom', t + at, .7, .75); }
+      for (const [at, n, l] of [[2.95, 79, .55], [3.5, 82, .3], [3.8, 81, .5], [4.3, 76, .35], [4.65, 74, 3.4]]) this.note('brass', n - 12, t + at, l, .85, .2); this.hit('boom', t + 5.5, .8);
+    }
+  }
   fail(t) {
     this.choke(t, .02);
     this.hit('boom', t, 1); this.hit('crash', t, .7);
@@ -219,7 +327,28 @@ export class Band {
 
 // ---------- prowadzenie muzyki w czasie gry
 let ctx = null, gainBus, band = null, on = true;
-let scene = '', cuts = 0, step = 0, nextT = 0;
+let scene = '', cuts = 0, step = 0, nextT = 0, score = 'fight', thin = false;
+/** Która muzyka gra w walce: 'fight' (Malgor) albo 'walc' (Dyrygent); quiet = uciszona orkiestra. */
+export function setScore(name, quiet = false) { score = name; thin = quiet; }
+/** Na której ćwierćnucie jest teraz muzyka Dyrygenta albo null, gdy nie gra. */
+export function beatNow() {
+  if (ctx?.state !== 'running' || !scene.startsWith('walc')) return null;
+  if (scene === 'walc3') return (step - (nextT - ctx.currentTime) * SOLO / 15) / 4;
+  return scene === 'walc2' ? (step - (nextT - ctx.currentTime) * MARSZ / 15) / 4 : (step - (nextT - ctx.currentTime) * WALC / 30) / 2;
+}
+
+/** Cios Dyrygenta jest nutą: smyczki grają ją razem z uderzeniem. n = który cios w serii, więc melodia idzie w górę. */
+export function stab(n, loud = 1) {
+  if (!band || !on || ctx.state !== 'running') return;
+  const t = ctx.currentTime + .005, m = [62, 65, 69, 73, 74, 77, 81, 82][n % 8];
+  band.note('stac', m, t, .2, 1.7 * loud); band.note('stac', m - 12, t, .22, 1.3 * loud); if (loud > 1) { band.note('brass', m - 12, t, .3, 1); band.hit('tom', t, .9, .8); }
+}
+
+/** Chór Dyrygenta: tylu śpiewaków, ile głosów szarżuje. */
+export function sing(w, n) {
+  if (!band || !on || ctx.state !== 'running') return;
+  for (let i = 0; i < n; i++) band.note('choir', [62, 65, 69, 74][i] + [0, 1, 0, -1, 0, 1][w % 6], ctx.currentTime + .01, .7, 1.1, .05);
+}
 
 export function initMusic(context, out) {
   if (ctx) return;
@@ -230,11 +359,11 @@ export function initMusic(context, out) {
 
 const ULT_SCENE = { cut: 'gather', launch: 'climb', combo: 'climb', last: 'climb', fall: 'fall', broken: 'broken' };
 
-/** Wołane co klatkę. phase = faza bossa albo 0 (cisza); muffled = przytłumienie podczas ogłuszenia; ult = super atak. */
-export function updateMusic(phase, muffled, ult, ending = '') {
+/** Wołane co klatkę. phase = faza bossa albo 0 (cisza); muffled = przytłumienie podczas ogłuszenia; ult = super atak; hush = czas stoi, muzyka prawie znika. */
+export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
   if (!band || ctx.state !== 'running') return;
   const now = ctx.currentTime, want = on ? phase || (ending ? 1 : 0) : 0;
-  gainBus.gain.setTargetAtTime(want ? .62 : 0, now, want ? .04 : .25);
+  gainBus.gain.setTargetAtTime(want ? hush ? .07 : .62 : 0, now, want ? hush ? .12 : .04 : .25);
   band.tone.frequency.setTargetAtTime(muffled && !ult.mode ? 750 : 18000, now, .12);
   if (!want) { if (scene) band.choke(now + .6, .2); scene = ''; return; }
 
@@ -247,26 +376,27 @@ export function updateMusic(phase, muffled, ult, ending = '') {
     if (ending === 'still') band.choke(now, .02);
     if (ending === 'split') band.sever(t);
     if (ending === 'end') band.dirge(t);
+    band.encore(ending, t);
     scene = ending; return;
   }
-  const next = ULT_SCENE[ult.mode] || `fight${phase}`;
+  const next = ULT_SCENE[ult.mode] || `${score}${phase}`, fight = !ULT_SCENE[ult.mode], waltz = fight && score === 'walc', march = waltz && phase === 2, solo = waltz && phase === 3;
   if (next !== scene) {
     const t = now + .03;
-    if (scene === 'fall' && next.startsWith('fight')) band.crash(now + .005);
+    if (scene === 'fall' && fight) band.crash(now + .005);
     else if (next === 'broken') band.fail(now + .005);
     else if (next === 'gather') { band.choke(now); band.gather(t); }
     else if (next === 'fall') { band.choke(now, .04); [50, 49, 47, 44, 41, 38].forEach((m, i) => { band.note('brass', m, t + i * .085, .1, 1); band.note('monks', m, t + i * .085, .1, 1); band.hit('tom', t + i * .085, 1, 1.2 - i * .1); }); } // spada razem z magiem
     else if (next !== 'climb' && scene !== 'broken') band.choke(now);
     scene = next; step = 0; nextT = t; cuts = -1;
   }
-  const fight = next.startsWith('fight'), len = 60 / (fight ? BPM[phase] : ULT_BPM) / 4;
+  const len = solo ? 15 / SOLO : march ? 15 / MARSZ : waltz ? 30 / WALC : 60 / (fight ? BPM[phase] : ULT_BPM) / 4;
   if (!fight && next !== 'climb') return;
   const n = ult.used ? ult.n + 1 : ult.n;
   if (!fight && n !== cuts) { cuts = n; band.choke(now, .12); band.rise(n, now + .005); step = 0; nextT = now + .005; } // takt rusza od chwili cięcia
   if (nextT < now - .3) nextT = now + .03; // po zacięciu nie nadrabia zaległych nut
   while (nextT < now + .16) {
     const t = Math.max(nextT, now);
-    if (fight) band.step(phase, step, t, len); else band.climb(n, ult.mode === 'last', step, t);
+    if (solo) band.solo(step, t, len, thin); else if (march) band.march(step, t, len, thin); else if (waltz) band.waltz(step, t, len, thin); else if (fight) band.step(phase, step, t, len); else band.climb(n, ult.mode === 'last', step, t);
     nextT += len; step++;
   }
 }

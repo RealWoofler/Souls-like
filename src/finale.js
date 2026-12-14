@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { play } from './audio.js';
 import { gash } from './demon.js';
 import { toon } from './toon.js';
+import { openRift } from './rift.js';
 
 const $ = (id) => document.getElementById(id);
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const BLOOD = [3.2, .22, .12], EMBER = [3, .75, .2];
 // kolejne ujęcia: początek w sekundach
 const BIND = 1.1, WAKE = 3.9, COIL = 5.3, CUT = 6, SWING = 6.2, HIT = 6.52, SKID = 6.86, HOLD = 7.7, SPLIT = 8.6, BURST = 10.2, END = 13.7;
@@ -19,6 +20,7 @@ const POSES = {
   swing: { L: [-.35, .35], R: [.95, 1.1], bend: -.35, tilt: .3, turn: .95, twist: .85, l: [-.9, -.9, .5], r: [1.4, .05, .12, -1.28, .25], k: 26, edge: Math.PI },
   brake: { L: [.1, 1.5], R: [1.15, .75], bend: -.3, tilt: -.1, turn: .25, twist: .55, l: [-.5, -1.3, .4], r: [.95, -.3, .25, -1.75, .9], k: 16, edge: Math.PI },
 };
+const FALL = 1.1; // ile przed chwilą zero trwa odrzut po ostatnim ciosie
 const SPEARS = 8, BEHIND = 17; // ile łańcuchów przykuwa Malgora i jak daleko za nim staje mag
 
 /**
@@ -38,26 +40,60 @@ export class Finale {
 
   start(done) {
     const { player, boss, hud, orbs, shards, arena, ult, fx, world } = this.G;
-    this.on = true; this.t = 0; this.done = done; this.ended = false; this.scale = .14; this.shot = 0;
+    this.on = true; this.done = done; this.ended = false; this.shot = 0;
     orbs.clear(); shards.reset(); this.G.spells.reset(); ult.chains.clear();
     for (const p of arena.plates) arena.clear(p);
-    // pod osłoną cięcia kamery ustawia ich naprzeciw siebie, z miejscem na kadr
+    // staną naprzeciw siebie na środku, z miejscem na kadr: Malgora odrzuca tam cios, a mag zmienia miejsce poza kadrem
     const d = player.pos.clone().sub(boss.pos).setY(0);
     if (d.lengthSq() < .01) d.set(0, 0, 1);
     d.normalize();
-    boss.pos.set(0, 0, 0); boss.angle = Math.atan2(d.x, d.z);
-    player.pos.copy(d).multiplyScalar(14); player.vel.set(0, 0, 0);
-    Object.assign(player, { grounded: true, dashT: 0, hurtT: 0, castT: 0, thrust: 1.25, held: null, pose: null, act: null }); this.body = null;
-    this.G.yaw = Math.atan2(d.x, d.z); this.G.pitch = 0;
+    const face = Math.atan2(d.x, d.z); this.launch(FALL, BIND, d.clone().multiplyScalar(14), face, face);
     this.dir = d; this.right = new THREE.Vector3(d.z, 0, -d.x); this.look = new THREE.Vector3(); this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     // płaszczyzna cięcia: wzdłuż drogi maga, pochylona na bok
     this.slope = this.right.clone().multiplyScalar(Math.cos(.55)).add(new THREE.Vector3(0, Math.sin(.55), 0));
     this.normal = new THREE.Vector3().crossVectors(this.slope, d).normalize(); if (this.normal.y < 0) this.normal.negate();
-    boss.hover = Math.max(4.4, boss.hover); boss.hoverTo = 5; boss.recoil = 1; boss.flash = 1;
+    boss.hoverTo = 5; boss.recoil = 1; boss.flash = 1;
     $('hud').classList.add('cine'); $('cine').hidden = false; $('combo').hidden = true;
     ult.lines.clearRect(0, 0, 9999, 9999);
     $('cine-title').textContent = ''; $('skip').hidden = false; hud.attack('');
-    world.setDark(1); this.flash(.12); fx.shake(1); play('impact');
+    world.setDark(1); fx.shake(.8); play('impact');
+  }
+
+  /**
+   * Ostatni cios bez cięcia montażowego: boss leci stamtąd, gdzie go trafiło, na środek areny, a kamera płynie za nim prosto z walki do pierwszego ujęcia.
+   * fall = ile trwa odrzut przed chwilą zero, end = kiedy zaczyna się pierwsze ujęcie, spot i yaw = gdzie ma stanąć mag, gdy nikt nie patrzy.
+   */
+  launch(fall, end, spot, yaw, turn) {
+    const { boss, player, camera } = this.G, B = boss.center, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), far = Math.max(6, camera.position.distanceTo(B));
+    this.t = -fall; this.scale = .1; this.body = null;
+    this.blow = { fall, end, spot, yaw, turn, cam: camera.position.clone(), look: camera.position.clone().addScaledVector(fwd, far), fov: camera.fov, from: boss.pos.clone(), angle: boss.angle, hop: boss.fell?.air || 0, away: Math.atan2(boss.pos.x, boss.pos.z), gone: false, dust: 0 };
+    if (player.warpT < .2) player.pos.copy(player.warpTo); player.warpT = 9; player.body.visible = true; player.body.scale.setScalar(1);
+    Object.assign(player, { dashT: 0, hurtT: 0, castT: .5, thrust: 1.25, held: null, pose: null, act: null });
+  }
+  /** Mag staje na swoim miejscu do sceny. */
+  place() { const { player } = this.G, b = this.blow; if (!b || b.gone) return; b.gone = true; player.pos.copy(b.spot); player.vel.set(0, 0, 0); player.grounded = true; player.warpT = 9; player.body.visible = true; player.body.scale.setScalar(1); this.G.yaw = b.yaw; this.G.pitch = 0; }
+  seen(p, cam) { return [.2, 1, 2.2].some((y) => { const v = new THREE.Vector3(p.x, p.y + y, p.z).project(cam); return v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.25; }); }
+  /** Lot bossa i dobieg maga; wywoływane co klatkę, aż zacznie się pierwsze ujęcie. Zwraca postęp lotu 0..1. */
+  soar(dt) {
+    const { boss, player, camera } = this.G, b = this.blow, s = this.t + b.fall, k = clamp((s - .12) / 1.15, 0, 1);
+    this.scale = s < .12 ? .1 : lerp(.45, 1, smoothstep(s, .12, .9));
+    boss.pos.copy(b.from).multiplyScalar((1 - k) ** 2.4);
+    if (!b.gone) { // rozpęd z walki wygasa sam, a ze skoku mag normalnie ląduje
+      const w = dt * this.scale, p = player.pos, v = player.vel; v.x *= Math.exp(-5 * w); v.z *= Math.exp(-5 * w); if (p.y > 0) v.y -= 28 * w; p.addScaledVector(v, w); if (p.y <= 0) { p.y = 0; v.y = 0; player.grounded = true; }
+      const r = Math.hypot(p.x, p.z); if (r > 30) { p.x *= 30 / r; p.z *= 30 / r; }
+      if (b.warp !== undefined) { b.warp += dt; player.warpT = b.warp; if (b.warp > .12) { const w = b.warp; this.place(); player.warpT = w + .05; b.out = true; } }
+      else if (s > .2 && !this.seen(p, camera) && !this.seen(b.spot, camera)) this.place();
+      else if (this.t > b.end * .55) { b.warp = 0; openRift(this.G, p.clone(), b.spot, .17); play('dash'); } // cały czas w kadrze: przeskakuje szczeliną, jak w walce
+    } else if (b.out) { player.warpT += dt; if (player.warpT > 1) b.out = false; }
+    player.center.set(player.pos.x, player.pos.y + 1, player.pos.z); return k;
+  }
+  /** Kamera: pos i look wskazują już pierwsze ujęcie, a tu dopiero do niego płynie, okrążając bossa. */
+  approach(pos, look, fov) {
+    const { boss } = this.G, b = this.blow, s = this.t + b.fall, u = clamp(s / (b.end + b.fall), 0, 1), soft = (x, a, c) => { const q = clamp((x - a) / (c - a), 0, 1); return q * q * q * (q * (q * 6 - 15) + 10); };
+    const x0 = b.cam.x - b.from.x, z0 = b.cam.z - b.from.z, a0 = Math.atan2(x0, z0), r0 = Math.hypot(x0, z0), a1 = Math.atan2(pos.x, pos.z), r1 = Math.hypot(pos.x, pos.z), mid = Math.min(r0, Math.max(9, Math.min(r1, 12)));
+    const a = a0 + wrap(a1 - a0) * soft(u, .12, 1), r = lerp(lerp(r0, mid, soft(u, 0, .62)), r1, soft(u, .4, 1)), go = 1 - soft(u, 0, .72), y = lerp(b.cam.y, pos.y, soft(u, .1, 1));
+    const L = b.look.clone().lerp(boss.center, soft(u, 0, .45)).lerp(look, soft(u, .45, 1));
+    pos.set(b.from.x * go + Math.sin(a) * r, y, b.from.z * go + Math.cos(a) * r); look.copy(L); return lerp(b.fov, fov, soft(u, 0, 1));
   }
 
   stop() {
@@ -82,6 +118,12 @@ export class Finale {
     if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.flash(0);
     if (!this.ended && t > 1 && input.pressed('Space', 'Enter')) { this.skip(); return; }
     if (t >= END && !this.ended) { this.ended = true; $('cine').hidden = $('skip').hidden = true; this.done(); }
+
+    if (t < BIND) { // odrzut: koziołkuje w powietrzu i wyhamowuje nad środkiem areny
+      const k = this.soar(dt), b = this.blow; boss.angle = b.angle + wrap(b.turn - b.angle) * smoothstep(k, 0, .9); boss.tilt.set(-.75 * Math.sin(Math.min(1, k * 1.15) * Math.PI) + .1 * k, 0, .4 * Math.sin(k * Math.PI * 2) * (1 - k));
+      if (Math.random() < dt * 50 * (1 - k)) fx.burst(boss.center, { n: 3, color: BLOOD, speed: 6, size: .45, life: .7, gravity: 16 });
+    }
+    if (at(BIND)) this.place();
 
     // 1. łańcuchy wyskakują z areny, jeden po drugim, i ściągają go w dół
     if (at(BIND)) { this.scale = 1; boss.mouthTo = 1; boss.spreadTo = .5; play('roar'); }
@@ -252,10 +294,10 @@ export class Finale {
     player.vel.copy(this.dir).multiplyScalar(-8); // podmuch od tyłu szarpie peleryną
 
     // róg wbija się w ziemię obok maga
-    const bone = []; boss.upper.traverse((o) => { if (o.isMesh && o.geometry && (o.name + (o.parent?.name || '')).includes('upper_hornR')) bone.push(o); });
+    const bone = []; boss.upper.traverse((o) => { if (o.isMesh && o.geometry && (o.name + (o.parent?.name || '')).includes(boss.lost.has('hornR') ? 'upper_hornL' : 'upper_hornR')) bone.push(o); });
     const src = bone.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0] || null;
     if (!src) return;
-    const horn = new THREE.Mesh(src.geometry.clone().center(), toon({ color: 0xbfa985, hatch: true })), to = this.dir.clone().multiplyScalar(-BEHIND + 5.5).addScaledVector(this.right, 2.6).setY(1.1);
+    const horn = new THREE.Mesh((boss.grown.get(src) || src.geometry).clone().center(), toon({ color: 0xbfa985, hatch: true })), to = this.dir.clone().multiplyScalar(-BEHIND + 5.5).addScaledVector(this.right, 2.6).setY(1.1);
     horn.scale.setScalar(.52);
     horn.castShadow = true;
     const LAND = 1.75 * .5; // w zwolnionym czasie świata
@@ -294,7 +336,7 @@ export class Finale {
   skip() {
     const { ult, world, arena, player } = this.G;
     if (this.scar) this.G.fx.remove(this.scar);
-    this.hide(); this.clearBodies(); ult.chains.clear(); ult.demon.show(0); this.flash(0); this.scale = 1; this.rest();
+    this.place(); this.G.boss.pos.set(0, 0, 0); this.hide(); this.clearBodies(); ult.chains.clear(); ult.demon.show(0); this.flash(0); this.scale = 1; this.rest();
     world.setMood(.001); world.setDark(.55); arena.phase = 1;
     this.cutFrom = this.cutTo = this.dir.clone().multiplyScalar(-BEHIND); player.pos.copy(this.cutTo);
     this.t = END; player.gold = 1;
@@ -303,13 +345,10 @@ export class Finale {
   get part() { const t = this.t; return t < BIND ? 'blow' : t < WAKE ? 'bind' : t < COIL ? 'wake' : t < SPLIT ? 'still' : t < BURST ? 'split' : 'end'; }
 
   camera(cam) {
-    const { boss, player, fx, time } = this.G, { dir, right, look, t } = this, pos = cam.position, B = boss.center, P = player.pos;
+    const { boss, player, fx, time } = this.G, { dir, right, look } = this, t = Math.max(this.t, BIND), pos = cam.position, B = boss.center, P = player.pos;
     let fov = 50, roll = 0;
     if (t > SWING && t < SKID + .5) this.G.ult.demon.trail(this.step, t > SWING + .13 && t < HIT); // ręka i kosa są już na swoich miejscach w tej klatce
-    if (t < BIND) { // ostatni cios zza ramienia maga
-      const k = t / BIND;
-      pos.copy(dir).multiplyScalar(16.4 - k).addScaledVector(right, 2.1 - k * .5).setY(2 + k * .15); look.copy(B).lerp(player.center, .12); fov = 52 - k * 5;
-    } else if (t < WAKE) { // nisko, krąży wokół przykuwanego Malgora
+    if (t < WAKE) { // nisko, krąży wokół przykuwanego Malgora
       const k = (t - BIND) / (WAKE - BIND), a = .95 - k * 1.25, r = 16.5 - k * 3;
       pos.copy(dir).multiplyScalar(Math.cos(a) * r).addScaledVector(right, Math.sin(a) * r).setY(1.3 + k * .6); look.copy(B).setY(B.y * .9); fov = 58; roll = .07 - k * .1;
     } else if (t < COIL) { // powolny najazd na maskę i rozkładające się skrzydła
@@ -337,6 +376,7 @@ export class Finale {
       const a = this.v1.copy(H).sub(pos).setY(0).normalize(), b = this.v2.copy(pos).negate().setY(0).normalize();
       look.copy(pos).addScaledVector(a, 5 + z * 5).addScaledVector(b, 5 - z * 3).setY(2.7 + z * 1.1 - z * .9); fov = 50 - z * 10;
     }
+    if (this.t < BIND) { fov = this.approach(pos, look, fov); roll *= smoothstep(this.t, 0, BIND); }
     const s = fx.trauma ** 2 * .3;
     look.x += Math.sin(time * 61) * s; look.y += Math.sin(time * 53) * s;
     if (cam.aspect < 1.4 && t < WAKE) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 1.4 / cam.aspect) * 180 / Math.PI;

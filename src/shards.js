@@ -26,7 +26,7 @@ export class Shards {
   spawn(n) {
     const { boss, player, scene, hud, fx } = this.G;
     if (boss.hp <= 0) return;
-    if (!this.told) { this.told = true; hud.attack('Zbieraj odłamki, bo Malgor je zje i się uleczy!', 3); }
+    if (!this.told) { this.told = true; hud.attack(`Zbieraj odłamki, bo ${boss.name} je zje i się uleczy!`, 3); }
     const face = Math.atan2(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z);
     fx.burst(boss.center, { n: 8 * n, color: COLOR, speed: 12, size: .5, life: .4 });
     for (let i = 0; i < n && this.list.length < MAX; i++) {

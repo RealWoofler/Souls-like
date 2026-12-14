@@ -10,16 +10,17 @@ const SOUNDS = {
   parry: [1, .95, .03], hurt: [2, .85, .05], deny: [1, .4], shard: [1, .42],
   // zaklęcia
   lightning: [2, .85, .05], zap: [3, .36, .08], hole: [1, .8], fall: [1, .6, .04], boom: [3, .9, .06], ignite: [1, .6, .06], combine: [1, 1],
+  silence: [1, .95], heart: [1, 1.5], spear: [3, .5, .05], spearin: [2, .6, .07], tear: [1, 1.05, .04], double: [1, .8, .05], pact: [1, 1],
   // Malgor
   roar: [3, .95, .05], charge: [3, .58, .05], laser: [1, .62], orb: [3, .26, .07], thud: [3, .8, .07], steal: [1, .75], stagger: [1, 1], cue: [1, .62],
   crack: [3, .6, .07], crumble: [1, .75, .05],
   // cięcie i łańcuchy
-  slash: [1, .75, .06], carve: [3, .9, .05], star: [1, .7], draw: [1, .75], lunge: [1, .95], whoosh: [1, .8], sever: [1, 1.5], rip: [1, 1.25, .04], skid: [1, .7], plunge: [1, .8],
+  slash: [1, .75, .06], carve: [3, .9, .05], star: [1, .7], draw: [1, .75], lunge: [1, .95], baton: [3, .85, .05], whoosh: [1, .8], sever: [1, 1.5], rip: [1, 1.25, .04], skid: [1, .7], plunge: [1, .8],
   chain: [3, .55, .07], bind: [1, .6, .06], snap: [1, .75, .05],
   // wielkie chwile
   ultready: [1, .75], ultcharge: [1, .9], impact: [1, 1.15], win: [1, .8], lose: [1, .85],
 };
-const RATES = { shard: (i = 1) => .84 + .06 * Math.min(8, i), star: (i = 0) => [.94, 1, .94, 1.12, 1.06, 1.2][i] ?? 1 }; // seria odłamków i kolejne kaźnie pną się w górę
+const RATES = { heart: (k = 0) => 1 + .14 * k, shard: (i = 1) => .84 + .06 * Math.min(8, i), star: (i = 0) => [.94, 1, .94, 1.12, 1.06, 1.2][i] ?? 1 }; // seria odłamków i kolejne kaźnie pną się w górę
 const GAP = .035, VOICES = 4; // ten sam dźwięk nie odpala się dwa razy naraz i nie tworzy ściany hałasu
 
 // pliki ściągają się od razu, a rozpakowują, gdy przeglądarka pozwoli na dźwięk

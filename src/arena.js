@@ -16,6 +16,9 @@ const LOOK = [
   { lines: [.6, .07, .06], cracks: [1.25, .1, .07], rise: 1 },
 ];
 
+/** Scena opery: bez pęknięć i szponów, złoto w marszu nabiega krwią, a w solo blednie. */
+const STAGE = [null, { lines: [.50, .27, .075], cracks: [0, 0, 0], rise: 0 }, { lines: [.62, .12, .05], cracks: [0, 0, 0], rise: 0 }, { lines: [.42, .37, .33], cracks: [0, 0, 0], rise: 0 }];
+
 function sector(r0, r1, a0, a1, depth) {
   const s = new THREE.Shape(), gap = .04;
   s.absarc(0, 0, r1 - gap, a0 + gap / r1, a1 - gap / r1, false);
@@ -128,8 +131,8 @@ function sigilMesh(cracks) {
 export class Arena {
   constructor(G) {
     this.G = G;
-    const { map, glow } = G.world.floorTextures;
-    const side = toon({ color: 0x2b3347, roughness: 1, flatShading: true });
+    const { map, glow } = G.world.floorTextures; this.look = LOOK;
+    const side = this.side = toon({ color: 0x2b3347, roughness: 1, flatShading: true });
     this.top = toon({ map, roughness: .82, metalness: .08, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: .9 });
     const core = new THREE.Mesh(sector(0, CORE_R, 0, TAU, 5), [this.top, side]);
     core.receiveShadow = true;
@@ -172,9 +175,12 @@ export class Arena {
     this.reset();
   }
 
+  /** Podłoga i dekoracje razem z przeciwnikiem: otchłań Malgora albo scena opery. */
+  setStage(tex, opera) { this.look = opera ? STAGE : LOOK; this.top.map = tex.map; this.top.emissiveMap = tex.glow; this.side.color.set(opera ? 0x2a1118 : 0x2b3347); this.rise = 0; }
+
   reset() {
     this.phase = 1;
-    this.lines.setRGB(...LOOK[1].lines); this.crackColor.setRGB(0, 0, 0); this.rise = 0;
+    this.lines.setRGB(...this.look[1].lines); this.crackColor.setRGB(0, 0, 0); this.rise = 0;
     this.burnT = 0; this.endFall();
     for (const p of this.plates) this.clear(p);
   }
@@ -252,8 +258,8 @@ export class Arena {
   setPhase(n) {
     this.phase = n;
     for (const p of this.plates) if (p.state !== 'ok') this.clear(p);
-    const { fx } = this.G, c = LOOK[n].cracks;
-    for (const s of this.spikes) fx.burst({ x: s.x, y: 0, z: s.z }, { n: 8, color: c, speed: 6, up: 6, gravity: 12, life: .9 });
+    const { fx } = this.G, c = this.look[n].cracks;
+    if (this.look === LOOK) for (const s of this.spikes) fx.burst({ x: s.x, y: 0, z: s.z }, { n: 8, color: c, speed: 6, up: 6, gravity: 12, life: .9 });
     play('crumble');
   }
 
@@ -312,7 +318,7 @@ export class Arena {
 
   /** Sam wygląd: płynne przejście między fazami. */
   animate(dt) {
-    const L = LOOK[this.phase], k = 1 - Math.exp(-1.6 * dt), t = this.G.time;
+    const L = this.look[this.phase], k = 1 - Math.exp(-1.6 * dt), t = this.G.time;
     this.lines.lerp(new THREE.Color().setRGB(...L.lines), k);
     this.crackColor.lerp(new THREE.Color().setRGB(...L.cracks), k);
     this.rise += (L.rise - this.rise) * k;

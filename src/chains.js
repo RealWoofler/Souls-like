@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { play } from './audio.js';
 
-const MAX = 1400, STEP = .5, BODY = 4.5, LINK = 1.25;  // ile ogniw naraz, odstęp między nimi i promień pętli na Malgorze
+const MAX = 1400, STEP = .5, LINK = 1.25;  // ile ogniw naraz, odstęp między nimi (promień pętli to boss.girth)
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3(), S = new THREE.Vector3();
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Vector3(1, .02, 0);
 const HOT = [3, .3, .12];
@@ -94,7 +94,7 @@ export class Chains {
 
   /** Wywołuje put(pozycja, obrót, rozmiar, żar) dla każdego ogniwa. */
   place(c, put) {
-    const { boss, time } = this.G;
+    const { boss, time } = this.G, BODY = boss.girth;
     const heat = .12 + .9 * Math.exp(-3.2 * Math.max(0, c.t));
     if (c.u) { // pętla
       const k = THREE.MathUtils.clamp(c.t / .13, 0, 1), r = BODY * (1 + 1.1 * (1 - k * k) - .06 * Math.exp(-9 * Math.max(0, c.t - .13)) * Math.sin(c.t * 60)), n = Math.round(Math.PI * 2 * BODY / (STEP * c.size));

@@ -3,6 +3,8 @@ import { toon } from './toon.js';
 import { ARENA_R } from './world.js';
 import { SPELLS, vortexMesh, suction, fallingRock, meteorImpact } from './spells.js';
 import { play } from './audio.js';
+import { cutting } from './ciecie.js';
+import { stolen } from './kradzione.js';
 
 const HOT = [4.5, .7, .5], ORANGE = [4.5, 1.8, .4], TOXIC = [3.6, .5, 3.4];
 const GOLDEN = [2.4, 1.5, .15]; // złoty znacznik = po uderzeniu ruszy jeszcze fala
@@ -52,6 +54,10 @@ const STOLEN = {
   chain: 'Klatka piorunów: zejdź z linii między słupami!',
   hole: 'Głodna otchłań: zjada strzały i nimi pluje!',
   meteor: 'Rozbite słońce: uważaj na odłamki!',
+  cut: 'Cięcie Ciszy: zejdź z linii!',
+  spears: 'Las włóczni: wrócą do niego po liniach!',
+  shade: 'Sobowtór: prawdziwy ma kryształy w paszczy!',
+  pact: 'Krwawy szał: szybszy, ale łatwiej go zranić!',
 };
 /** W trakcie tych ataków karze zryw uderzeniem w miejsce lądowania. */
 const READS_DASH = ["fists", "rain", "cast", "slam", "spiral"];
@@ -67,6 +73,8 @@ const DUETS = { breath: ["volley", .9, 2.2], walls: ["wave", 1.8, 2.6], rake: ["
 /** Zmyłki: tylko od fazy II, najwyżej tyle na fazę, z szansą przy każdym ataku. Udaje ataki o wyraźnej pozie. */
 const FEINTS = [0, 1, 2], FEINT_CHANCE = .22, FAKES = ['slam', 'charge', 'fists'];
 const DUET_CHANCE = [.35, .8, 1];
+/** Przy tych zaklęciach na ziemi i tak dużo się dzieje, więc zrywu już nie karze. */
+const stolenLoud = { cut: 1, spears: 1, shade: 1 };
 
 /** Ślad po czterech pazurach wzdłuż pasa; uF = dokąd doszła łapa (0..1), uK = gaśnięcie. */
 function clawMarks(w, len) {
@@ -94,9 +102,22 @@ export class Boss {
     this.center = new THREE.Vector3();
     this.tilt = new THREE.Vector3(); // przechył od ciosów w super ataku
     this.past = {}; // ostatnia wersja każdego ataku
+    this.lost = new Set(); this.grown = new Map(); // ucięte rogi i ich całe siatki
+    this.copies = []; this.marks = []; this.bones = []; this.rage = 0;
     this.build();
     this.reset();
   }
+
+  // ---------- to, czym bossowie się różnią (drugi: dyrygent.js)
+  get name() { return 'Malgor'; }
+  get title() { return 'Malgor, Pożeracz Zaklęć'; }
+  get attacks() { return ATTACKS; }
+  /** Progi życia kolejnych faz. */
+  get limits() { return PHASES; }
+  get score() { return 'fight'; }
+  get body() { return 4; }
+  get girth() { return 4.5; }
+  hide(on = true) { for (const o of [this.mesh, this.loot, ...this.hands.map((h) => h.h), ...this.ghosts]) o.visible = !on; }
 
   /** Składa Malgora z części modelu; nazwy obiektów i materiałów nadaje modele/malgor.py. */
   build() {
@@ -114,11 +135,11 @@ export class Boss {
     // pożarte zaklęcia krążą wokół rdzenia; widać je, gdy otwiera paszczę
     const gem = new THREE.CylinderGeometry(0, .3, .75, 6).translate(0, .375, 0), tip = new THREE.CylinderGeometry(.3, 0, .5, 6).translate(0, -.25, 0);
     this.hoard = Array.from({ length: 9 }, (_, i) => {
-      const spell = SPELLS[i % SPELLS.length], m = new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ color: spell.color }));
+      const m = new THREE.Mesh(gem, new THREE.MeshBasicMaterial());
       m.add(new THREE.Mesh(tip, m.material)); m.scale.setScalar(.8 + (i * 7 % 5) * .12); g.add(m);
-      return { m, id: spell.id, color: new THREE.Color(spell.color).offsetHSL(0, .2, -.22), a: i / 9 * Math.PI * 2, y: (i * 5 % 9) / 9 - .75, heat: 0 };
+      return { m, id: '', color: new THREE.Color(), a: i / 9 * Math.PI * 2, y: (i * 5 % 9) / 9 - .75, heat: 0 };
     });
-    this.halo = new THREE.Group(); g.add(this.halo);
+    this.fill(SPELLS.slice(0, 3)); this.halo = new THREE.Group(); g.add(this.halo);
     this.mask = [0, 1, 2].map(() => new THREE.Group()); this.upper.add(...this.mask); // 1 odpada w fazie II, 2 w fazie III
 
     this.shards = [];
@@ -158,8 +179,11 @@ export class Boss {
     this.G.scene.add(this.loot);
   }
 
+  /** Kryształy w paszczy mają kolory zaklęć, które gracz zabrał na walkę. */
+  fill(spells) { this.hoard.forEach((s, i) => { const q = spells[i % spells.length]; s.id = q.id; s.color.set(q.color).offsetHSL(0, .2, -.22); }); }
+
   reset() {
-    this.clearAttacks();
+    this.clearAttacks(); this.regrow();
     this.hp = this.maxHp;
     this.phase = 1;
     this.poise = 0; this.maxPoise = STUN.poise; this.poiseT = 0; this.toughT = 0;
@@ -185,7 +209,7 @@ export class Boss {
   }
 
   clearAttacks() {
-    this.endBeam(); this.endVortex(); this.endHook(); this.endNet(); this.evade = null;
+    this.endBeam(); this.endVortex(); this.endHook(); this.endNet(); this.endStolen(); this.evade = null;
     this.waves = []; this.drops = []; this.guarding = false; this.G.player.held = null;
     for (const h of this.hands) { h.lift = 0; h.over = null; }
     for (const g of this.ghosts) g.visible = false;
@@ -205,6 +229,7 @@ export class Boss {
     if (this.stunned) dmg *= STUN.dmg;
     // otwarta paszcza to słaby punkt
     else if (this.mouth > .55) { dmg *= 1.25; poise *= 1.5; }
+    if (this.rage > 0) dmg *= 1.35; // w szale nie pilnuje się wcale
     this.hp -= dmg; this.G.shards.feed(dmg, source);
     if (big && !bolt && source === 'spell') this.G.ult.gain(4);
     this.flash = big ? 1 : .35;
@@ -212,7 +237,7 @@ export class Boss {
     hud.number(at, Math.round(dmg), this.stunned ? '#ff9d5c' : big ? '#ffd27a' : '#ffffff', big);
     this.shed();
 
-    const next = PHASES[this.phase];
+    const next = this.limits[this.phase];
     if (next && this.hp <= this.maxHp * next) {
       this.hp = this.maxHp * next; // żaden burst nie przeskoczy fazy
       this.phase++;
@@ -224,10 +249,13 @@ export class Boss {
     if (big) fx.burst(at, { n: 18, color: ORANGE, speed: 9, gravity: 12, life: .6 });
   }
 
+  /** Do tylu życia może spaść w tej fazie. */
+  floor() { return this.maxHp * (this.limits[this.phase] || 0); }
+
   /** Zjada odłamek, którego gracz nie zebrał. Nie cofa się przez to do poprzedniej fazy. */
   eat(n) {
     if (this.hp <= 0) return;
-    this.hp = Math.min(this.maxHp * PHASES[this.phase - 1], this.hp + n);
+    this.hp = Math.min(this.maxHp * this.limits[this.phase - 1], this.hp + n);
     this.G.hud.number(this.center, `+${n}`, "#ff6f8a", true); play("steal");
   }
 
@@ -246,9 +274,7 @@ export class Boss {
       if (!m.visible) continue;
       m.visible = false;
       if (n++ > 5) continue;
-      const d = new THREE.Mesh((m.geometry ? m : m.children[0]).geometry.clone(), toon({ color: 0x4a3a6a }));
-      const p = m.getWorldPosition(new THREE.Vector3()), v = p.clone().sub(this.center).setLength(7 + Math.random() * 5); v.y += 4;
-      this.G.fx.mesh(d, 1.6, (k, dt) => { v.y -= 24 * dt; p.addScaledVector(v, dt); d.position.copy(p); d.rotation.x += dt * 8; d.scale.setScalar(1 - k * .6); });
+      this.fling(m);
     }
   }
 
@@ -259,14 +285,8 @@ export class Boss {
     for (const o of piece.children) o.traverse((m) => { if (m.isMesh) { const q = new THREE.Mesh(m.geometry.clone().translate(-local.x, -local.y, -local.z), m.material.clone()); q.castShadow = true; g.add(q); } });
     g.position.copy(c); piece.getWorldQuaternion(g.quaternion);
     const v = c.clone().sub(this.center).setY(0).setLength(7); v.y = 9;
-    const spin = new THREE.Vector3(v.z, 0, -v.x).normalize(), Q = new THREE.Quaternion(); let down = false;
     fx.burst(c, { n: 60, color: [1.6, 1.3, .9], speed: 10, size: .4, life: .8, gravity: 16 }); fx.burst(c, { n: 40, color: HOT, speed: 8, size: .4, life: .6 }); play('crack');
-    fx.mesh(g, 5, (k, dt) => {
-      if (!down) {
-        v.y -= 24 * dt; g.position.addScaledVector(v, dt); g.quaternion.premultiply(Q.setFromAxisAngle(spin, dt * 3.2));
-        if (g.position.y < .7 && v.y < 0) { down = true; g.position.y = .7; fx.burst(g.position, { n: 24, color: [.5, .45, .5], speed: 6, size: .4, life: .5, gravity: 10 }); fx.shake(.35); play('thud'); }
-      } else if (k > .75) g.position.y = .7 - (k - .75) * 14;
-    });
+    this.tumble(g, v);
   }
 
   *stagger() {
@@ -320,7 +340,7 @@ export class Boss {
 
   die() {
     const { fx, orbs, hud } = this.G;
-    this.script = null; this.clearAttacks(); this.stunned = false;
+    this.script = null; this.fell = { air: 0, spin: 0 }; this.clearAttacks(); this.stunned = false;
     if (this.stolen) this.giveBack();
     orbs.clear(); hud.attack('');
     fx.shake(1); play('roar'); // resztę opowiada finale.js
@@ -356,9 +376,10 @@ export class Boss {
   steal() {
     const { spells, fx, hud, player } = this.G;
     // zabiera to, czego gracz nadużywał od ostatniej kradzieży
-    const s = [...SPELLS].sort((a, b) => spells.used[b.id] - spells.used[a.id] || Math.random() - .5)[0];
+    const s = [...spells.hand].sort((a, b) => spells.used[b.id] - spells.used[a.id] || Math.random() - .5)[0];
     this.stolen = s.id; this.castCd = 1.5;
-    for (const q of SPELLS) spells.used[q.id] = 0;
+    for (const q of spells.hand) spells.used[q.id] = 0;
+    spells.lose(s.id);
     this.loot.material.color.set(s.color).multiplyScalar(2.5);
     fx.lightning(player.center, this.center, TOXIC, .7, .1);
     fx.burst(player.center, { n: 50, color: TOXIC, speed: 9 });
@@ -383,7 +404,7 @@ export class Boss {
     this.endHook();
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.75, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .6, 4) }));
     m.position.copy(this.mouthPos()); scene.add(m);
-    this.hook = { m, v: this.G.player.center.clone().sub(m.position).setLength(17), t: 0, home: true };
+    this.hook = { m, v: this.prey.center.clone().sub(m.position).setLength(17), t: 0, home: true };
     play('steal');
     this.mouthTo = 0;
     yield* this.wait(1.1, (k, dt) => this.turn(2, dt));
@@ -393,7 +414,8 @@ export class Boss {
     const h = this.hook, { player, fx } = this.G;
     if (!h) return;
     h.t += dt;
-    const p = h.m.position, to = player.center.clone().sub(p);
+    const p = h.m.position, shadow = this.G.spells.double, to = this.prey.center.clone().sub(p);
+    if (shadow && !shadow.leap && p.distanceTo(shadow.center) < 1.6) { this.G.spells.absorb(); this.G.hud.number(p, 'Złapał cień!', '#c9a6ff', true); this.endHook(); return; }
     if (h.home) h.v.lerp(to.clone().setLength(17), 1 - Math.exp(-2.6 * dt)).setLength(17);
     p.addScaledVector(h.v, dt);
     h.m.rotation.x += dt * 9;
@@ -420,7 +442,7 @@ export class Boss {
     for (let i = 0; i < 7; i++) {
       // co drugi piorun bije obok gracza, żeby słupy otaczały go z różnych stron
       const a = spin + i * 2.1, side = i % 2 ? 8 : 0;
-      const p = this.addDrop(player.pos.x + player.vel.x * .4 + Math.sin(a) * side, player.pos.z + player.vel.z * .4 + Math.cos(a) * side, 2.7, { kind: 'bolt', dur: .8, dmg: 15, prev });
+      const p = this.addDrop(this.prey.pos.x + this.prey.vel.x * .4 + Math.sin(a) * side, this.prey.pos.z + this.prey.vel.z * .4 + Math.cos(a) * side, 2.7, { kind: 'bolt', dur: .8, dmg: 15, prev });
       prev = p;
       if (net.nodes.every((q) => q.distanceTo(p) > 4)) { net.nodes.push(p); this.pillar(p, net, .8); }
       yield* this.wait(.4 * this.tempo, (k, dt) => this.turn(3, dt));
@@ -464,8 +486,8 @@ export class Boss {
   *cast_hole() {
     const { player, fx, scene } = this.G;
     this.mouthTo = 1; play('charge');
-    const d = this.pos.clone().sub(player.pos).setY(0).setLength(7);
-    const p = new THREE.Vector3(player.pos.x + d.x, 2.6, player.pos.z + d.z);
+    const d = this.pos.clone().sub(this.prey.pos).setY(0).setLength(7);
+    const p = new THREE.Vector3(this.prey.pos.x + d.x, 2.6, this.prey.pos.z + d.z);
     fx.telegraph(p, { r: 8, dur: 4.1, color: [1.3, .15, 1.5] });
     yield* this.wait(.7, (k, dt) => this.turn(3, dt));
     this.endVortex();
@@ -514,13 +536,13 @@ export class Boss {
   *cast_meteor() {
     const { player, fx } = this.G;
     this.mouthTo = 1; this.hoverTo = 7; play('roar');
-    const p = this.addDrop(player.pos.x + player.vel.x * .3, player.pos.z + player.vel.z * .3, 9, { kind: 'giant', dur: 2.2, dmg: 32 });
+    const p = this.addDrop(this.prey.pos.x + this.prey.vel.x * .3, this.prey.pos.z + this.prey.vel.z * .3, 9, { kind: 'giant', dur: 2.2, dmg: 32 });
     fallingRock(fx, p, 2.2, 2.6); play('fall');
     yield* this.wait(2.25, (k, dt) => this.turn(2, dt));
     // słońce pęka: odłamki lecą łukiem, na zmianę w gracza i obok niego
     for (let i = 0; i <= this.phase; i++) {
       const a = Math.random() * TAU, r = i % 2 ? 6.5 : 0;
-      this.ember(p, this.addDrop(player.pos.x + player.vel.x * .45 + Math.sin(a) * r, player.pos.z + player.vel.z * .45 + Math.cos(a) * r, 3.3, { kind: 'ember', dur: 1.15, dmg: 14 }), 1.15);
+      this.ember(p, this.addDrop(this.prey.pos.x + this.prey.vel.x * .45 + Math.sin(a) * r, this.prey.pos.z + this.prey.vel.z * .45 + Math.cos(a) * r, 3.3, { kind: 'ember', dur: 1.15, dmg: 14 }), 1.15);
       yield* this.wait(.38, (k, dt) => this.turn(2, dt));
     }
     this.mouthTo = 0; this.hoverTo = 5.2;
@@ -537,22 +559,24 @@ export class Boss {
 
   // ---------- pomocnicze
   *wait(d, fn) { let t = 0; while (t < d) { const dt = yield; t += dt; fn?.(Math.min(t / d, 1), dt); } }
-  toPlayer() { const p = this.G.player.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
+  /** W kogo celuje: w maga albo w jego cień. Trafienia zawsze liczą się z prawdziwym magiem. */
+  get prey() { const { spells, player } = this.G, d = spells?.double; return d && !d.leap ? d : player; }
+  toPlayer() { const p = this.prey.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   turn(rate, dt) { const d = wrap(this.toPlayer() - this.angle); this.angle += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); }
   moveTo(x, z, speed, dt) {
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz);
     if (d > .1) { const q = Math.min(1, speed * dt / d); this.pos.x += dx * q; this.pos.z += dz * q; }
   }
-  get tempo() { return TEMPO[this.phase - 1]; }
+  get tempo() { return TEMPO[this.phase - 1] * (this.rage > 0 ? .85 : 1); }
 
   next() {
     const a = Math.random() * TAU, r = 3 + Math.random() * 7;
     this.roam = { x: Math.cos(a) * r, z: Math.sin(a) * r };
     if (this.stolen && this.castCd <= 0) return this.start('cast');
     if (!this.stolen && this.phase > 1 && this.stealCd <= 0) { this.stealCd = 7; return this.start('hookshot'); }
-    if (this.guardCd <= 0) { this.guardCd = [15, 12, 10][this.phase - 1] * (this.lesson === "bolt" ? .65 : 1); return this.start('guard'); }
+    if (this.guardCd <= 0 && this.rage <= 0) { this.guardCd = [15, 12, 10][this.phase - 1] * (this.lesson === "bolt" ? .65 : 1); return this.start('guard'); }
     // czyta pozycję gracza, więc stanie w jednym miejscu przestaje się opłacać
-    const p = this.G.player.pos, d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+    const p = this.prey.pos, d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
     const liked = (d > (this.lesson === "far" ? 13 : 18) ? FAR : d < 8 ? NEAR : []).filter((k) => ATTACKS[k].from <= this.phase && k !== this.prev);
     if (liked.length && Math.random() < (this.lesson === "far" ? .75 : .55)) return this.start(pick(liked));
     if (!this.bag.length) this.bag = Object.keys(ATTACKS).filter((k) => ATTACKS[k].from <= this.phase).sort(() => Math.random() - .5);
@@ -584,6 +608,7 @@ export class Boss {
   /** Po ataku: następny z serii niemal od razu, a po całej serii zadyszka. */
   afterScript() {
     if (["rest", "stagger", "transition"].includes(this.last)) { this.combo = COMBO[this.phase - 1]; this.idle = .4; return; }
+    if (this.rage > 0) { this.idle = .05; return; } // w szale nie łapie oddechu
     if (--this.combo > 0) { this.idle = .12; return; }
     this.last = "rest"; this.script = this.rest();
   }
@@ -611,6 +636,7 @@ export class Boss {
     const { player } = this.G, fresh = player.dashT > 0 && !this.sawDash;
     this.sawDash = player.dashT > 0; this.readCd -= dt;
     if (!fresh || this.readCd > 0 || this.stunned || this.invuln || !this.script || !READS_DASH.includes(this.last)) return;
+    if (this.last === 'cast' && this.stolen in stolenLoud) return;
     this.readCd = [3.5, 2.4, 1.8][this.phase - 1];
     this.addDrop(player.pos.x + player.dashDir.x * 7.5, player.pos.z + player.dashDir.z * 7.5, 3.2, { dur: .85, dmg: 13 });
   }
@@ -772,7 +798,7 @@ export class Boss {
 
   /** Skacze w oznaczone miejsce, a z lądowania rusza fala. */
   *leap() {
-    const { fx, player } = this.G, R = 6, from = this.pos.clone(), to = player.pos.clone().setY(0).clampLength(0, ARENA_R - 6);
+    const { fx, player } = this.G, R = 6, from = this.pos.clone(), to = this.prey.pos.clone().setY(0).clampLength(0, ARENA_R - 6);
     fx.telegraph(to, { r: R, dur: 1.25 }); play('charge');
     for (const h of this.hands) h.lift = 5;
     this.hoverTo = 11;
@@ -893,18 +919,18 @@ export class Boss {
     yield* this.wait(.45);
     const move = (k, dt) => { this.turn(1.5, dt); this.approach(12, 4, dt); };
     for (let wave = 0; wave < (this.phase === 1 ? 4 : 5); wave++) {
-      const kind = wave ? this.vary('rain', ['rozrzut', 'linia', 'krąg', 'rozrzut']) : 'rozrzut', { x, z } = player.pos;
+      const kind = wave ? this.vary('rain', ['rozrzut', 'linia', 'krąg', 'rozrzut']) : 'rozrzut', { x, z } = this.prey.pos, { vel } = this.prey;
       if (kind === 'linia') {
         const a = this.toPlayer();
         for (let i = 0; i < 9; i++) { const r = 5 + i * 3.4, p = [this.pos.x + Math.sin(a) * r, this.pos.z + Math.cos(a) * r]; if (Math.hypot(...p) < ARENA_R - 2) this.addDrop(...p, 2.4, { dur: .85 + i * .07 }); }
       } else if (kind === 'krąg') {
         for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, p = [x + Math.cos(a) * 6.2, z + Math.sin(a) * 6.2]; if (Math.hypot(...p) < ARENA_R - 2) this.addDrop(...p, 2.4); }
         yield* this.wait(1.12, move);
-        this.addDrop(player.pos.x, player.pos.z, 3.2, { dur: .9 });
+        this.addDrop(this.prey.pos.x, this.prey.pos.z, 3.2, { dur: .9 });
       } else {
         // jeden odłamek celuje tam, gdzie gracz zmierza, reszta zasypuje okolicę
         const lead = this.lesson === "side" ? .65 : .45;
-        this.addDrop(x + player.vel.x * lead, z + player.vel.z * lead, 3.4);
+        this.addDrop(x + vel.x * lead, z + vel.z * lead, 3.4);
         for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = 5 + Math.random() * 14; this.addDrop(x + Math.cos(a) * r, z + Math.sin(a) * r, 2.8); }
       }
       yield* this.wait(.75 * this.tempo, move);
@@ -933,18 +959,19 @@ export class Boss {
     const from = this.pos.clone(), dir = new THREE.Vector3(Math.sin(this.angle), 0, Math.cos(this.angle));
     // długość do brzegu areny, ale najwyżej kawałek za gracza
     const R = ARENA_R - 6, b = from.dot(dir), edge = -b + Math.sqrt(Math.max(0, b * b - from.lengthSq() + R * R));
-    const len = Math.max(0, Math.min(edge, (from.distanceTo(player.pos) + 9) * part));
+    const len = Math.max(0, Math.min(edge, (from.distanceTo(this.prey.pos) + 9) * part));
     fx.telegraph(from, { w: 8, len: len + 4, angle: this.angle, dur: windup, ...(wave ? { color: GOLDEN } : {}) });
     play('charge');
     yield* this.wait(windup, (k) => { this.pos.copy(from).addScaledVector(dir, -k * 1.5); });
     from.copy(this.pos);
     const total = len + 1.5, dur = Math.max(.15, total / 46);
     play('roar');
-    for (let t = 0, parried = false; t < dur && !parried;) {
+    for (let t = 0, parried = false, soaked = false; t < dur && !parried;) {
       t += yield;
       this.pos.copy(from).addScaledVector(dir, total * Math.min(1, t / dur));
       fx.burst(this.center, { n: 12, color: HOT, speed: 6, size: .9, life: .5, spread: 5 });
       if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 4 && player.pos.y > -1.5) parried = player.hurt(22, this.pos, 48) === 'parry';
+      if (!soaked && this.G.spells.double && Math.hypot(this.G.spells.double.pos.x - this.pos.x, this.G.spells.double.pos.z - this.pos.z) < 4) { soaked = true; this.G.spells.absorb(); }
     }
     fx.shake(.55); play('thud');
     fx.ring(this.pos, ORANGE, 8, .4);
@@ -959,7 +986,7 @@ export class Boss {
     const n = (this.phase === 1 ? 6 : 8) / (rhythm === 'pary' ? 2 : 1), parry = this.lesson === "parry";
     this.mouthTo = .3;
     const hit = (hand, lead, dur) => {
-      const p = this.addDrop(player.pos.x + player.vel.x * lead, player.pos.z + player.vel.z * lead, 3.3, { kind: 'fist', dur, dmg: 17, poise: 20, hand });
+      const p = this.addDrop(this.prey.pos.x + this.prey.vel.x * lead, this.prey.pos.z + this.prey.vel.z * lead, 3.3, { kind: 'fist', dur, dmg: 17, poise: 20, hand });
       hand.over = { x: p.x, y: 9, z: p.z };
     };
     const chase = (k, dt) => { this.turn(4, dt); this.approach(9, 6, dt); };
@@ -980,7 +1007,7 @@ export class Boss {
       yield* this.wait(.5);
     } else {
       // finisz obiema łapami: koło, z którego trzeba wyjść; złote oznacza falę
-      const wave = end === 'fala', p = this.addDrop(player.pos.x, player.pos.z, 5, { kind: 'fist', dur: 1.25, dmg: 17, poise: 26, hand: this.hands[0], wave, ...(wave ? { color: GOLDEN } : {}) });
+      const wave = end === 'fala', p = this.addDrop(this.prey.pos.x, this.prey.pos.z, 5, { kind: 'fist', dur: 1.25, dmg: 17, poise: 26, hand: this.hands[0], wave, ...(wave ? { color: GOLDEN } : {}) });
       play('charge');
       yield* this.wait(1.25, (k, dt) => { if (k < .9) for (const h of this.hands) h.over = { x: p.x + h.sx * 1.6, y: 10, z: p.z }; else this.hands[1].over = { x: p.x + 1.6, y: .7, z: p.z }; this.turn(3, dt); });
       yield* this.wait(wave ? .6 : .25);
@@ -996,7 +1023,7 @@ export class Boss {
     this.mouthTo = .4;
     for (let i = 0; i < [2, 2, 3][this.phase - 1]; i++) {
       const dur = pick([.85, 1, 1.2]) * (i ? this.tempo + .1 : 1), lead = this.lesson === 'side' ? .35 : .15, hold = this.vary('clap', [.5, .8, 1.1]);
-      const p = new THREE.Vector3(player.pos.x + player.vel.x * lead, 0, player.pos.z + player.vel.z * lead);
+      const p = new THREE.Vector3(this.prey.pos.x + this.prey.vel.x * lead, 0, this.prey.pos.z + this.prey.vel.z * lead);
       const yaw = this.toPlayer() + (i ? this.vary('clapYaw', [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) : 0), ax = Math.cos(yaw), az = -Math.sin(yaw);
       const put = (q) => { for (const h of this.hands) h.over = { x: p.x + ax * h.sx * q, y: 2, z: p.z + az * h.sx * q, yaw, roll: -h.sx * Math.PI / 2 }; };
       fx.telegraph({ x: p.x - ax * L, z: p.z - az * L }, { w: W * 2, len: L * 2, angle: yaw + Math.PI / 2, dur });
@@ -1028,7 +1055,7 @@ export class Boss {
     this.mouthTo = .6; this.hoverTo = 6.5; play('roar');
     let a = this.toPlayer();
     for (let i = 0; i <= this.phase; i++) {
-      const s = Math.sin(a), c = Math.cos(a), mid = player.pos.x * c - player.pos.z * s, dur = i ? this.vary('rake', [.7, .95, 1.3]) : 1;
+      const s = Math.sin(a), c = Math.cos(a), mid = this.prey.pos.x * c - this.prey.pos.z * s, dur = i ? this.vary('rake', [.7, .95, 1.3]) : 1;
       const at = (u, v) => ({ x: s * v + c * u, y: 0, z: c * v - s * u }), lanes = [];
       for (let k = -9; k <= 9; k++) {
         const u = mid + k * W * 2;
@@ -1080,12 +1107,12 @@ export class Boss {
       const HUNT = this.vary('grab', [.7, 1.15, 1.7]), wave = Math.random() < .4;
       const a = this.toPlayer(), side = player.pos.x * Math.cos(a) - player.pos.z * Math.sin(a) > 0 ? 1 : -1;
       const hand = this.hands[(i % 2 ? -side : side) > 0 ? 1 : 0];
-      const p = new THREE.Vector3(player.pos.x, 0, player.pos.z), mark = fx.telegraph(p, { r: R, dur: HUNT + LOCK, color: wave ? GOLDEN : [1.7, .25, .9] });
+      const p = new THREE.Vector3(this.prey.pos.x, 0, this.prey.pos.z), mark = fx.telegraph(p, { r: R, dur: HUNT + LOCK, color: wave ? GOLDEN : [1.7, .25, .9] });
       play('charge');
       for (let t = 0; t < HUNT + LOCK;) {
         const dt = yield; t += dt;
         if (t < HUNT) {
-          const dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), q = d ? Math.min(1, 7 * dt / d) : 0;
+          const dx = this.prey.pos.x - p.x, dz = this.prey.pos.z - p.z, d = Math.hypot(dx, dz), q = d ? Math.min(1, 7 * dt / d) : 0;
           p.x += dx * q; p.z += dz * q;
           mark.obj.position.x = p.x; mark.obj.position.z = p.z;
         }
@@ -1129,9 +1156,9 @@ export class Boss {
       yield* this.smash();
       if (kind === 'wokół') { // pali się dookoła, a płyta pod nogami zostaje bezpieczna
         const a = Math.random() * TAU;
-        for (let j = 0; j < 3; j++) arena.ignite(arena.at(player.pos.x + Math.cos(a + j * TAU / 3) * 8, player.pos.z + Math.sin(a + j * TAU / 3) * 8), 1.4 + j * .15, 3);
+        for (let j = 0; j < 3; j++) arena.ignite(arena.at(this.prey.pos.x + Math.cos(a + j * TAU / 3) * 8, this.prey.pos.z + Math.sin(a + j * TAU / 3) * 8), 1.4 + j * .15, 3);
       } else {
-        arena.ignite(arena.at(player.pos.x, player.pos.z), 1.5, 5);
+        arena.ignite(arena.at(this.prey.pos.x, this.prey.pos.z), 1.5, 5);
         arena.igniteRandom(kind === 'dwa razy' ? 1 : 3, 5);
       }
       yield* this.wait(.5);
@@ -1143,13 +1170,13 @@ export class Boss {
 
   /** Podchodzi do gracza, aż znajdzie się w zadanej odległości. */
   approach(dist, speed, dt) {
-    const p = this.G.player.pos;
+    const p = this.prey.pos;
     if (Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > dist && Math.hypot(this.pos.x, this.pos.z) < 14) this.moveTo(p.x, p.z, speed, dt);
   }
 
   /** Odłamek w miejsce, do którego gracz zmierza. */
   snipe() {
-    const { pos, vel } = this.G.player;
+    const { pos, vel } = this.prey;
     this.addDrop(pos.x + vel.x * .5, pos.z + vel.z * .5, 3, { dur: .95, dmg: 13 });
   }
 
@@ -1166,9 +1193,9 @@ export class Boss {
   }
 
   /** Dodatkowe strzały w trakcie innych ataków: zmuszają do ruchu i dają okazje do odbicia. */
-  volley(n = 2 + this.phase, gap = .2, speed = 14) {
-    const { player, orbs } = this.G, m = this.mouthPos();
-    const a = Math.atan2(player.pos.x - m.x, player.pos.z - m.z);
+  volley(n = 2 + this.phase, gap = .2, speed = 14, from = this) {
+    const { orbs } = this.G, m = this.mouthPos(from || this), { pos } = this.prey;
+    const a = Math.atan2(pos.x - m.x, pos.z - m.z);
     for (let i = 0; i < n; i++) {
       const b = a + (i - (n - 1) / 2) * gap;
       orbs.spawn(m.x, m.y, m.z, Math.sin(b) * speed, Math.cos(b) * speed, 10);
@@ -1177,17 +1204,17 @@ export class Boss {
   }
 
   /** hold = jak długo fala zbiera się w miejscu, zanim ruszy (gdy rodzi się blisko gracza). */
-  addWave(at, { r = 3, hold = 0 } = {}) {
+  addWave(at, { r = 3, hold = 0, far = ARENA_R + 6, low = [1.5, .16, .08], high = [3.2, 1.5, .5] } = {}) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 120).rotateX(Math.PI / 2),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
-        uniforms: { uR: { value: 3 }, uA: { value: 1 } },
+        uniforms: { uR: { value: 3 }, uA: { value: 1 }, uLow: { value: low }, uHigh: { value: high } },
         // rośnie tylko promień, grubość fali zostaje stała
         vertexShader: `uniform float uR; varying float vH;
           void main(){ vec2 d = normalize(position.xz); float off = length(position.xz) - 10.; vH = position.y;
             vec2 q = d * (uR + off); gl_Position = projectionMatrix * modelViewMatrix * vec4(q.x, position.y, q.y, 1.); }`,
-        fragmentShader: `uniform float uA; varying float vH;
-          void main(){ gl_FragColor = vec4(mix(vec3(1.5,.16,.08), vec3(3.2,1.5,.5), smoothstep(0.,.55,vH)), uA * .85); }`,
+        fragmentShader: `uniform float uA; uniform vec3 uLow, uHigh; varying float vH;
+          void main(){ gl_FragColor = vec4(mix(uLow, uHigh, smoothstep(0.,.55,vH)), uA * .85); }`,
       }));
     m.frustumCulled = false;
     m.position.set(at.x, .3, at.z);
@@ -1195,7 +1222,7 @@ export class Boss {
     this.waves.push(w);
     this.G.fx.mesh(m, 4, (k, dt, obj, e) => {
       m.material.uniforms.uR.value = w.r;
-      m.material.uniforms.uA.value = THREE.MathUtils.clamp((ARENA_R + 6 - w.r) / 8, 0, 1);
+      m.material.uniforms.uA.value = THREE.MathUtils.clamp((far - w.r) / 8, 0, 1);
       if (!this.waves.includes(w)) this.G.fx.remove(e);
     });
   }
@@ -1241,10 +1268,11 @@ export class Boss {
         fx.ring(d.p, ORANGE, d.r * 1.3, .3); fx.shake(d.kind === 'fist' ? .3 : .08); play('thud');
       }
       if (Math.hypot(player.pos.x - d.p.x, player.pos.z - d.p.z) < d.r && player.pos.y < 3 && player.pos.y > -2) player.hurt(d.dmg, d.p, d.poise);
+      this.G.spells.touch(d.p, d.r);
     }
   }
 
-  mouthPos() { return new THREE.Vector3(this.center.x + Math.sin(this.angle) * 3, this.center.y - .5, this.center.z + Math.cos(this.angle) * 3); }
+  mouthPos({ center, angle } = this) { return new THREE.Vector3(center.x + Math.sin(angle) * 3, center.y - .5, center.z + Math.cos(angle) * 3); }
   endBeam() { if (this.beam) { this.G.fx.dispose(this.beam); this.beam = null; } }
 
   // ---------- pętla
@@ -1276,6 +1304,7 @@ export class Boss {
       this.updateDrops(dt);
       this.updateHook(dt);
       this.updateVortex(dt);
+      this.updateStolen(dt);
     }
     this.animate(dt);
   }
@@ -1303,22 +1332,23 @@ export class Boss {
     }
     this.halo.rotation.z = -t * .12;
     for (const s of this.hoard) {
-      const mine = s.id === this.stolen; s.heat += ((mine ? 1 : 0) - s.heat) * ease(4); // skradziony spell rozżarza się w środku
+      const mine = s.id === this.stolen; s.heat += ((mine || this.trick ? 1 : 0) - s.heat) * ease(4); // skradziony spell rozżarza się w środku
       const a = s.a + t * .5, r = 1.72;
       s.m.position.set(Math.sin(a) * r, -.35 + s.y * .55 + Math.sin(t * 1.4 + s.a * 3) * .08, -.1 + Math.cos(a) * r); s.m.rotation.set(Math.sin(s.a * 5) * .5, t * .8 + s.a, Math.cos(s.a * 5) * .5);
       s.m.material.color.copy(s.color).multiplyScalar(.75 + this.mouth * .5 + s.heat * 2.4);
     }
-    this.core.rotation.y = t * .6;
+    this.core.rotation.y = t * .6; this.core.visible = !this.trick; // w ciemnej paszczy od razu widać, kto ma kryształy
     this.core.scale.setScalar(1 + Math.sin(t * 5) * .03 + this.mouth * .08);
     this.coreMat.emissive.setHex(this.stunned ? 0xffb030 : 0xff2436);
     this.coreMat.emissiveIntensity = 1.4 + this.phase * .4 + this.mouth * 1.2 + this.flash * 3;
     if (this.cueT > 0) this.eyeMat.color.setRGB(6, 6, 7);
+    else if (this.rage > 0) this.eyeMat.color.setRGB(5, .25, .12);
     else if (this.guarding) this.eyeMat.color.setRGB(1.8, 2.1, 3);
     else if (this.stunned) this.eyeMat.color.setRGB(.25, .2, .2); else this.eyeMat.color.setRGB(2.5, .95 / this.phase, .14);
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .2, this.flash * .08, this.flash * .06);
     this.glow.intensity = 14 + this.mouth * 34 + this.phase * 5;
 
-    this.loot.visible = !!this.stolen && this.mesh.visible;
+    this.loot.visible = !!this.stolen && this.mesh.visible && !this.trick;
     this.loot.position.set(this.center.x + Math.cos(t * 1.7) * 5.2, this.center.y + 3 + Math.sin(t * 2.3) * .5, this.center.z + Math.sin(t * 1.7) * 5.2);
     this.loot.rotation.y = t * 3;
 
@@ -1337,3 +1367,5 @@ export class Boss {
     }
   }
 }
+
+Object.assign(Boss.prototype, cutting, stolen);

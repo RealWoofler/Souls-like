@@ -34,12 +34,13 @@ export function starMesh(color, size) {
 
 /** Super atak „Siedem Kaźni”: wybicie w powietrze, sześć cięć w rytm i upadek siódmej gwiazdy. Mag krąży dookoła Malgora, tnie go na wylot i jak pająk oplata łańcuchami. Reszta walki wtedy stoi. */
 export class Ultimate {
-  constructor(G) {
+  /** parts: wspólny demon i łańcuchy, gdy super atak ma kilka wersji (pojedynek.js). */
+  constructor(G, parts) {
     this.G = G;
     this.lines = $('speedlines').getContext('2d');
     this.look = new THREE.Vector3();
     this.sky = []; this.stars = []; this.gashes = [];
-    this.demon = new Demon(G); this.chains = new Chains(G);
+    this.demon = parts?.demon ?? new Demon(G); this.chains = parts?.chains ?? new Chains(G);
     this.reset();
   }
 
@@ -55,7 +56,7 @@ export class Ultimate {
   tryStart() {
     const { boss, player, orbs, spells } = this.G;
     if (this.active || this.charge < 100 || boss.hp <= 0 || player.hp <= 0) return;
-    if (boss.invuln) { this.G.hud.attack('Malgor jest teraz odporny', 1); return; }
+    if (boss.invuln) { this.G.hud.attack(`${boss.name} jest teraz odporny`, 1); return; }
     this.charge = 0;
     this.direct = boss.stunned; // ogłuszony boss nie oddaje
     if (!this.direct) { boss.clearAttacks(); boss.script = null; }
@@ -92,7 +93,7 @@ export class Ultimate {
     this.mode = mode; this.t = 0; this.red = false;
     const { fx, player, boss } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
-    title.textContent = { cut: 'Siedem Kaźni', broken: 'Malgor się wyrwał!' }[mode] || '';
+    title.textContent = { cut: 'Siedem Kaźni', broken: `${boss.name} się wyrwał!` }[mode] || '';
     title.className = mode;
     this.from = player.pos.clone(); this.bossFrom = boss.hover;
     if (mode === 'cut') { play('ultcharge'); fx.ring(player.pos, DIM, 6, 1.2); }
