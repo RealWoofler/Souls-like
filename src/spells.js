@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=376cd87d';
-import { toon } from './toon.js?v=376cd87d';
-import { play } from './audio.js?v=376cd87d';
-import { more, PACT } from './nowe.js?v=376cd87d';
+import { shared } from './fx.js?v=55cc4fed';
+import { toon } from './toon.js?v=55cc4fed';
+import { play } from './audio.js?v=55cc4fed';
+import { more, PACT } from './nowe.js?v=55cc4fed';
 
 const CYAN = [.6, 2.8, 3.4], BLUE = [1.6, 2.4, 5], VIOLET = [2.2, 1, 4], FIRE = [4.5, 1.7, .4], GOLD = [4.5, 3, .8];
 const HOLE_R = 10; // zasięg czarnej dziury
@@ -136,8 +136,9 @@ export class Spells {
     const c = this.charge;
     this.charging = false; this.charge = 0;
     if (c < CHARGE.tap) { this.boltCd = .16; this.shoot({ dmg: 6, poise: 1 }); play('bolt'); return; }
+    this.G.score.add('charged'); // od tego miejsca to strzał ładowany: idealny albo nie
     if (c >= CHARGE.from && c <= CHARGE.to) {
-      this.boltCd = .1; this.perfectShot(); return;
+      this.boltCd = .1; this.perfectShot(); this.G.score.add('perfect'); return;
     }
     this.streak = 0; this.boltCd = .2;
     this.shoot({ dmg: c < CHARGE.from ? 5 + 7 * c / CHARGE.from : 12, poise: 4, size: 1.3 });

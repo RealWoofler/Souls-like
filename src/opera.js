@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=376cd87d';
-import { fuse } from './orkiestra.js?v=376cd87d';
+import { toon } from './toon.js?v=55cc4fed';
+import { fuse } from './orkiestra.js?v=55cc4fed';
 
 const TAU = Math.PI * 2, N = 24, FRONT = 52, { clamp, lerp } = THREE.MathUtils;
 const GLOW = { swieca: [3.4, 1.7, .5], oczy: [2.6, .5, .2], oko: [3.6, .75, .18] };

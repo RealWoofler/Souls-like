@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { malgorFloor } from './podloga.js?v=376cd87d';
-import { Surroundings } from './otoczenie.js?v=376cd87d';
-import { Opera, stageTextures } from './opera.js?v=376cd87d';
+import { malgorFloor } from './podloga.js?v=55cc4fed';
+import { Surroundings } from './otoczenie.js?v=55cc4fed';
+import { Opera, stageTextures } from './opera.js?v=55cc4fed';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';

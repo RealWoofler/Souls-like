@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=376cd87d';
-import { play } from './audio.js?v=376cd87d';
-import { gash } from './demon.js?v=376cd87d';
-import { toon } from './toon.js?v=376cd87d';
-import { boneSpear } from './nowe.js?v=376cd87d';
+import { ARENA_R } from './world.js?v=55cc4fed';
+import { play } from './audio.js?v=55cc4fed';
+import { gash } from './demon.js?v=55cc4fed';
+import { toon } from './toon.js?v=55cc4fed';
+import { boneSpear } from './nowe.js?v=55cc4fed';
 
 const BLOOD = [3.6, .3, .2], HOT = [4.5, .7, .5], TOXIC = [3.6, .5, 3.4], TAU = Math.PI * 2;
 const RAGE = 10;

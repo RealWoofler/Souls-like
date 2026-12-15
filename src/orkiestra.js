@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=376cd87d';
+import { toon } from './toon.js?v=55cc4fed';
 
 const V = (...a) => new THREE.Vector3(...a), { clamp, lerp } = THREE.MathUtils, DOWN = V(0, -1, 0), UP = V(0, 1, 0);
 const COLORS = { szata: 0x35284f, ciemny: 0x4b3a6c, podszewka: 0x8d1426, krew: 0x9c1a2a, kosc: 0xd8cdb4, stara: 0xa8977a, zloto: 0xc08a2c, miedz: 0x7d4a24, zelazo: 0x565268, drewno: 0x5a262a, lakier: 0x7a2a1c, gardlo: 0x3a0510, tusz: 0x07040c, boazeria: 0x3a1a24, marmur: 0x6d5a62, kurtyna: 0x7a0f1e, mrok: 0x0a0409 };

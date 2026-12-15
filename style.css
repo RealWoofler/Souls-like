@@ -166,3 +166,18 @@ html, body { height: 100%; overflow: hidden; background: #07090f; color: #e9edf5
 #bossowie button:hover { border-color: #ffcf9a90; }
 #bossowie button[aria-pressed="true"] { border-color: #ffcf9a; background: #2a1f2c; }
 #bossowie button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* wynik po walce */
+#wynik { display: grid; grid-template-columns: auto 1fr; gap: 6px 30px; align-items: center; margin: -6px auto 26px; padding: 18px 26px; max-width: 520px; background: #0a0d15cc; border: 1px solid #ffffff2a; text-align: left; }
+#wynik .ocena { --c: #ffd24a; display: grid; justify-items: center; min-width: 96px; }
+#wynik .ocena b { font: 400 86px/1 "Palatino Linotype", Georgia, serif; color: var(--c); text-shadow: 0 0 28px color-mix(in srgb, var(--c) 55%, transparent); }
+#wynik .ocena small { font-size: 13px; font-weight: 600; color: #c3cbda; }
+#wynik .ocena span { margin-top: 4px; font-size: 12px; color: #8b93a5; text-align: center; }
+#wynik .ocena.rekord span { color: #ffd24a; font-weight: 700; }
+#wynik .ocena[hidden] + dl { grid-column: 1 / -1; }
+#wynik dl { display: grid; gap: 5px; font-size: 15px; }
+#wynik dl div { display: flex; justify-content: space-between; gap: 18px; border-bottom: 1px solid #ffffff12; padding-bottom: 4px; }
+#wynik dt { color: #c3cbda; }
+#wynik dd { font-weight: 700; color: #e9edf5; white-space: nowrap; }
+#wynik dd em { margin-left: 8px; font: 700 11px/1 "Segoe UI", sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: 1px; color: #0a0d15; background: #ffd24a; padding: 2px 5px; vertical-align: 2px; }
+@media (max-width: 560px) { #wynik { grid-template-columns: 1fr; } }

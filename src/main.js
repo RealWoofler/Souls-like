@@ -1,24 +1,25 @@
 import * as THREE from 'three';
-import { createWorld, ARENA_R } from './world.js?v=376cd87d';
-import { Fx } from './fx.js?v=376cd87d';
-import { Input } from './input.js?v=376cd87d';
-import { Arena } from './arena.js?v=376cd87d';
-import { Player } from './player.js?v=376cd87d';
-import { Boss } from './boss.js?v=376cd87d';
-import { Dyrygent } from './dyrygent.js?v=376cd87d';
-import { Orbs } from './orbs.js?v=376cd87d';
-import { Spells } from './spells.js?v=376cd87d';
-import { Hud } from './hud.js?v=376cd87d';
-import { Ultimate } from './ultimate.js?v=376cd87d';
-import { Takeover } from './przejecie.js?v=376cd87d';
-import { Shards } from './shards.js?v=376cd87d';
-import { Finale } from './finale.js?v=376cd87d';
-import { LastBeat } from './ostatni_takt.js?v=376cd87d';
-import { Picker, loadout } from './wybor.js?v=376cd87d';
-import { initAudio, play } from './audio.js?v=376cd87d';
-import { loadModels, prefetchDyrygent, loadDyrygent } from './models.js?v=376cd87d';
-import { updateMusic, toggleMusic, setScore } from './music.js?v=376cd87d';
-import { warm } from './rozgrzewka.js?v=376cd87d';
+import { createWorld, ARENA_R } from './world.js?v=55cc4fed';
+import { Fx } from './fx.js?v=55cc4fed';
+import { Input } from './input.js?v=55cc4fed';
+import { Arena } from './arena.js?v=55cc4fed';
+import { Player } from './player.js?v=55cc4fed';
+import { Boss } from './boss.js?v=55cc4fed';
+import { Dyrygent } from './dyrygent.js?v=55cc4fed';
+import { Orbs } from './orbs.js?v=55cc4fed';
+import { Spells } from './spells.js?v=55cc4fed';
+import { Hud } from './hud.js?v=55cc4fed';
+import { Ultimate } from './ultimate.js?v=55cc4fed';
+import { Takeover } from './przejecie.js?v=55cc4fed';
+import { Shards } from './shards.js?v=55cc4fed';
+import { Finale } from './finale.js?v=55cc4fed';
+import { LastBeat } from './ostatni_takt.js?v=55cc4fed';
+import { Picker, loadout } from './wybor.js?v=55cc4fed';
+import { initAudio, play } from './audio.js?v=55cc4fed';
+import { loadModels, prefetchDyrygent, loadDyrygent } from './models.js?v=55cc4fed';
+import { updateMusic, toggleMusic, setScore } from './music.js?v=55cc4fed';
+import { warm } from './rozgrzewka.js?v=55cc4fed';
+import { Score } from './wynik.js?v=55cc4fed';
 
 const canvas = document.getElementById('game');
 const world = createWorld(canvas);
@@ -42,6 +43,7 @@ G.boss = new Boss(G);
 G.spells = new Spells(G);
 G.ult = new Ultimate(G);
 G.finale = new Finale(G);
+G.score = new Score(G);
 
 // pierścień pokazujący, gdzie spadnie meteor lub czarna dziura
 const reticle = new THREE.Mesh(
@@ -63,7 +65,7 @@ G.parried = (poise) => {
   fx.light(player.center, 0x88ffff, 120, .3); fx.shake(.3);
   hud.number(player.center, "Odbite!", "#8ff0e0", true);
   play("parry"); G.hitstop(.1);
-  boss.habits.parry++;
+  boss.habits.parry++; G.score.add('parry');
   boss.addPoise(poise);
 };
 
@@ -92,6 +94,7 @@ G.equip = (ids) => { G.spells.reset(); G.spells.equip(ids); G.hud.equip(G.spells
 
 function menu(title, text, button) {
   G.hud.menu(title, text, button);
+  if (G.state !== 'won' && G.state !== 'lost') G.score.hide(); // wynik widać tylko na ekranie końcowym
   bosses.hidden = G.state === 'paused' || G.trening.on;
   picker.show(G.state !== 'paused' || G.trening.on); // w środku walki zaklęć się nie zmienia
   G.trening.menu();
@@ -133,7 +136,7 @@ function reset() {
   slowT = 0; snap = true;
   G.finale.stop(); G.ult.reset(); G.shards.reset(); G.fx.clear(); G.arena.reset(); G.orbs.clear(); G.hud.clear();
   G.spells.reset(); G.player.reset(); G.boss.reset();
-  G.yaw = 0; G.pitch = 0; G.endT = 0; G.fightT = 0;
+  G.yaw = 0; G.pitch = 0; G.endT = 0; G.fightT = 0; G.score.reset();
 }
 
 document.getElementById('menu-btn').addEventListener('click', (e) => {
@@ -223,6 +226,7 @@ function step(dt) {
     if (alive) G.spells.update(dt, G.input);
     G.boss.update(dt);
     G.orbs.update(dt);
+    G.score.tick();
     if (G.endT > 0 || G.boss.hp <= 0 || G.player.hp <= 0) finish(dt);
   } else {
     if (G.state === 'menu') G.yaw = Math.sin(G.time * .2) * .25;
@@ -238,14 +242,13 @@ function step(dt) {
   G.input.endFrame();
 }
 
-const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function finish(dt) {
   const { player, boss, fx, fightT } = G;
   if (boss.hp <= 0) {
     G.finale.start(() => {
       if (G.trening.on) { G.trening.finished(); return; }
       setState('won'); play('win');
-      const [title, text] = BOSSES[G.bossId].won; menu(title, `${text} Czas walki: ${clock(fightT)}.`, 'Walcz jeszcze raz');
+      const [title, text] = BOSSES[G.bossId].won; menu(title, text, 'Walcz jeszcze raz'); G.score.show(true, G.bossId, fightT);
     });
     return;
   }
@@ -256,7 +259,8 @@ function finish(dt) {
   }
   if ((G.endT += dt) < 1.8) return;
   setState('lost');
-  menu(boss.acts ? 'Wypadłeś z rytmu' : 'Pożarty', `${boss.acts ? `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][boss.phase - 1]} akcie. Dyrygentowi` : `Padłeś w fazie ${boss.phase} z 3. Malgorowi`} zostało ${Math.ceil(boss.hp / boss.maxHp * 100)}% życia. Czas walki: ${clock(G.finalT)}.`, 'Spróbuj ponownie');
+  menu(boss.acts ? 'Wypadłeś z rytmu' : 'Pożarty', `${boss.acts ? `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][boss.phase - 1]} akcie. Dyrygentowi` : `Padłeś w fazie ${boss.phase} z 3. Malgorowi`} zostało ${Math.ceil(boss.hp / boss.maxHp * 100)}% życia.`, 'Spróbuj ponownie');
+  G.score.show(false, G.bossId, G.finalT);
 }
 
 let last = performance.now();

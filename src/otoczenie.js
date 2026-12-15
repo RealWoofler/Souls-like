@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=376cd87d';
+import { toon } from './toon.js?v=55cc4fed';
 
 /** Gdzie w każdej budowli wisi kryształ i jaki jest duży. */
 const GEM = { posag: [0, 11.7, 3.4, .95], iglica: [0, 24.6, 0, 1.15], wieza: [1.95, 21.4, .3, 1.1] };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Siedem Kaźni</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=376cd87d">
+  <link rel="stylesheet" href="style.css?v=55cc4fed">
   <script type="importmap">
   {
     "imports": {
@@ -59,6 +59,10 @@
     <div id="menu">
       <h1 id="menu-title">Siedem Kaźni</h1>
       <p id="menu-text">Wczytywanie…</p>
+      <div id="wynik" hidden>
+        <div class="ocena"><b></b><small></small><span></span></div>
+        <dl></dl>
+      </div>
       <div id="bossowie" hidden></div>
       <div id="wybor" class="wybor" hidden><p class="wybor-tytul">Weź trzy zaklęcia: kliknij klawisz, potem kartę</p></div>
       <button id="menu-btn" hidden>Walcz</button>
@@ -88,6 +92,6 @@
     window.addEventListener('error', failed, true);
     window.addEventListener('unhandledrejection', failed);
   </script>
-  <script type="module" src="src/main.js?v=376cd87d"></script>
+  <script type="module" src="src/main.js?v=55cc4fed"></script>
 </body>
 </html>

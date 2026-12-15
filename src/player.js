@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=376cd87d';
-import { toon } from './toon.js?v=376cd87d';
-import { ARENA_R } from './world.js?v=376cd87d';
-import { play } from './audio.js?v=376cd87d';
-import { openRift } from './rift.js?v=376cd87d';
-import { dressed } from './stroj.js?v=376cd87d';
-import { crackable, STAGES } from './mask.js?v=376cd87d';
-import { Fabric } from './tkanina.js?v=376cd87d';
+import { shared } from './fx.js?v=55cc4fed';
+import { toon } from './toon.js?v=55cc4fed';
+import { ARENA_R } from './world.js?v=55cc4fed';
+import { play } from './audio.js?v=55cc4fed';
+import { openRift } from './rift.js?v=55cc4fed';
+import { dressed } from './stroj.js?v=55cc4fed';
+import { crackable, STAGES } from './mask.js?v=55cc4fed';
+import { Fabric } from './tkanina.js?v=55cc4fed';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;
@@ -108,7 +108,8 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     }
     if (this.iframes > 0) return false;
     const { fx, hud } = this.G;
-    this.hp = Math.max(this.immortal ? 1 : 0, this.hp - dmg); // immortal: tylko w treningu
+    const was = this.hp; this.hp = Math.max(this.immortal ? 1 : 0, this.hp - dmg); // immortal: tylko w treningu
+    this.G.score.hit(was - this.hp);
     this.iframes = .65; this.hurtT = .4;
     fx.shake(.35 + dmg / 60);
     fx.burst(this.center, { n: 30, color: [3, .4, .5], speed: 8 });
@@ -125,7 +126,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
   /** Obrażenia z podłoża: bez odrzutu i bez nietykalności. */
   burn(n) {
     if (this.hp <= 0 || this.iframes > 0) return;
-    this.hp = Math.max(this.immortal ? 1 : 0, this.hp - n);
+    const was = this.hp; this.hp = Math.max(this.immortal ? 1 : 0, this.hp - n); this.G.score.burn(was - this.hp);
     this.G.hud.hurt(); play('hit');
     this.G.fx.burst(this.center, { n: 14, color: [4, 1.3, .3], speed: 4, up: 3, life: .5 });
   }

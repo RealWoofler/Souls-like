@@ -1,5 +1,5 @@
 ﻿import * as THREE from 'three';
-import { paintFloor } from './malowanie.js?v=376cd87d';
+import { paintFloor } from './malowanie.js?v=55cc4fed';
 
 const TAU = Math.PI * 2;
 
@@ -11,7 +11,7 @@ export function malgorFloor() {
   const here = () => fill(paintFloor((S) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; return cv; }), false);
   const ready = new Promise((done) => {
     try {
-      const w = new Worker(new URL('./podloga_watek.js?v=376cd87d', import.meta.url), { type: 'module' });
+      const w = new Worker(new URL('./podloga_watek.js?v=55cc4fed', import.meta.url), { type: 'module' });
       w.onmessage = (e) => { fill(e.data, true); w.terminate(); done(); };
       w.onerror = (e) => { e.preventDefault?.(); w.terminate(); here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
     } catch { here(); done(); }

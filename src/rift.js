@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=376cd87d';
+import { shared } from './fx.js?v=55cc4fed';
 
 const CYAN = [.5, 2.4, 2.9], WHITE = [2.6, 3.2, 3.4];
 

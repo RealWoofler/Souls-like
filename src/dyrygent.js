@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { Orchestra } from './orkiestra.js?v=376cd87d';
-import { toon } from './toon.js?v=376cd87d';
-import { ARENA_R } from './world.js?v=376cd87d';
-import { Boss } from './boss.js?v=376cd87d';
-import { thrust, arc, whirl, plunge, string, drum, ripple, beam, Footpath, Trail } from './batuta.js?v=376cd87d';
-import { play } from './audio.js?v=376cd87d';
-import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=376cd87d';
-import { Pendulum } from './wahadlo.js?v=376cd87d';
-import { Battalion, bake } from './batalion.js?v=376cd87d';
-import { dress } from './frak.js?v=376cd87d';
-import { Metronome } from './metronom.js?v=376cd87d';
+import { Orchestra } from './orkiestra.js?v=55cc4fed';
+import { toon } from './toon.js?v=55cc4fed';
+import { ARENA_R } from './world.js?v=55cc4fed';
+import { Boss } from './boss.js?v=55cc4fed';
+import { thrust, arc, whirl, plunge, string, drum, ripple, beam, Footpath, Trail } from './batuta.js?v=55cc4fed';
+import { play } from './audio.js?v=55cc4fed';
+import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=55cc4fed';
+import { Pendulum } from './wahadlo.js?v=55cc4fed';
+import { Battalion, bake } from './batalion.js?v=55cc4fed';
+import { dress } from './frak.js?v=55cc4fed';
+import { Metronome } from './metronom.js?v=55cc4fed';
 
 const S = .42;                                   // model jest w jednostkach szkicu, w grze ma około 6 wysokości
 const UARM = 3, FARM = 3, THIGH = 4.2, SHIN = 4.3; // długości kości modelu
