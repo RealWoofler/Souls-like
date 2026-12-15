@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 
@@ -49,7 +50,7 @@ export function thrust({ fx, camera }, from, dir, len, y = 2.2) {
   paint(fx, ribbon(P, W, 3.2), .38, .05);
   for (const [at, r] of [[.72, 1.9], [.92, 1.1]]) {
     if (a.clone().addScaledVector(dir, len * at).distanceTo(camera.position) < 8) continue; // tuż przy kamerze zasłoniłby cały ekran
-    const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(.94, .85, .68), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(shared('powietrze', () => new THREE.RingGeometry(.86, 1, 40)), new THREE.MeshBasicMaterial({ color: new THREE.Color(.94, .85, .68), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.position.copy(a).addScaledVector(dir, len * at); m.lookAt(m.position.clone().add(dir)); fx.mesh(m, .26, (k) => { m.scale.setScalar(.25 + r * (1 - (1 - k) ** 3)); m.material.opacity = 1 - k * k; });
   }
 }
@@ -104,8 +105,8 @@ export function drum({ fx }, at, r) {
 }
 /** Drganie membrany: pięć cienkich kręgów biegnących od brzegu koła na zewnątrz. */
 export function ripple({ fx }, at, from, to) {
-  disc(fx, at, to, .42, `float i = ${(from / to).toFixed(3)}; if (p < i) discard; float q = (p - i) / (1. - i), head = min(1., uK * 2.6), l = abs(fract(q * 5.) - .5);
-    if (q > head) discard; c = q > head - .12 ? vec3(1.5,.16,.14) : l < .2 ? vec3(.96,.88,.72) : vec3(.03,.012,.03); al = (l < .2 || q > head - .12 ? 1. : .45) * (1. - uK * uK);`);
+  disc(fx, at, to, .42, `float i = ${(from / to).toFixed(3)}; if (p < i) discard; float w = (p - i) / (1. - i), head = min(1., uK * 2.6), l = abs(fract(w * 5.) - .5);
+    if (w > head) discard; c = w > head - .12 ? vec3(1.5,.16,.14) : l < .2 ? vec3(.96,.88,.72) : vec3(.03,.012,.03); al = (l < .2 || w > head - .12 ? 1. : .45) * (1. - uK * uK);`);
 }
 
 /** Smuga ciągnąca się za batutą przy każdym ruchu. */

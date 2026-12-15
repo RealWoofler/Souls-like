@@ -28,14 +28,14 @@ export class Battalion {
   show() { for (const k in this.sets) this.sets[k].instanceMatrix.needsUpdate = true; }
 }
 
-/** Skleja całą postać w tej pozie, w jakiej teraz stoi, w jedną bryłę (w metrach, stopy na y = 0). */
-export function bake(rig, pos, lift = 0) {
+/** Skleja całą postać w tej pozie, w jakiej teraz stoi, w jedną bryłę (w metrach, stopy na y = 0). parts: [układ części, jej bryły]. */
+export function bake(rig, parts, pos, lift = 0) {
   const P = [], N = [], idx = [], v = new THREE.Vector3(), n3 = new THREE.Matrix3();
   rig.updateWorldMatrix(true, true);
-  rig.traverse((o) => {
-    if (!o.isMesh) return; const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, base = P.length / 3; n3.getNormalMatrix(o.matrixWorld);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); P.push(v.x - pos.x, v.y - lift, v.z - pos.z); v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize(); N.push(v.x, v.y, v.z); }
-    if (o.geometry.index) for (const i of o.geometry.index.array) idx.push(i + base); else for (let i = 0; i < p.count; i++) idx.push(i + base);
-  });
+  for (const [group, geos] of parts) for (const geo of geos) {
+    const M = group.matrixWorld, p = geo.attributes.position, n = geo.attributes.normal, base = P.length / 3, flip = M.determinant() < 0; n3.getNormalMatrix(M);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x - pos.x, v.y - lift, v.z - pos.z); v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize(); N.push(v.x, v.y, v.z); }
+    const I = geo.index ? geo.index.array : Array.from({ length: p.count }, (_, i) => i); for (let i = 0; i < I.length; i += 3) idx.push(I[i] + base, I[i + (flip ? 2 : 1)] + base, I[i + (flip ? 1 : 2)] + base);
+  }
   const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
 }

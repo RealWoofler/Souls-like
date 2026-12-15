@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 import { toon } from './toon.js';
 import { play } from './audio.js';
 import { more, PACT } from './nowe.js';
@@ -22,12 +23,12 @@ export const PARRY_ICON = '<path d="M20 4 33 9v10c0 9-6 14-13 17C13 33 7 28 7 19
 
 /** Na walkę gracz zabiera trzy z nich. Nowy spell = nowy wpis tutaj + metoda o tej samej nazwie w klasie Spells, a u bossa cast_<id> i napis w STOLEN. */
 export const SPELLS = [
-  { id: 'chain', name: 'Rozdarte niebo', hint: 'Piorun skacze po kulach do bossa', cd: 5, color: '#8fb4ff', icon: ICONS.chain },
-  { id: 'hole', name: 'Otchłań', hint: 'Wciąga kule. Wrzuć w nią inne zaklęcie', cd: 12, color: '#c39bff', icon: ICONS.hole },
-  { id: 'meteor', name: 'Upadłe słońce', hint: 'Meteor. Wolny, ale bardzo ciężki', cd: 15, color: '#ffad6b', icon: ICONS.meteor },
+  { id: 'chain', name: 'Rozdarte niebo', hint: 'Piorun skacze po kulach. Trzy następne idealne strzały ściągają kolejne pioruny', cd: 5, color: '#8fb4ff', icon: ICONS.chain },
+  { id: 'hole', name: 'Otchłań', hint: 'Wciąga kule. Idealne trafienia ładują jej wybuch. Wrzuć w nią inne zaklęcie', cd: 12, color: '#c39bff', icon: ICONS.hole },
+  { id: 'meteor', name: 'Upadłe słońce', hint: 'Wolny i bardzo ciężki meteor. Jego odłamki same lecą w bossa', cd: 15, color: '#ffad6b', icon: ICONS.meteor },
   { id: 'cut', name: 'Cięcie Ciszy', hint: 'Czas staje. Narysuj linię: utniesz rogi albo uciszysz orkiestrę', cd: 28, color: '#ff6a5a', icon: ICONS.cut },
   { id: 'spears', name: 'Włócznie z kości', hint: 'Wbij, odczekaj i wyrwij drugim wciśnięciem', cd: 12, color: '#efe0b4', icon: ICONS.spears },
-  { id: 'shade', name: 'Sobowtór', hint: 'Cień zbiera ciosy za ciebie i oddaje je w wybuchu', cd: 17, color: '#a78bff', icon: ICONS.shade },
+  { id: 'shade', name: 'Sobowtór', hint: 'Cień przyjmuje trzy ciosy za ciebie i od razu oddaje je bossowi', cd: 17, color: '#a78bff', icon: ICONS.shade },
   { id: 'pact', name: 'Krwawy pakt', hint: 'Oddaj życie, trzymaj LPM i odzyskaj je trafieniami', cd: 20, color: '#ff3f56', icon: ICONS.pact },
 ];
 
@@ -59,7 +60,7 @@ export function vortexMesh(outer = [1.2, .4, 3.2], inner = [4.5, 2.6, 1.6]) {
 /** Drobinki wciągane spiralą do punktu p. */
 export function suction(fx, p, color, R = 6) {
   const a = Math.random() * 7, y = p.y + Math.random() * 3 - 1.5;
-  fx.mesh(new THREE.Mesh(new THREE.SphereGeometry(.07, 5, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color) })), .5,
+  fx.mesh(new THREE.Mesh(shared('drobina', () => new THREE.SphereGeometry(.07, 5, 4)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color) })), .5,
     (k, _, m) => { const r = a + k * 2.5, q = R * (1 - k * k); m.position.set(p.x + Math.cos(r) * q, y + (p.y - y) * k, p.z + Math.sin(r) * q); });
 }
 
@@ -70,7 +71,7 @@ export class Spells {
     this.cds = {}; this.used = {}; this.equip(['chain', 'hole', 'meteor']);
     this.boltGeo = new THREE.OctahedronGeometry(.17).scale(1, 1, 3.2);
     const mat = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) });
-    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), pink: mat([5, 1.4, 3]), blood: mat([6, .5, .35]) };
+    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), pink: mat([5, 1.4, 3]), fire: mat([6, 2, .4]), blood: mat([6, .5, .35]) };
     this.reset();
   }
 
@@ -85,6 +86,7 @@ export class Spells {
     this.boltCd = 0;
     this.charging = false; this.charge = 0; this.streak = 0; this.streakT = 0;
     for (const s of SPELLS) this.cds[s.id] = this.used[s.id] = 0;
+    this.volts = 0; this.voltT = 0;
     this.resetMore();
     this.G.world.setLens(null);
   }
@@ -108,7 +110,7 @@ export class Spells {
     this.updateCharge(dt, input);
     this.updateBolts(dt);
     this.updateHole(dt);
-    this.updateMeteors(dt);
+    this.updateMeteors(dt); this.updateVolts(dt);
     this.updateMore(dt);
   }
 
@@ -187,10 +189,28 @@ export class Spells {
       fx.burst(p, { n: b.perfect ? 3 : 1, color: b.color.map((c) => c * .5), speed: .6, size: b.perfect ? .8 : .4, life: .28 });
       const hit = boss.hp > 0 && p.distanceTo(boss.center) < boss.radius;
       if (hit && b.blood && !boss.guarding && !boss.invuln) this.repay();
+      const open = hit && b.perfect && !boss.guarding && !boss.invuln;
       if (hit) { boss.hurt(b.dmg, p, { poise: b.poise, big: b.perfect, bolt: true }); play('hit'); }
+      if (open && boss.hp > 0) this.follow(p);
       if (hit || (p.y < 0 && p.y > -2)) fx.burst(p, { n: b.perfect ? 40 : 10, color: b.color, speed: b.perfect ? 14 : 8, size: .35, life: .4 });
       if (hit || p.y < 0 || b.life <= 0) { scene.remove(b.m); this.bolts.splice(i, 1); }
     }
+  }
+
+  /** Dogrywka po idealnym trafieniu: naelektryzowany boss ściąga piorun, a Otchłań wciąga okruchy strzału. */
+  follow(p) {
+    const { boss, fx } = this.G, h = this.vortex;
+    if (this.volts > 0) {
+      this.volts--; const at = boss.center.clone(), sky = at.clone(); sky.x += (Math.random() - .5) * 10; sky.y += 26; sky.z += (Math.random() - .5) * 10;
+      fx.lightning(sky, at, BLUE, .3, .11); fx.lightning(sky, at, VIOLET, .25, .04); fx.burst(at, { n: 18, color: BLUE, speed: 11, size: .4, life: .4 }); fx.light(at, 0x88aaff, 160, .25); play('zap');
+      boss.hurt(9, at, { poise: 3, source: 'combo' });
+    }
+    if (h && this.vortex === h && this.holds(boss.pos)) { h.fed = Math.min(8, (h.fed || 0) + 1); for (let i = 0; i < 7; i++) suction(fx, h.g.position, GOLD, 5); fx.lightning(p, h.g.position, GOLD, .2, .04); }
+  }
+  /** Iskry na bossie pokazują, ile piorunów jeszcze na nim siedzi. */
+  updateVolts(dt) {
+    if (this.volts <= 0) return; const { boss, fx } = this.G; if ((this.voltT -= dt) <= 0 || boss.hp <= 0) { this.volts = 0; return; }
+    if (Math.random() < dt * 5 * this.volts) { const a = Math.random() * 7, b = a + 1 + Math.random(), y = (Math.random() - .5) * 4, at = (q, d) => new THREE.Vector3(boss.center.x + Math.cos(q) * 3.6, boss.center.y + y + d, boss.center.z + Math.sin(q) * 3.6); fx.lightning(at(a, 0), at(b, Math.random() * 2 - 1), BLUE, .14, .035); }
   }
 
   // --- łańcuch błyskawic: boss oraz kule w pobliżu kolejnych trafień
@@ -210,7 +230,7 @@ export class Spells {
       bossDone = true;
       zap(boss.center);
       boss.hurt(50 + orbHits * 5, boss.center, { big: true, poise: 14 + orbHits });
-      fx.light(boss.center, 0x88aaff, 160, .35);
+      fx.light(boss.center, 0x88aaff, 160, .35); this.volts = 3; this.voltT = 6;
       fx.shake(.25);
     };
     if (aimed) zapBoss();
@@ -328,7 +348,7 @@ export class Spells {
       fx.light(p, 0xaa66ff, 700, .6); fx.shake(.5); play('boom');
       if (boss.hp > 0 && Math.hypot(p.x - boss.pos.x, p.z - boss.pos.z) < HOLE_R) {
         const n = Math.min(h.eaten, 20);
-        boss.hurt(60 + n * 5, boss.center, { big: true, poise: 22 + n });
+        boss.hurt(70 + n * 5 + (h.fed || 0) * 14, boss.center, { big: true, poise: 22 + n });
       }
       if (h.eaten) hud.number(p, `${h.eaten} pożarte`, '#c39bff');
       this.endHole();
@@ -357,6 +377,8 @@ export class Spells {
       if (boss.hp > 0 && Math.hypot(m.to.x - boss.pos.x, m.to.z - boss.pos.z) < 6.5 + 2.5) boss.hurt(170, boss.center, { big: true, poise: 34 });
       if (m.hole && this.vortex && !this.vortex.tornado) this.ignite(this.vortex);
       fx.shake(.2);
+      // słońce pęka, a odłamki same szukają bossa, więc nawet uniknięty meteor coś daje
+      for (let j = 0; j < 5 && boss.hp > 0; j++) { const a = j / 5 * 6.283 + Math.random(); this.shoot({ dmg: 10, poise: 3, mat: 'fire', size: 1.7, color: FIRE, home: true, from: m.to.clone().setY(1.5) }); this.bolts.at(-1).v.set(Math.cos(a) * 20, 24, Math.sin(a) * 20); }
     }
   }
 }
@@ -366,8 +388,9 @@ Object.assign(Spells.prototype, more);
 export function fallingRock(fx, to, dur, size) {
   const rock = new THREE.Group();
   rock.add(
-    new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 * size, 0), toon({ color: 0x3a2420, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true })),
-    new THREE.Mesh(new THREE.SphereGeometry(2.2 * size, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .5, .1), transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false })));
+    new THREE.Mesh(shared('skala', () => new THREE.DodecahedronGeometry(1)), toon({ color: 0x3a2420, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true })),
+    new THREE.Mesh(shared('luna', () => new THREE.SphereGeometry(1, 16, 12)), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .5, .1), transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false })));
+  rock.children[0].scale.setScalar(1.7 * size); rock.children[1].scale.setScalar(2.2 * size);
   const start = to.clone().add(new THREE.Vector3(-14, 46, -10));
   fx.mesh(rock, dur, (k, dt) => {
     rock.position.lerpVectors(start, to, k * k);
@@ -381,7 +404,7 @@ export function meteorImpact(G, to, size) {
   fx.sphere(p, FIRE, 7.5 * size, .5); fx.ring(p, FIRE, 13 * size, .7); fx.ring(p, [4, 3, 1.5], 8 * size, .45);
   fx.burst(p, { n: 190, color: FIRE, speed: 24, size: .65, life: 1.2, gravity: 16, up: 9, drag: 1 });
   fx.light(p.clone().setY(3), 0xff7722, 900, .8); fx.shake(.6 * size); play('boom');
-  const scorch = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40).rotateX(-Math.PI / 2),
+  const scorch = new THREE.Mesh(shared('slad', () => new THREE.CircleGeometry(3.6, 40).rotateX(-Math.PI / 2)),
     new THREE.MeshBasicMaterial({ color: 0x08060a, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   scorch.position.set(p.x, .03, p.z);
   fx.mesh(scorch, 6, (k) => { scorch.material.opacity = .6 * (1 - k); });

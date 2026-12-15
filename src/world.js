@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { malgorFloor } from './podloga.js';
 import { Surroundings } from './otoczenie.js';
 import { Opera, stageTextures } from './opera.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -59,76 +60,6 @@ const LensShader = {
     }`,
 };
 
-function floorTextures() {
-  const S = 2048, c = S / 2;
-  const make = () => {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = S;
-    return [cv, cv.getContext('2d')];
-  };
-  const [colorCv, g] = make();
-  const [glowCv, e] = make();
-  g.fillStyle = '#39445a'; g.fillRect(0, 0, S, S);
-  e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
-
-  // koncentryczne kamienne plyty
-  const rings = 9, step = c / rings;
-  for (let i = 0; i < rings; i++) {
-    const n = Math.max(1, i * 7), off = (i % 2) * Math.PI / n;
-    for (let j = 0; j < n; j++) {
-      const a0 = (j / n) * Math.PI * 2 + off, a1 = a0 + Math.PI * 2 / n;
-      const l = 24 + Math.random() * 11;
-      g.beginPath();
-      g.arc(c, c, (i + 1) * step - 3, a0, a1);
-      g.arc(c, c, i * step, a1, a0, true);
-      g.closePath();
-      g.fillStyle = `hsl(${216 + Math.random() * 14}, 20%, ${l}%)`;
-      g.fill();
-      g.lineWidth = 5; g.strokeStyle = '#141924'; g.stroke();
-    }
-  }
-  for (let i = 0; i < 26000; i++) {
-    g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.13)' : 'rgba(210,225,255,.05)';
-    const s = 1 + Math.random() * 5;
-    g.fillRect(Math.random() * S, Math.random() * S, s, s);
-  }
-  // pekniecia
-  for (let i = 0; i < 46; i++) {
-    let x = Math.random() * S, y = Math.random() * S, a = Math.random() * 7;
-    g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 9; k++) {
-      a += (Math.random() - .5) * 1.3;
-      x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y);
-    }
-    g.lineWidth = 2 + Math.random() * 2; g.strokeStyle = '#0c1018'; g.stroke();
-  }
-  // swiecacy krag i znaki
-  e.strokeStyle = '#ffffff';
-  const circle = (r, w) => { e.lineWidth = w; e.beginPath(); e.arc(c, c, r, 0, 7); e.stroke(); };
-  circle(c * .985, 10); circle(c * .44, 5); circle(c * .53, 5);
-  for (let i = 0; i < 24; i++) {
-    e.save();
-    e.translate(c, c); e.rotate(i / 24 * Math.PI * 2); e.translate(0, -c * .485);
-    e.lineWidth = 6; e.beginPath();
-    for (let k = 0; k < 4; k++) {
-      e.moveTo((Math.random() - .5) * 50, (Math.random() - .5) * 60);
-      e.lineTo((Math.random() - .5) * 50, (Math.random() - .5) * 60);
-    }
-    e.stroke(); e.restore();
-  }
-  e.lineWidth = 3;
-  for (let k = 0; k < 7; k++) {
-    const a = k / 7 * Math.PI * 2, b = (k + 3) / 7 * Math.PI * 2;
-    e.beginPath();
-    e.moveTo(c + Math.cos(a) * c * .44, c + Math.sin(a) * c * .44);
-    e.lineTo(c + Math.cos(b) * c * .44, c + Math.sin(b) * c * .44);
-    e.stroke();
-  }
-  const map = new THREE.CanvasTexture(colorCv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const glow = new THREE.CanvasTexture(glowCv); glow.colorSpace = THREE.SRGBColorSpace; glow.anisotropy = 8;
-  return { map, glow };
-}
-
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -182,7 +113,7 @@ export function createWorld(canvas) {
   );
   scene.add(sky);
 
-  const { map, glow } = floorTextures();
+  const { map, glow, ready: floorReady } = malgorFloor();
   // wir otchłani pod areną, widoczny przez dziury po płytach
   const abyss = new THREE.Mesh(new THREE.CircleGeometry(75, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() } },
@@ -212,6 +143,21 @@ export function createWorld(canvas) {
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .42, .55, 1.0));
   composer.addPass(new OutputPass());
 
+  // skompilowany program zostaje do końca gry: następny efekt tego samego rodzaju nie kompiluje shadera od nowa (zwykle zwalnia go dispose() materiału)
+  const programs = renderer.info.programs, kept = new WeakSet();
+  const keepPrograms = () => { for (const p of programs) if (!kept.has(p)) { kept.add(p); p.usedTimes++; } };
+  // Własny shader (ShaderMaterial) ma w Three.js numer tylko póki żyje choć jeden materiał z tym kodem. Gdy efekt znikał,
+  // numer przepadał i następny taki sam efekt kompilował shader od nowa. Przy pierwszym dispose() zostaje więc jedna niewidoczna kopia.
+  const spare = new THREE.Mesh(new THREE.PlaneGeometry()), copies = new Set(), dispose = THREE.ShaderMaterial.prototype.dispose;
+  THREE.ShaderMaterial.prototype.dispose = function () {
+    const key = this.vertexShader + '\0' + this.fragmentShader + JSON.stringify(this.defines);
+    if (!copies.has(key) && renderer.properties.get(this).currentProgram) { copies.add(key); spare.material = this.clone(); compile(spare); }
+    dispose.call(this);
+  };
+
+  /** Kompiluje shadery tak jak w grze: scena idzie do bufora efektów, nie prosto na ekran (inne kolory i tonowanie = inny shader). */
+  const compile = (obj, at = scene) => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); const p = renderer.compileAsync(obj, camera, at); renderer.setRenderTarget(was); keepPrograms(); return p; };
+
   let w = 0, h = 0;
   function resize() {
     const nw = window.innerWidth, nh = window.innerHeight;
@@ -228,7 +174,7 @@ export function createWorld(canvas) {
 
   const v = new THREE.Vector3();
   return {
-    renderer, scene, camera, floorTextures: { map, glow },
+    renderer, scene, camera, floorTextures: { map, glow }, floorReady, compile,
     surround(model) { around = new Surroundings(scene, model); },
     /** Zmienia całe otoczenie razem z przeciwnikiem. Opera powstaje dopiero przy pierwszym użyciu. */
     get opera() { return opera; },
@@ -266,6 +212,6 @@ export function createWorld(canvas) {
       moon.color.lerp(darkLight, dark * .6); moon.intensity = 2.6 - dim * 1.1; hemi.intensity = 1.5 - dim * .85; scene.fog.color.lerp(darkFog, dark);
       around?.update(dt, t, mood, dark); opera?.update(dt, t, mood, dark, theme === 'opera' ? boss : null, camera.position);
     },
-    render() { resize(); composer.render(); },
+    render() { resize(); composer.render(); keepPrograms(); },
   };
 }

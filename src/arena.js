@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 import { toon } from './toon.js';
 import { play } from './audio.js';
+import { crackMesh } from './podloga.js';
+import { LivingArena, lavaMaterial, flameEdge, geyser } from './zywa_arena.js';
 
 const TAU = Math.PI * 2;
 const FLOOR_R = 31.5; // promień całej podłogi (i skala tekstury)
@@ -30,28 +33,12 @@ function sector(r0, r1, a0, a1, depth) {
   return g;
 }
 
-/** Rozgałęzione szczeliny biegnące od środka, rozświetlane w fazach II i III. */
-function crackTexture() {
-  const S = 1024, cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
-  g.lineCap = 'round'; g.strokeStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 9;
-  const branch = (x, y, a, w, n) => {
-    for (let i = 0; i < n; i++) {
-      a += (Math.random() - .5) * .9;
-      const l = 14 + Math.random() * 20, nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
-      g.lineWidth = Math.max(.8, w * (1 - i / n));
-      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-      x = nx; y = ny;
-      if (w > 1.5 && Math.random() < .22) branch(x, y, a + (Math.random() < .5 ? .8 : -.8), w * .55, Math.ceil(n * .45));
-    }
-  };
-  for (let i = 0; i < 13; i++) {
-    const a = i / 13 * TAU + Math.random() * .3, r = 60 + Math.random() * 110;
-    branch(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, a, 4.5, 20);
-  }
-  return new THREE.CanvasTexture(cv);
+/** Sam wierzch płyty (cały krąg, gdy r0 = 0): na nim leżą żyły i znaki, żeby ruszały się razem z podłogą. */
+function topGeo(r0, r1, a0, a1) {
+  const s = new THREE.Shape(), gap = .04, R = 2 * (FLOOR_R - .2); r1 = Math.min(r1, FLOOR_R - .2);
+  s.absarc(0, 0, r1 - gap, a0 + (r0 ? gap / r1 : 0), a1 - (r0 ? gap / r1 : 0), false); if (r0) s.absarc(0, 0, r0 + gap, a1 - gap / r0, a0 + gap / r0, true);
+  const g = new THREE.ShapeGeometry(s, r0 ? 10 : 64).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / R + .5, -p.getZ(i) / R + .5); return g;
 }
 
 /**
@@ -140,10 +127,9 @@ export class Arena {
     under.rotation.x = Math.PI; under.position.y = -18;
     G.scene.add(core, under);
 
-    this.cracks = new THREE.Mesh(new THREE.CircleGeometry(FLOOR_R - .2, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: crackTexture(), color: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.cracks.position.y = .03;
-    G.scene.add(this.cracks);
+    this.cracks = crackMesh(FLOOR_R - .2);
+    const coreTop = topGeo(0, CORE_R, 0, TAU), overlay = (on, geo, o) => { const m = new THREE.Mesh(geo, o.material); m.position.y = o.position.y; on.add(m); return m; }; overlay(core, coreTop, this.cracks);
+    this.sigil = sigilMesh(this.cracks.material.map); this.sigils = [overlay(core, coreTop, this.sigil)];
 
     // od fazy II arenę chwytają od spodu szpony: w każdej grupie jeden duży i dwa mniejsze
     const { m: talon, glow: ember } = talonMaterial(); this.talonGlow = ember;
@@ -162,15 +148,15 @@ export class Arena {
         const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, mid = (a0 + a1) / 2, rm = (r0 + r1) / 2;
         const mesh = new THREE.Mesh(sector(r0, r1, a0, a1, 2 + Math.random() * 1.6), [this.top, side]);
         mesh.receiveShadow = true;
-        const tint = new THREE.Mesh(sector(r0, r1, a0, a1, .01).translate(0, .06, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+        const tint = new THREE.Mesh(sector(r0, r1, a0, a1, .01).translate(0, .05, 0), lavaMaterial());
         const x = Math.cos(mid) * rm, z = -Math.sin(mid) * rm;
-        G.scene.add(mesh, tint);
-        this.plates.push({ mesh, tint, x, z, a0, a1, r0, r1, state: 'ok', t: 0 });
+        const fire = flameEdge({ a0, a1, r0, r1 }), top = topGeo(r0, r1, a0, a1); mesh.add(tint, fire); G.scene.add(mesh); overlay(mesh, top, this.cracks); this.sigils.push(overlay(mesh, top, this.sigil));
+        this.plates.push({ mesh, tint, fire, flame: 0, ash: 0, x, z, a0, a1, r0, r1, state: 'ok', t: 0 });
       }
     };
     ring(CORE_R, MID_R, MID_N);
     ring(MID_R, FLOOR_R, OUT_N);
-    this.buildFall(core, side);
+    this.buildFall(core, side); this.living = new LivingArena(G, side);
     this.lines = new THREE.Color(); this.crackColor = new THREE.Color(); this.rise = 0;
     this.reset();
   }
@@ -181,7 +167,7 @@ export class Arena {
   reset() {
     this.phase = 1;
     this.lines.setRGB(...this.look[1].lines); this.crackColor.setRGB(0, 0, 0); this.rise = 0;
-    this.burnT = 0; this.endFall();
+    this.burnT = 0; this.endFall(); this.living.reset();
     for (const p of this.plates) this.clear(p);
   }
 
@@ -189,7 +175,7 @@ export class Arena {
   buildFall(core, side) {
     const { scene } = this.G;
     this.core = core;
-    this.sigil = sigilMesh(this.cracks.material.map); scene.add(this.sigil);
+    this.showSigil(false);
     const geo = new THREE.DodecahedronGeometry(.5), cone = new THREE.ConeGeometry(.5, 1, 5).translate(0, .5, 0);
     this.rocks = Array.from({ length: 54 }, () => {
       const m = new THREE.Mesh(geo, side), a = Math.random() * TAU, r = 6 + Math.random() * 25;
@@ -210,20 +196,22 @@ export class Arena {
     const { fx } = this.G;
     this.fallT = 0; this.power = power;
     for (const p of this.plates) p.sway = calm ? THREE.MathUtils.smoothstep(Math.hypot(p.x - calm.x, p.z - calm.z), 13, 24) : 1;
-    this.sigil.material.uniforms.uC.value.setRGB(...color).multiplyScalar(.4); this.sigil.visible = true;
+    this.sigil.material.uniforms.uC.value.setRGB(...color).multiplyScalar(.4); this.showSigil(true);
     for (const o of [...this.rocks, ...this.crown]) o.m.visible = true;
     for (const s of this.rocks) { s.y = 0; s.vy = 0; s.off = false; }
     // reszta gwiazd spada daleko za areną
     for (let i = 0; i < 26; i++) {
-      const a = Math.random() * TAU, r = 38 + Math.random() * 60, m = new THREE.Mesh(new THREE.CylinderGeometry(.22, .02, 13, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), late = Math.random() * .8;
+      const a = Math.random() * TAU, r = 38 + Math.random() * 60, m = new THREE.Mesh(shared('gwiazda', () => new THREE.CylinderGeometry(.22, .02, 13, 5)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), late = Math.random() * .8;
       m.rotation.z = .35;
       fx.mesh(m, 2.4, (k) => { const q = k * 2.4 - late * 1.6; m.visible = q > 0 && q < 1; m.position.set(Math.cos(a) * r - q * 22, 62 - q * 90, Math.sin(a) * r); });
     }
     play('crumble');
   }
 
+  showSigil(on) { for (const m of this.sigils) m.visible = on; }
+
   endFall() {
-    this.fallT = null; this.sigil.visible = false; this.core.position.y = 0;
+    this.fallT = null; this.showSigil(false); this.core.position.y = 0;
     for (const o of [...this.rocks, ...this.crown]) o.m.visible = false;
     for (const p of this.plates) p.mesh.position.y = 0;
   }
@@ -253,7 +241,7 @@ export class Arena {
     }
   }
 
-  clear(p) { p.state = 'ok'; p.t = 0; p.tint.visible = false; p.mesh.position.y = 0; }
+  clear(p) { p.state = 'ok'; p.t = p.ash = p.flame = 0; p.tint.visible = p.fire.visible = false; p.mesh.position.y = 0; }
 
   setPhase(n) {
     this.phase = n;
@@ -291,24 +279,25 @@ export class Arena {
 
   /** Działa tylko w trakcie walki: odliczanie ognia. */
   update(dt) {
-    const { fx, time, player } = this.G;
+    const { fx, player } = this.G;
     const here = player.pos.y < .3 ? this.at(player.pos.x, player.pos.z) : null;
 
     for (const p of this.plates) {
-      const m = p.tint.material;
+      const u = p.tint.material.uniforms;
       if (p.state === 'warn') {
         p.t -= dt;
         const k = 1 - p.t / p.delay;
-        m.color.setRGB(1.7, .22, .08);
-        m.opacity = .12 + k * .3 + Math.sin(time * (10 + k * 16)) * .08;
-        p.mesh.position.y = Math.random() * -.05 * k;
-        if (p.t <= 0) { p.state = 'burn'; p.t = p.burn; p.mesh.position.y = 0; play('ignite'); for (let i = 0; i < 14; i++) fx.burst(this.randomPoint(p), { n: 4, color: [4, 1.4, .3], speed: 3, up: 7, size: .7, life: .7 }); }
+        u.uBurn.value = 0; u.uK.value = k; u.uA.value = 1;
+        p.mesh.position.y = Math.random() * -.07 * k;
+        if (Math.random() < dt * 26 * k) fx.burst(this.randomPoint(p), { n: 2, color: [3.6, 1.1, .2], speed: 1, up: 4 + k * 4, size: .3, life: .5, gravity: 6 }); // ze szczelin strzelają iskry
+        if (p.t <= 0) { // płyta się topi: zapada się w lawę, a nad nią wybucha słup ognia
+          p.state = 'burn'; p.t = p.burn; p.ash = 1; play('ignite'); fx.shake(.22); fx.light({ x: p.x, y: 3, z: p.z }, 0xff6a20, 150, .6);
+          for (let i = 0; i < 3; i++) { const q = i ? this.randomPoint(p) : p; geyser(fx, q.x, 0, q.z, { color: [3.2, .8, .12], h: i ? 5 : 10, r: i ? .8 : 1.5, dur: i ? .7 : 1 }); } for (let i = 0; i < 14; i++) fx.burst(this.randomPoint(p), { n: 4, color: [4, 1.4, .3], speed: 3, up: 7, size: .7, life: .7 }); }
       } else if (p.state === 'burn') {
         p.t -= dt;
-        m.color.setRGB(2.4, .34, .03);
-        m.opacity = (.34 + Math.sin(time * 9 + p.x) * .07) * Math.min(1, p.t);
         for (let i = 0; i < 2; i++) if (Math.random() < dt * 45) fx.burst(this.randomPoint(p), { n: 1, color: [3.6, 1.1, .2], speed: .8, up: 5, size: 1, life: .7, drag: 1 });
-        if (p.t <= 0) this.clear(p);
+        if (Math.random() < dt * .9 && p.t > .8) { const q = this.randomPoint(p); geyser(fx, q.x, 0, q.z, { color: [3, .7, .1], h: 3 + Math.random() * 2.5, r: .6, dur: .6 }); } // bulgocze
+        if (p.t <= 0) { p.state = 'ok'; p.t = 0; } // już nie parzy, skorupa tylko stygnie
       }
     }
 
@@ -324,9 +313,17 @@ export class Arena {
     this.rise += (L.rise - this.rise) * k;
     this.top.emissive.copy(this.lines);
     this.top.emissiveIntensity = .85 + Math.sin(t * 1.3) * .25;
+    this.living.update(dt, this.phase, this.plates, this.look === LOOK);
+    for (const p of this.plates) {
+      const burn = p.state === 'burn'; p.flame += ((burn && p.t > .4 ? 1 : 0) - p.flame) * (1 - Math.exp(-(burn ? 9 : 5) * dt));
+      p.fire.visible = p.flame > .02; p.fire.scale.y = Math.max(.01, 2.1 * p.flame);
+      if (p.state === 'ok' && p.ash > 0) p.ash = Math.max(0, p.ash - dt * .9);
+      if (p.state !== 'warn') { p.tint.visible = p.ash > 0; const u = p.tint.material.uniforms; if (p.ash > 0) { u.uBurn.value = 1; u.uA.value = p.ash; } }
+      if (p.state !== 'warn' && this.fallT == null) p.mesh.position.y = -(p.ash * .3 + p.breath * (1 - p.ash));
+    }
     if (this.fallT != null) this.animateFall(dt);
     this.cracks.material.color.copy(this.crackColor).multiplyScalar(.75 + Math.sin(t * 2.1) * .25);
-    this.talonGlow.copy(this.crackColor).multiplyScalar(1.1 + Math.sin(t * 2.1) * .35);
+    this.cracks.tick(t); this.talonGlow.copy(this.crackColor).multiplyScalar(1.1 + Math.sin(t * 2.1) * .35);
     const cam = this.G.camera.position;
     for (const s of this.spikes) {
       // szpon, w który weszłaby kamera, na ten czas chowa się pod krawędź

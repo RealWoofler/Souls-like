@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+import { Fx } from './fx.js';
+import { Boss, clawMarks } from './boss.js';
+import { stolen } from './kradzione.js';
+import { Spells, suction, fallingRock, vortexMesh } from './spells.js';
+import { geyser } from './zywa_arena.js';
+import { gash } from './demon.js';
+import { thrust, arc, whirl, plunge, string, drum, ripple, beam } from './batuta.js';
+import { openRift } from './rift.js';
+
+/**
+ * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.
+ * Kompiluje całą scenę razem z ukrytymi rzeczami (boss, łańcuchy, dekoracje) i próbki efektów, które powstają dopiero w walce.
+ * Próbki to prawdziwe efekty gry, tylko wpuszczone do osobnej grupy zamiast na scenę; potem są sprzątane.
+ */
+const done = new Set();
+
+export async function warm(G, id) {
+  if (done.has(id)) return;
+  done.add(id);
+  const { compile } = G.world, jobs = [];
+  let group = null;
+  if (!done.has('efekty')) { done.add('efekty'); group = samples(G); }
+  // Liczba świateł jest częścią shadera: gdy mag miga po trafieniu albo boss znika w finale, gaśnie ich światło
+  // i wszystko potrzebuje innej wersji. Dlatego każda wersja powstaje od razu.
+  const a = G.player.glow, b = G.boss.glow; // Dyrygent nie ma własnego światła
+  for (const off of b ? [[], [a], [b], [a, b]] : [[], [a]]) {
+    const was = off.map((l) => l.visible); for (const l of off) l.visible = false;
+    jobs.push(compile(G.scene));
+    if (group) jobs.push(compile(group));
+    off.forEach((l, i) => { l.visible = was[i]; });
+  }
+  await Promise.all(jobs).catch(() => {});
+  if (group) group.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
+}
+
+function samples(G) {
+  const group = new THREE.Group(), v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), dir = v(0, 0, 1), C = [1, 1, 1];
+  const fx = Object.assign(Object.create(Fx.prototype), { scene: group, effects: [], parts: [], lights: [], trauma: 0, burst() {}, light() {}, shake() {} });
+  const S = { fx, camera: G.camera, scene: group, world: { setLens() {} } };
+  const list = [
+    () => fx.ring(v(), C, 3), () => fx.sphere(v(), C, 2), () => fx.lightning(v(), v(0, 0, 5), C),
+    () => fx.telegraph(v(), { r: 3 }), () => fx.telegraph(v(), { r: 3, inner: .5 }), () => fx.telegraph(v(), { w: 2, len: 5 }),
+    () => fx.telegraph(v(), { path: [v(), v(0, 0, 3), v(1, 0, 6)], w: 3 }),
+    () => suction(fx, v(), C), () => fallingRock(fx, v(), 1, 1), () => geyser(fx, 0, 0, 0, { color: C }),
+    () => fx.mesh(gash(v(), v(1, 1, 1), .5, C), 1), () => fx.mesh(vortexMesh(), 1), () => fx.mesh(clawMarks(2, 6), 1),
+    () => Boss.prototype.addWave.call({ waves: [], G: S }, v()),
+    () => stolen.fence.call({ G: S, net: 1 }, v(), v(3, 0, 0), 1),
+    () => Spells.prototype.ignite.call({ combine() {}, G: S }, { t: 0, g: vortexMesh() }),
+    () => thrust(S, v(), dir, 6), () => arc(S, v(), dir), () => whirl(S, v(), 5, 0), () => plunge(S, v(), 5),
+    () => string(S, v(), v(4, 0, 0), 1), () => drum(S, v(), 3), () => ripple(S, v(), 3.7, 9), () => beam(S, v(), 5, 1),
+    () => openRift(S, v(), v(5, 0, 0), .3),
+  ];
+  for (const make of list) try { make(); } catch { /* próbka się nie udała: ten efekt skompiluje się przy pierwszym użyciu, jak dawniej */ }
+  return group;
+}

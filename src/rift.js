@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 
 const CYAN = [.5, 2.4, 2.9], WHITE = [2.6, 3.2, 3.4];
 
@@ -28,7 +29,7 @@ function eye() {
 function streaks(G, p, inward, n) {
   for (let i = 0; i < n; i++) {
     const d = new THREE.Vector3().randomDirection(), far = 2.2 + Math.random() * 2.4, dark = i % 3 === 0;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(...(dark ? [.01, .005, .03] : CYAN)) }));
+    const m = new THREE.Mesh(shared('smuga', () => new THREE.BoxGeometry(.05, .05, 1)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...(dark ? [.01, .005, .03] : CYAN)) }));
     m.lookAt(d);
     G.fx.mesh(m, .16 + Math.random() * .1, (k) => {
       const q = inward ? 1 - k * k : 1 - (1 - k) ** 2, len = inward ? .25 + k * 1.1 : 1.3 * (1 - k) + .05;
@@ -77,7 +78,7 @@ export function openRift(G, from, to, time) {
   // cienka rysa w powietrzu między szczelinami
   const d = b.clone().sub(a), len = d.length();
   if (len > .5) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(...WHITE) }));
+    const m = new THREE.Mesh(shared('rysa', () => new THREE.BoxGeometry(.035, .035, 1)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...WHITE) }));
     m.lookAt(d);
     fx.mesh(m, time + .05, (k) => { const s = Math.max(.2, k * 1.5 - .5), l = Math.max(.01, Math.min(1, k * 1.5) - s); m.position.copy(a).addScaledVector(d, s + l / 2); m.scale.set(1, 1, Math.max(.01, l * len)); });
   }

@@ -51,14 +51,14 @@ export class Orchestra {
       const { m, J, kind } = p, quiet = muted(p.n), on = section === kind, e = 1 - Math.exp(-14 * dt); p.hit = Math.max(0, p.hit - dt * 3); p.live += ((quiet ? 0 : 1) - p.live) * (1 - Math.exp(-5 * dt));
       const live = p.live, jump = ((1 - f) ** 2 * (on ? .45 : .15) + p.hit * .6) * live, sway = Math.sin(beat * Math.PI / 1.5 + p.ph);
       const near = clamp((13 - Math.hypot(cam.x - m.position.x, cam.z - m.position.z)) / 4, 0, 1); // grajek tuż przy kamerze chowa się w dół, żeby nic nie zasłaniał
-      m.position.y += (Math.sin(t * .9 + p.ph) * .25 + jump + .9 - (1 - live) * 1.3 - near * 11 - m.position.y) * e;
-      m.rotation.z = sway * (on ? .10 : .05) * live; m.rotation.x = lerp(.22, on ? .10 : 0, live);
+      m.position.y += (Math.sin(t * .9 + p.ph) * .25 + jump + .9 - (1 - live) * 1.3 - near * (p.haul ? 0 : 11) - m.position.y) * e;
+      m.rotation.z = sway * (on ? .10 : .05) * live; m.rotation.x = lerp(.22, on ? .10 : 0, live) + (p.haul?.lean ?? 0);
       let turn = Math.atan2(prey.x - m.position.x, prey.z - m.position.z) - m.rotation.y; turn = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.65, .65); p.look += (turn * live - p.look) * (1 - Math.exp(-4 * dt)); // głowy powoli odwracają się za magiem
       for (const z of p.glow) z.visible = live > .5;
       const to = [V(), V()], rest = (i) => V((i ? 1 : -1) * 1.5, 2.0, .9); let nod = 0, tilt = sway * .06;
 
       if (kind === 'chor') {
-        const want = on ? .55 + .45 * Math.cos((beat + p.n * .2) * Math.PI) ** 2 : .12 + .16 * Math.max(0, Math.sin(bar * Math.PI * 2 + p.ph * .3)); p.open += (Math.max(want, p.hit) * live - p.open) * (1 - Math.exp(-12 * dt));
+        const want = on ? .55 + .45 * Math.cos((beat + p.n * .2) * Math.PI) ** 2 : .12 + .16 * Math.max(0, Math.sin(bar * Math.PI * 2 + p.ph * .3)); p.open += (Math.max(want, p.hit, p.haul?.open ?? 0) * live - p.open) * (1 - Math.exp(-12 * dt));
         const o = p.open; J.jaw.rotation.x = o * .55; J.jaw.position.y = .62 - o * .34; nod = -.34 * o + .12 * (1 - o);
         const k = clamp((o - .3) * 1.7, 0, 1); for (const i of [0, 1]) { const s = i ? 1 : -1; to[i].set(s * lerp(.55, 2.7, k), lerp(3.5, 6.3 + Math.sin(t * 2 + p.ph + i) * .25, k), lerp(1.9, 1.6, k)); }
       } else if (kind === 'beben') { // ręce uderzają na przemian, a w ataku obie naraz
@@ -69,7 +69,8 @@ export class Orchestra {
       } else { // smyczek: jedno pociągnięcie na uderzenie, w ataku dwa razy szybsze
         const w = Math.sin(beat * Math.PI * (on ? 1 : 1 / 1.5) + p.ph * .2), hand = V(-2.35 - w * .95, 2.45 + w * .12, 2.75 - Math.abs(w) * .2); to[0].copy(hand); to[1].set(1.35, 5.2 + Math.sin(Math.floor(beat) * 2.4 + p.n) * .55, 2.35); nod = .14 + w * .05; tilt = .20 + w * .07;
       }
-      for (const i of [0, 1]) { p.at[i].lerp(to[i].lerp(rest(i), 1 - live), kind === 'beben' ? 1 - Math.exp(-34 * dt) : e); const end = this.arm(p, i, p.at[i], REACH[kind]); if (J.bow && !i) { J.bow.position.copy(end); J.bow.quaternion.setFromUnitVectors(UP, V(.65, 2.5, 2.8).lerp(V(end.x + .4, end.y - 3, end.z), 1 - live).sub(end).normalize()); } }
+      if (p.haul) { to[0].copy(p.haul.r); to[1].copy(p.haul.l); } // rzuca linę albo ją ciągnie
+      for (const i of [0, 1]) { p.at[i].lerp(to[i].lerp(rest(i), 1 - live), kind === 'beben' || p.haul ? 1 - Math.exp(-34 * dt) : e); const end = this.arm(p, i, p.at[i], REACH[kind]); if (J.bow && !i) { J.bow.position.copy(end); J.bow.quaternion.setFromUnitVectors(UP, V(.65, 2.5, 2.8).lerp(V(end.x + .4, end.y - 3, end.z), 1 - live).sub(end).normalize()); } }
       J.head.rotation.set(lerp(.55, nod, live), p.look, tilt * live);
     }
   }

@@ -8,7 +8,7 @@ const BLOOD = [3.6, .3, .2], BONE = [2.6, 2.1, 1.4], SHADE = [.7, .35, 2.6];
 const DRAW = 3.5, SHORT = 80;          // ile sekund stoi czas i jaka linia jest za krótka (px)
 const HOLD = .42;                      // cisza po cięciu, zanim ból dotrze
 const RIPE = 6, TORN = 9;              // włócznie dojrzewają i w końcu Malgor wyrywa je sam
-const DOUBLE = 3.6, LEAP = .3;
+const FULL = 3, WIND = .16, DOUBLE = 3.6, LEAP = .3;
 export const PACT = { time: 6, cost: 25, gap: .36, hits: 8 };
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -40,14 +40,15 @@ const segment = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = clamp((
 /** Cztery zaklęcia maga dołączane do klasy Spells. Wersje Malgora są w kradzione.js. */
 export const more = {
   resetMore() {
-    this.endSilence(); this.endDouble(); for (const l of this.lances || []) this.dropLance(l);
+    this.endSilence(); this.endDouble(); for (const l of [...this.lances || []]) this.dropLance(l); // kopia listy: dropLance z niej usuwa, więc bez kopii co druga zostawała w powietrzu
     this.lances = []; this.toThrow = 0; this.lanceT = 0; this.pactT = 0; this.owed = 0;
   },
   updateMore(dt) { this.updateLances(dt); this.updateDouble(dt); this.updatePact(dt); },
   /** Napis na ikonie: stan zaklęcia, które właśnie trwa. */
   mark(id) {
     if (id === 'spears') { const n = this.stuck().length; return n ? { text: n, hot: this.lanceT >= RIPE } : null; }
-    if (id === 'shade' && this.double) return { text: this.double.hits || '', hot: this.double.hits > 3 };
+    if (id === 'shade' && this.double) return { text: this.double.hits || '', hot: this.double.hits >= FULL - 1 };
+    if (id === 'chain' && this.volts > 0) return { text: this.volts, hot: true };
     if (id === 'pact' && this.pactT > 0) return { text: Math.ceil(this.pactT), hot: true };
     return null;
   },
@@ -55,6 +56,7 @@ export const more = {
   lose(id) {
     if (id === 'spears') { for (const l of [...this.lances]) if (l.state !== 'hole') this.crumble(l); this.toThrow = 0; }
     if (id === 'pact') this.pactT = this.owed = 0;
+    if (id === 'chain') this.volts = 0;
   },
 
   // ---------- Cięcie Ciszy: czas staje, gracz rysuje linię, linia tnie świat
@@ -251,8 +253,8 @@ export const more = {
   },
   /** Cios trafił w cień zamiast w maga. */
   absorb() {
-    const d = this.double; if (!d || d.leap) return;
-    d.hits = Math.min(8, d.hits + 1); d.hot = 1; play('ready');
+    const d = this.double; if (!d || d.leap || d.hits >= FULL) return;
+    d.hits++; d.hot = 1; play('ready'); if (d.hits >= FULL) { d.t = Math.max(d.t, DOUBLE - WIND); this.G.fx.ring(d.pos, [4.2, 1.1, .3], 6, .3); } // pełny cień nie czeka: błyska i od razu leci w bossa
     this.G.fx.burst(d.center, { n: 24, color: [4, 1.2, .3], speed: 7, size: .4, life: .5 });
     if (d.hits === 1) this.G.hud.number(d.center, 'Cień zbiera ciosy!', '#c9a6ff', true);
   },
@@ -261,7 +263,7 @@ export const more = {
   updateDouble(dt) {
     const d = this.double, { fx, boss, orbs } = this.G; if (!d) return;
     d.t += dt; d.hot = Math.max(0, d.hot - dt * 3);
-    d.mat.uniforms.uT.value = d.t; d.mat.uniforms.uA.value = Math.min(1, d.t / .25); d.mat.uniforms.uHeat.value = Math.min(1, d.hits / 5 + d.hot * .5);
+    d.mat.uniforms.uT.value = d.t; d.mat.uniforms.uA.value = Math.min(1, d.t / .25); d.mat.uniforms.uHeat.value = Math.min(1, d.hits / FULL + d.hot * .5);
     d.m.scale.setScalar(1.18 * (1 + d.hot * .12));
     if (Math.random() < dt * 24) fx.burst(d.center, { n: 1, color: d.hits > 2 ? [4, 1.1, .3] : SHADE, speed: 1, up: 2.5, size: .4, life: .8, spread: 1.2 });
     if (!d.leap) {
@@ -277,7 +279,7 @@ export const more = {
     fx.sphere(p, C.map((c) => c * .16), 6 + n * .5, .35); fx.ring(boss.pos, C, 10 + n, .6); fx.burst(p, { n: 90 + n * 14, color: C, speed: 20 + n, size: .5, life: .9 });
     fx.light(p, n > 2 ? 0xff6622 : 0x7744ff, 400, .5); fx.shake(.35 + n * .05); play('boom'); play('double');
     if (n) this.G.hud.number(p, `Oddane ciosy: ${n}`, '#c9a6ff', true);
-    if (boss.hp > 0) boss.hurt(70 + n * 22, p, { big: true, poise: 12 + n * 4 });
+    if (boss.hp > 0) boss.hurt(70 + n * 30, p, { big: true, poise: 12 + n * 6 });
   },
   endDouble() { if (this.double) { this.G.fx.dispose(this.double.m); this.double = null; } },
 

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { toon } from './toon.js';
+import { toon, seeThrough, VEIL } from './toon.js';
 import { ARENA_R } from './world.js';
 import { SPELLS, vortexMesh, suction, fallingRock, meteorImpact } from './spells.js';
 import { play } from './audio.js';
+import { lane, shared } from './fx.js';
+import { geyser } from './zywa_arena.js';
 import { cutting } from './ciecie.js';
 import { stolen } from './kradzione.js';
 
@@ -16,15 +18,14 @@ export const ATTACKS = {
   slam: { text: 'Fale głodu: skacz!', from: 1 },
   spiral: { text: 'Spirala pożarcia', from: 1 },
   laser: { text: 'Spojrzenie otchłani: skacz nad promieniem!', from: 1 },
-  rain: { text: 'Deszcz odłamków', from: 1 },
-  charge: { text: 'Szarża: zejdź z drogi albo odbij!', from: 1 },
+  rain: { text: 'Deszcz odłamków: skacze i wybija skały!', from: 1 },
+  charge: { text: 'Szarża: celuje do ostatniej chwili, uskocz po błysku!', from: 1 },
   fists: { text: 'Pięści kolosa', from: 1 },
-  breath: { text: 'Wdech i wydech: wyjdź z czerwonego!', from: 1 },
+  breath: { text: 'Wdech: wciąga cię, uciekaj z czerwonego!', from: 1 },
   clap: { text: 'Klaśnięcie: zejdź z pasa i skacz!', from: 1 },
   rake: { text: 'Rozdarcie: stań między szponami!', from: 2 },
-  grab: { text: 'Chwyt: uciekaj przed łapą!', from: 2 },
+  grab: { text: 'Chwyt: jedna łapa goni, druga odcina drogę!', from: 2 },
   walls: { text: 'Ściany głodu: znajdź lukę!', from: 2 },
-  quake: { text: 'Podpalenie: zejdź z czerwonych płyt!', from: 2 },
 };
 /** Progi życia, przy których zaczyna się kolejna faza. */
 export const PHASES = [1, .66, .33];
@@ -51,13 +52,13 @@ const LESSONS = {
 };
 /** Skradzione zaklęcia są zawsze groźniejsze od oryginałów: każde dostaje własną sztuczkę (metody cast_<id>). */
 const STOLEN = {
-  chain: 'Klatka piorunów: zejdź z linii między słupami!',
+  chain: 'Klatka piorunów: prąd strzela tam, dokąd biegniesz!',
   hole: 'Głodna otchłań: zjada strzały i nimi pluje!',
   meteor: 'Rozbite słońce: uważaj na odłamki!',
   cut: 'Cięcie Ciszy: zejdź z linii!',
-  spears: 'Las włóczni: wrócą do niego po liniach!',
-  shade: 'Sobowtór: prawdziwy ma kryształy w paszczy!',
-  pact: 'Krwawy szał: szybszy, ale łatwiej go zranić!',
+  spears: 'Las włóczni: wyrywają się i polują na ciebie!',
+  shade: 'Sobowtór: cienie oddają ciosy, bij w tego z kryształami!',
+  pact: 'Krwawy szał: krew tryska przed tobą, ale łatwiej go zranić!',
 };
 /** W trakcie tych ataków karze zryw uderzeniem w miejsce lądowania. */
 const READS_DASH = ["fists", "rain", "cast", "slam", "spiral"];
@@ -65,19 +66,19 @@ const READS_DASH = ["fists", "rain", "cast", "slam", "spiral"];
 const CAN_EVADE = ["rain", "fists", "cast"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 /** Tylko w trakcie tych ataków mogą lecieć dodatkowe strzały. */
-const VOLLEY_OK = ["slam", "quake", "charge"];
+const VOLLEY_OK = ["slam", "charge"];
 /** Spokojne chwile, w których odłamek spada tam, gdzie gracz idzie: nie da się stać i ładować strzałów. */
 const SNIPE_OK = ["guard", "hookshot"];
 /** Duety, z każdą fazą częstsze: do ataku dochodzi jedno, zawsze to samo i oznaczone utrudnienie. [co, po ilu s, co ile s] */
-const DUETS = { breath: ["volley", .9, 2.2], walls: ["wave", 1.8, 2.6], rake: ["volley", 1.2, 2.4], spiral: ["snipe", 1.3, 1.1], grab: ["volley", .8, 1.6], laser: ["snipe", 1.8, 1.2], rain: ["volley", .9, 1.5], quake: ["snipe", .6, 1], clap: ["volley", 1.3, 2.2], fists: ["volley", 1.4, 2] };
+const DUETS = { walls: ["wave", 1.8, 2.6], rake: ["volley", 1.2, 2.4], spiral: ["snipe", 1.3, 1.1], laser: ["snipe", 1.8, 1.2], clap: ["volley", 1.3, 2.2], fists: ["volley", 1.4, 2] };
 /** Zmyłki: tylko od fazy II, najwyżej tyle na fazę, z szansą przy każdym ataku. Udaje ataki o wyraźnej pozie. */
 const FEINTS = [0, 1, 2], FEINT_CHANCE = .22, FAKES = ['slam', 'charge', 'fists'];
 const DUET_CHANCE = [.35, .8, 1];
 /** Przy tych zaklęciach na ziemi i tak dużo się dzieje, więc zrywu już nie karze. */
-const stolenLoud = { cut: 1, spears: 1, shade: 1 };
+const stolenLoud = { chain: 1, pact: 1, cut: 1, spears: 1, shade: 1 };
 
 /** Ślad po czterech pazurach wzdłuż pasa; uF = dokąd doszła łapa (0..1), uK = gaśnięcie. */
-function clawMarks(w, len) {
+export function clawMarks(w, len) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
     uniforms: { uF: { value: 0 }, uK: { value: 0 }, uL: { value: len } },
@@ -162,6 +163,7 @@ export class Boss {
       this.G.scene.add(h);
       return { h, sx, pos: new THREE.Vector3(), lift: 0, over: null };
     });
+    for (const o of [g, ...this.hands.map((h) => h.h)]) o.traverse((m) => { if (m.isMesh) seeThrough(m.material); });
     // widmowe łapy do Rozdarcia: po jednej na każdy pas, którego nie tną prawdziwe dłonie
     const shade = toon({ color: 0x241538, emissive: 0x3a0614 }), ember = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .5, .25) });
     this.ghosts = Array.from({ length: 10 }, (_, i) => {
@@ -434,34 +436,8 @@ export class Boss {
     yield* this[`cast_${this.stolen}`]();
   }
 
-  /** Pioruny zostawiają słupy, a na koniec prąd przeskakuje między nimi po zaznaczonych liniach. */
-  *cast_chain() {
-    const { player, fx } = this.G, net = this.net = { nodes: [], marks: [] }, spin = Math.random() * TAU;
-    this.mouthTo = .8;
-    let prev = null;
-    for (let i = 0; i < 7; i++) {
-      // co drugi piorun bije obok gracza, żeby słupy otaczały go z różnych stron
-      const a = spin + i * 2.1, side = i % 2 ? 8 : 0;
-      const p = this.addDrop(this.prey.pos.x + this.prey.vel.x * .4 + Math.sin(a) * side, this.prey.pos.z + this.prey.vel.z * .4 + Math.cos(a) * side, 2.7, { kind: 'bolt', dur: .8, dmg: 15, prev });
-      prev = p;
-      if (net.nodes.every((q) => q.distanceTo(p) > 4)) { net.nodes.push(p); this.pillar(p, net, .8); }
-      yield* this.wait(.4 * this.tempo, (k, dt) => this.turn(3, dt));
-    }
-    yield* this.wait(.6, (k, dt) => this.turn(3, dt));
-    for (let step = 1; step < Math.max(2, this.phase); step++) { // w fazie III drugie wyładowanie, po innych liniach
-      const lines = net.nodes.slice(step).map((q, i) => [net.nodes[i], q]);
-      net.marks = lines.map(([m, q]) => fx.telegraph(m, { w: 2.4, len: m.distanceTo(q), angle: Math.atan2(q.x - m.x, q.z - m.z), dur: 1, color: [1.5, .25, 1.9] }));
-      play('charge');
-      yield* this.wait(1, (k, dt) => { this.turn(2, dt); for (const n of net.nodes) if (Math.random() < dt * 14) fx.burst({ x: n.x, y: 2.6, z: n.z }, { n: 2, color: TOXIC, speed: 5, size: .4, life: .3 }); });
-      this.discharge(lines);
-      yield* this.wait(.35);
-    }
-    this.mouthTo = 0; this.endNet();
-    yield* this.wait(.5);
-  }
-
   pillar(p, net, delay) {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(.42, 3.4, 5).translate(0, 1.7, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, .35, 2.3) }));
+    const m = new THREE.Mesh(shared('slupek', () => new THREE.ConeGeometry(.42, 3.4, 5).translate(0, 1.7, 0)), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, .35, 2.3) }));
     m.position.copy(p);
     this.G.fx.mesh(m, 12, (k, dt, o, e) => {
       const t = k * 12 - delay; m.visible = t > 0; m.rotation.y += dt * 3;
@@ -549,18 +525,19 @@ export class Boss {
     yield* this.wait(1);
   }
 
-  ember(from, to, dur) {
-    const { fx } = this.G, m = new THREE.Mesh(new THREE.DodecahedronGeometry(1), toon({ color: 0x3a2420, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true }));
+  ember(from, to, dur, size = 1) {
+    const { fx } = this.G, m = new THREE.Mesh(shared('skala', () => new THREE.DodecahedronGeometry(1)), toon({ color: 0x3a2420, emissive: 0xff5a14, emissiveIntensity: 1.6, flatShading: true }));
+    m.scale.setScalar(size);
     fx.mesh(m, dur, (k, dt) => {
       m.position.lerpVectors(from, to, k); m.position.y = .8 + 13 * 4 * k * (1 - k); m.rotation.x += dt * 8;
-      if (dt) fx.burst(m.position, { n: 4, color: ORANGE, speed: 2, size: .8, life: .45 });
+      if (dt) fx.burst(m.position, { n: size < 1.2 && size !== 1 ? 1 : 4, color: ORANGE, speed: 2, size: .8 * size, life: .45 });
     });
   }
 
   // ---------- pomocnicze
   *wait(d, fn) { let t = 0; while (t < d) { const dt = yield; t += dt; fn?.(Math.min(t / d, 1), dt); } }
   /** W kogo celuje: w maga albo w jego cień. Trafienia zawsze liczą się z prawdziwym magiem. */
-  get prey() { const { spells, player } = this.G, d = spells?.double; return d && !d.leap ? d : player; }
+  get prey() { const { spells, player } = this.G, d = spells?.double; return d && !d.leap && !d.seen ? d : player; }
   toPlayer() { const p = this.prey.pos; return Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   turn(rate, dt) { const d = wrap(this.toPlayer() - this.angle); this.angle += THREE.MathUtils.clamp(d, -rate * dt, rate * dt); }
   moveTo(x, z, speed, dt) {
@@ -707,22 +684,28 @@ export class Boss {
 
   // ---------- ataki: każdy ma kilka wersji, a początek zwykle wygląda tak samo
   /**
+   * Na koniec zawsze wdech: wciąga gracza do paszczy, a potem wypluwa, co połknął.
    * Wybucha wszystko poza bezpieczną strefą: z dala od bossa, tuż przy nim albo w pierścieniu pośrodku.
    * Czas ostrzeżenia zależy od drogi do bezpiecznej strefy, więc zawsze da się zdążyć.
    */
   *breath() {
-    const { fx, player } = this.G, R = 10, n = 1 + this.phase, out = ARENA_R + 14;
+    const { fx, player } = this.G, R = 10, n = Math.max(3, 1 + this.phase), out = ARENA_R + 14;
     const SAFE = { away: [R, out], close: [0, R], band: [7.5, 13.5] };
-    this.hoverTo = 4.2; this.mouthTo = .8;
+    this.hoverTo = 4.2;
     const dist = () => Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
     let zone = dist() < R ? 'away' : 'close';
     for (let i = 0; i < n; i++) {
       const [lo, hi] = SAFE[zone], need = Math.max(0, lo - dist(), dist() - hi);
-      const dur = THREE.MathUtils.clamp(need / 9.5 + (zone === 'band' ? .7 : .5), .95 * this.tempo, 2.6);
+      const dur = THREE.MathUtils.clamp(need / (zone === 'away' ? 5.5 : 9.5) + (zone === 'band' ? .7 : .5), .95 * this.tempo, 2.6);
+      this.mouthTo = zone === 'away' ? 1 : .3; // otwarta paszcza = zaraz zacznie wciągać
       if (lo) fx.telegraph(this.pos, { r: lo, dur });
       if (hi < out) fx.telegraph(this.pos, { r: out, inner: hi / out, dur });
       play("charge");
-      yield* this.wait(dur, (k, dt) => this.turn(1.5, dt));
+      yield* this.wait(dur, (k, dt) => {
+        this.turn(1.5, dt); if (zone !== 'away') return; // wdech: ciągnie gracza prosto do paszczy
+        if (Math.random() < dt * 50) suction(fx, this.mouthPos(), HOT, 9); const d = dist() || 1; if (d > 24 || player.dashT > 0) return;
+        player.pos.x += (this.pos.x - player.pos.x) / d * 3.8 * dt; player.pos.z += (this.pos.z - player.pos.z) / d * 3.8 * dt;
+      });
       for (let j = 0; j < 34; j++) {
         const a = Math.random() * TAU, inside = lo && (hi === out || j % 2), r = inside ? Math.sqrt(Math.random()) * lo : hi + 1 + Math.random() * 18;
         fx.burst({ x: this.pos.x + Math.sin(a) * r, y: .2, z: this.pos.z + Math.cos(a) * r }, { n: 6, color: inside ? ORANGE : HOT, speed: 3, up: 12, size: .8, life: .6 });
@@ -732,11 +715,12 @@ export class Boss {
       if (d < lo - .4 || d > hi + .4) player.hurt(16, this.pos, 14);
       // strefa może się powtórzyć albo zmienić na pierścień, więc nie da się biegać na pamięć
       const q = Math.random();
-      zone = q < .25 ? zone : q < .55 ? 'band' : zone === 'close' ? 'away' : 'close';
+      zone = i === n - 2 ? 'away' : q < .25 ? zone : q < .55 ? 'band' : zone === 'close' ? 'away' : 'close';
       yield* this.wait(.15);
     }
+    this.volley(3 + this.phase, .3, 13); this.recoil = .6; // wypluwa, co połknął
     this.hoverTo = 5.2; this.mouthTo = 0;
-    yield* this.wait(.4);
+    yield* this.wait(.5);
   }
 
   /** Ściany kul z luką: równoległe, na krzyż albo na przemian z dwóch stron. Ruszają z brzegu, więc jest czas znaleźć przejście. */
@@ -771,6 +755,7 @@ export class Boss {
     const n = this.phase === 1 ? 3 : 4, end = this.vary('slam', ['seria', 'podwójna', 'skok']);
     for (let i = 0; i < n; i++) {
       const last = i === n - 1;
+      if (i === 1 && !last) { yield* this.leap(.35); continue; }
       if (last && end === 'skok') { this.cue(); yield* this.leap(); break; }
       this.hoverTo = 8.5;
       for (const h of this.hands) h.lift = 5;
@@ -797,8 +782,8 @@ export class Boss {
   }
 
   /** Skacze w oznaczone miejsce, a z lądowania rusza fala. */
-  *leap() {
-    const { fx, player } = this.G, R = 6, from = this.pos.clone(), to = this.prey.pos.clone().setY(0).clampLength(0, ARENA_R - 6);
+  *leap(rest = .7) {
+    const { fx, player } = this.G, R = 6, from = this.pos.clone(), to = this.prey.pos.clone().addScaledVector(this.prey.vel, pick([0, .7, 1])).setY(0).clampLength(0, ARENA_R - 6);
     fx.telegraph(to, { r: R, dur: 1.25 }); play('charge');
     for (const h of this.hands) h.lift = 5;
     this.hoverTo = 11;
@@ -809,7 +794,7 @@ export class Boss {
     this.hover = 3.7; this.impact();
     if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < R - .2 && player.pos.y < 3) player.hurt(17, this.pos, 20);
     this.addWave(this.pos, { r: .8, hold: .45 });
-    yield* this.wait(.7);
+    yield* this.wait(rest);
   }
 
   impact() {
@@ -861,7 +846,7 @@ export class Boss {
    */
   *laser() {
     const { fx, player, scene } = this.G, n = this.phase; // 1, 2 albo 3 promienie
-    const flip = Math.random() < .5 ? 1 : -1, speed = [1.5, 1.2, 1][n - 1], D = [5, 5, 4.6][n - 1];
+    const flip = Math.random() < .5 ? 1 : -1, speed = [1.5, 1.2, 1][n - 1], D = [3.9, 3.9, 3.8][n - 1];
     const turns = { 0: [], 1: [(.28 + Math.random() * .45) * D], 2: [(.26 + Math.random() * .1) * D, (.62 + Math.random() * .12) * D] }[this.vary('laser', n === 1 ? [0, 1] : [0, 1, 2])];
     const told = new Set();
     this.hoverTo = 3.4; this.mouthTo = 1; play('charge');
@@ -877,7 +862,7 @@ export class Boss {
     for (let i = 0; i < n; i++) {
       for (const [r, color, opacity] of [[.22, [2.6, 1.5, 1.1], .9], [.6, [1.1, .1, .12], .45]]) {
         const m = new THREE.Mesh(
-          new THREE.CylinderGeometry(r, r, 60, 14, 1, true).translate(0, 30, 0).rotateX(Math.PI / 2),
+          shared(`promien${r}`, () => new THREE.CylinderGeometry(r, r, 60, 14, 1, true).translate(0, 30, 0).rotateX(Math.PI / 2)),
           new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
         m.rotation.y = i / n * TAU;
         beam.add(m);
@@ -895,6 +880,7 @@ export class Boss {
       }
       a += flip * speed * on * back * dt;
       this.angle = a;
+      this.approach(9, 2.6, dt); beam.position.x = this.pos.x; beam.position.z = this.pos.z; // sunie na gracza razem z promieniem
       beam.rotation.y = a;
       beam.scale.set(1, Math.max(.01, on), 1);
       fx.shake(dt * 1.2);
@@ -912,72 +898,112 @@ export class Boss {
     yield* this.wait(.6);
   }
 
-  /** Każda salwa deszczu układa się inaczej: rozrzut, linia od Malgora albo krąg, w którym najpierw trzeba poczekać, a potem uciec. */
+  /** Skacze po arenie, a spod łap wylatują skały; między skokami sam je wypluwa. Każda salwa układa się inaczej: rozrzut, linia albo krąg, w którym najpierw trzeba poczekać, a potem uciec. */
   *rain() {
-    const { player } = this.G;
     this.mouthTo = .6; this.hoverTo = 6.5; this.spreadTo = .5; play('roar');
-    yield* this.wait(.45);
-    const move = (k, dt) => { this.turn(1.5, dt); this.approach(12, 4, dt); };
-    for (let wave = 0; wave < (this.phase === 1 ? 4 : 5); wave++) {
+    yield* this.wait(.3);
+    const move = (k, dt) => { this.turn(1.5, dt); this.approach(12, 4, dt); }, mouth = () => this.mouthPos();
+    for (let wave = 0; wave < (this.phase === 1 ? 3 : 4); wave++) {
+      const hop = wave % 2 === 0; let from = mouth();
+      if (hop) { yield* this.leap(.05); from = this.pos.clone().setY(0); for (const h of this.hands) h.lift = 0; this.hoverTo = 6.5; } else { this.mouthTo = 1; this.recoil = .6; play('orb'); }
+      const toss = (x, z, r, dur = 1.1) => { if (Math.hypot(x, z) < ARENA_R - 2 || r > 3) this.ember(from, this.addDrop(x, z, r, { kind: 'ember', dur }), dur, r * .34); };
       const kind = wave ? this.vary('rain', ['rozrzut', 'linia', 'krąg', 'rozrzut']) : 'rozrzut', { x, z } = this.prey.pos, { vel } = this.prey;
       if (kind === 'linia') {
-        const a = this.toPlayer();
-        for (let i = 0; i < 9; i++) { const r = 5 + i * 3.4, p = [this.pos.x + Math.sin(a) * r, this.pos.z + Math.cos(a) * r]; if (Math.hypot(...p) < ARENA_R - 2) this.addDrop(...p, 2.4, { dur: .85 + i * .07 }); }
+        const a = this.toPlayer(); for (let i = 0; i < 9; i++) { const r = 5 + i * 3.4; toss(this.pos.x + Math.sin(a) * r, this.pos.z + Math.cos(a) * r, 2.4, .85 + i * .07); }
       } else if (kind === 'krąg') {
-        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, p = [x + Math.cos(a) * 6.2, z + Math.sin(a) * 6.2]; if (Math.hypot(...p) < ARENA_R - 2) this.addDrop(...p, 2.4); }
-        yield* this.wait(1.12, move);
-        this.addDrop(this.prey.pos.x, this.prey.pos.z, 3.2, { dur: .9 });
-      } else {
-        // jeden odłamek celuje tam, gdzie gracz zmierza, reszta zasypuje okolicę
-        const lead = this.lesson === "side" ? .65 : .45;
-        this.addDrop(x + vel.x * lead, z + vel.z * lead, 3.4);
-        for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = 5 + Math.random() * 14; this.addDrop(x + Math.cos(a) * r, z + Math.sin(a) * r, 2.8); }
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; toss(x + Math.cos(a) * 6.2, z + Math.sin(a) * 6.2, 2.4); }
+        yield* this.wait(1.12, move); from = mouth();
+        toss(this.prey.pos.x, this.prey.pos.z, 3.2, .9);
+      } else { // jedna skała celuje tam, gdzie gracz zmierza, reszta zasypuje okolicę
+        const lead = this.lesson === 'side' ? .65 : .45; toss(x + vel.x * lead, z + vel.z * lead, 3.4);
+        for (let i = 0; i < 6; i++) { const a = Math.random() * TAU, r = 5 + Math.random() * 14; toss(x + Math.cos(a) * r, z + Math.sin(a) * r, 2.8); }
       }
-      yield* this.wait(.75 * this.tempo, move);
+      this.mouthTo = .6; yield* this.wait(.8 * this.tempo, move);
     }
     this.mouthTo = 0; this.hoverTo = 5.2; this.spreadTo = 0;
     yield* this.wait(.45);
   }
 
-  /** Szarże: zwykła, urwana (krótki pas, po którym od razu poprawia) albo ze złotym pasem, który kończy się falą. */
+  /**
+   * Seria szarż bez przerw: tor goni gracza na żywo i zamiera dopiero pół sekundy przed ruszeniem (błysk i trzask).
+   * Wersje: zwykła, urwana (krótki tor i zaraz poprawka), ze złotym torem, który kończy się falą, albo rozpędzona aż do krawędzi, od której się odbija.
+   * Hamując, wyrzuca spod łap gruz tam, dokąd gracz ucieka. Odbicie tarczą kończy całą serię.
+   */
   *charge() {
-    let left = this.phase === 1 ? 2 : 3;
-    while (left-- > 0) {
-      const kind = this.vary('charge', this.phase === 1 ? ['zwykła', 'urwana'] : ['zwykła', 'urwana', 'fala']);
-      yield* this.rush(kind === 'urwana' ? .45 : 1, kind === 'fala');
-      if (kind === 'urwana') { this.cue(); yield* this.rush(1, false, .72); }
+    const runs = [2, 3, 3][this.phase - 1]; let parried = false;
+    for (let i = 0; i < runs && !parried; i++) {
+      const kind = this.vary('charge', this.phase === 1 ? ['zwykła', 'urwana', 'odbicie'] : ['zwykła', 'urwana', 'odbicie', 'fala']);
+      parried = yield* this.rush(kind === 'urwana' ? .45 : 1, kind === 'fala', i ? pick([.85, 1, 1.1]) : undefined, kind === 'odbicie', !i);
+      if (!parried && (kind === 'urwana' || kind === 'odbicie')) { this.cue(); parried = yield* this.rush(1, false, .85, false, false); }
     }
     this.mouthTo = 0; this.hoverTo = 5.2;
     yield* this.wait(.45);
   }
 
-  *rush(part, wave, windup = pick(this.lesson === "parry" ? [.62, 1, 1.4] : [.62, .8, 1.05])) {
-    const { fx, player, arena } = this.G;
+  /** Gruz spod łap: leci łukiem tam, gdzie gracz będzie za chwilę, i obok. */
+  rubble(n) {
+    const from = this.pos.clone().setY(0), a0 = Math.random() * TAU;
+    for (let i = 0; i < n; i++) { const dur = .95 + i * .12, { aim } = this.foresee(dur * .9), r = i ? 4.5 : 0, a = a0 + i * 2.4; this.ember(from, this.addDrop(aim.x + Math.sin(a) * r, aim.z + Math.cos(a) * r, 2.3, { kind: 'ember', dur, dmg: 12 }), dur, .8); }
+    this.G.fx.burst(from, { n: 40, color: ORANGE, speed: 12, size: .45, life: .6, gravity: 16, up: 6 });
+  }
+
+  /** Dokąd gracz dobiegnie za t sekund, jeśli dalej będzie biegł tak samo, także po łuku. v = kierunek biegu na końcu albo 0, gdy stoi. Wystarczy zawrócić, żeby się pomylił. */
+  foresee(t) {
+    const { pos, vel } = this.prey, aim = pos.clone().setY(0), s = Math.min(9.5, Math.hypot(vel.x, vel.z)); if (s < 3) return { aim, v: 0 };
+    let a = Math.atan2(vel.x, vel.z); for (let q = 0; q < t; q += .05) { a += this.veer * .05; aim.x += Math.sin(a) * s * .05; aim.z += Math.cos(a) * s * .05; } return { aim, v: a || .001 };
+  }
+
+  /** Tor szarży: łuk, który zawija za uciekającym graczem. part = jaką część drogi przebiegnie, edge = nie hamuje aż do krawędzi areny. */
+  course(from, { aim, v }, part, edge) {
+    const R = ARENA_R - 5; aim = aim.clone().clampLength(0, R);
+    const d = aim.clone().sub(from), D = Math.max(4, d.length()), h = d.lengthSq() > 1 ? Math.atan2(d.x, d.z) : this.angle, bend = v ? THREE.MathUtils.clamp(wrap(v - h), -.8, .8) || .01 : .01, arc = D * bend / Math.sin(bend);
+    const total = edge ? 70 : Math.max(5, (arc + 9) * part), STEP = .9, path = [from.clone()], p = from.clone();
+    for (let s = 0; s < total; s += STEP) {
+      const a = h - bend + 2 * bend * Math.min(1, (s + STEP / 2) / arc), x = Math.sin(a), z = Math.cos(a); p.x += x * STEP; p.z += z * STEP;
+      if (p.length() > R && p.x * x + p.z * z > 0) { if (s > arc * .8) break; p.clampLength(0, R); } path.push(p.clone()); // za krawędź nie wybiega
+    }
+    if (path.length < 3) path.push(p.clone().clampLength(0, R), p.clone().clampLength(0, R - .5));
+    const n = path.length - 1; return { path, bend, total: n * STEP, at: (k) => { const q = k * n, i = Math.min(n - 1, Math.floor(q)); return path[i].clone().lerp(path[i + 1], q - i); } };
+  }
+
+  *rush(part, wave, windup = pick(this.lesson === 'parry' ? [1, 1.2, 1.45] : [1, 1.1, 1.25]), edge = false, first = true) {
+    const { fx, player, arena } = this.G, LOCK = .5, FAST = 44;
     this.hoverTo = 3.7; this.mouthTo = 1;
-    yield* this.wait(.3, (k, dt) => this.turn(9, dt));
-    this.angle = this.toPlayer();
-    const from = this.pos.clone(), dir = new THREE.Vector3(Math.sin(this.angle), 0, Math.cos(this.angle));
-    // długość do brzegu areny, ale najwyżej kawałek za gracza
-    const R = ARENA_R - 6, b = from.dot(dir), edge = -b + Math.sqrt(Math.max(0, b * b - from.lengthSq() + R * R));
-    const len = Math.max(0, Math.min(edge, (from.distanceTo(this.prey.pos) + 9) * part));
-    fx.telegraph(from, { w: 8, len: len + 4, angle: this.angle, dur: windup, ...(wave ? { color: GOLDEN } : {}) });
-    play('charge');
-    yield* this.wait(windup, (k) => { this.pos.copy(from).addScaledVector(dir, -k * 1.5); });
-    from.copy(this.pos);
-    const total = len + 1.5, dur = Math.max(.15, total / 46);
-    play('roar');
-    for (let t = 0, parried = false, soaked = false; t < dur && !parried;) {
-      t += yield;
-      this.pos.copy(from).addScaledVector(dir, total * Math.min(1, t / dur));
-      fx.burst(this.center, { n: 12, color: HOT, speed: 6, size: .9, life: .5, spread: 5 });
-      if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 4 && player.pos.y > -1.5) parried = player.hurt(22, this.pos, 48) === 'parry';
+    if (first) yield* this.wait(.3, (k, dt) => this.turn(9, dt));
+    const from = this.pos.clone().setY(0), trust = pick([.8, 1, 1]), see = (left) => this.foresee((left + .1 + Math.hypot(this.prey.pos.x - from.x, this.prey.pos.z - from.z) / FAST) * trust);
+    let goal = see(windup), run = this.course(from, goal, part, edge), locked = false; const path = [...run.path], dirOf = () => path[1].clone().sub(from).normalize(), C = wave ? GOLDEN : [1.5, .16, .1];
+    const mark = fx.telegraph(new THREE.Vector3(), { w: 7, path, dur: windup, color: C }), ink = mark.obj.material.uniforms.uC.value; ink.multiplyScalar(.55);
+    play('charge'); let dir = dirOf();
+    yield* this.wait(windup, (k, dt) => {
+      if (!locked) { // dopóki tor jest przygaszony, skręca razem z graczem
+        const now = see(windup * (1 - k)), q = 1 - Math.exp(-12 * dt); goal = { aim: goal.aim.lerp(now.aim, q), v: now.v && goal.v ? goal.v + wrap(now.v - goal.v) * q || .001 : now.v };
+        run = this.course(from, goal, part, edge); path.splice(0, path.length, ...run.path); mark.obj.geometry.dispose(); mark.obj.geometry = lane(path, 7); dir = dirOf();
+        if (windup * (1 - k) <= LOCK) { locked = true; ink.setRGB(...C).multiplyScalar(1.5); play('snap'); fx.burst(this.center, { n: 24, color: HOT, speed: 12, size: .5, life: .3 }); }
+      }
+      const face = Math.atan2(dir.x, dir.z); this.angle += wrap(face - this.angle) * (1 - Math.exp(-12 * dt)); this.tilt.x = -.22 * Math.sin(k * Math.PI / 2); this.pos.copy(from).addScaledVector(dir, -k * 1.5 - Math.max(0, k - .7) * 2);
+      if (k > .6 && Math.random() < dt * 40) fx.burst({ x: this.pos.x, y: .2, z: this.pos.z }, { n: 3, color: ORANGE, speed: 5, up: 3, size: .4, life: .4, spread: 3 });
+    });
+    const { at, total, bend } = run;
+    const dur = Math.max(.15, total / FAST); mark.dur = windup + dur; let lit = false, parried = false;
+    play('roar'); play('lunge');
+    for (let t = 0, soaked = false; t < dur && !parried;) {
+      const dt = yield; t += dt;
+      const k = Math.min(1, t / dur), q = at(k), w = at(Math.min(1, k + .06)); this.pos.lerp(q, Math.min(1, .3 + k * 4)); if (k < .94) this.angle += wrap(Math.atan2(w.x - q.x, w.z - q.z) - this.angle) * Math.min(1, dt * 25);
+      this.tilt.set(.16, 0, -bend * .45 * Math.sin(k * Math.PI)); this.mouthTo = Math.sin(t * 24) > -.3 ? 1 : 0; // kładzie się w zakręt i kłapie paszczą
+      if (this.phase > 1 && part === 1 && k > .4 && !lit) { lit = true; arena.ignite(arena.at(this.pos.x, this.pos.z), 1.4, 3); } // pod jego ciężarem zapala się płyta
+      fx.burst(this.center, { n: 8, color: HOT, speed: 6, size: .9, life: .5, spread: 5 }); fx.burst({ x: this.pos.x, y: .2, z: this.pos.z }, { n: 4, color: ORANGE, speed: 7, up: 5, size: .35, life: .5, gravity: 14, spread: 4 });
+      if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 3.4 && player.pos.y > -1.5) parried = player.hurt(22, this.pos, 48) === 'parry';
       if (!soaked && this.G.spells.double && Math.hypot(this.G.spells.double.pos.x - this.pos.x, this.G.spells.double.pos.z - this.pos.z) < 4) { soaked = true; this.G.spells.absorb(); }
     }
-    fx.shake(.55); play('thud');
-    fx.ring(this.pos, ORANGE, 8, .4);
+    this.tilt.set(0, 0, 0); this.mouthTo = 0; play('thud'); fx.remove(mark);
+    if (edge && !parried) { // wpadł na krawędź: iskry, gruz i od razu zawraca
+      fx.shake(.9); play('crumble'); this.recoil = 1; fx.ring(this.pos, ORANGE, 12, .5); fx.burst(this.center, { n: 90, color: ORANGE, speed: 20, size: .5, life: .7, gravity: 18, spread: 4 });
+      const back = this.pos.clone(), in2 = back.clone().setLength(Math.max(0, back.length() - 3)); this.rubble(2); yield* this.wait(.35, (k) => this.pos.lerpVectors(back, in2, 1 - (1 - k) ** 2)); return false;
+    }
+    fx.shake(.55); fx.ring(this.pos, ORANGE, 8, .4);
     if (wave) this.addWave(this.pos, { r: .8, hold: .45 });
-    if (part === 1) arena.ignite(arena.at(this.pos.x, this.pos.z), .8, 4);
-    yield* this.wait(part < 1 ? .1 : .3);
+    if (part === 1) { arena.ignite(arena.at(this.pos.x, this.pos.z), 1.2, 4); if (!parried) this.rubble(1 + this.phase); }
+    yield* this.wait(part < 1 ? .1 : .3); return parried;
   }
 
   /** Pięści w trzech rytmach i z trzema zakończeniami. */
@@ -989,7 +1015,7 @@ export class Boss {
       const p = this.addDrop(this.prey.pos.x + this.prey.vel.x * lead, this.prey.pos.z + this.prey.vel.z * lead, 3.3, { kind: 'fist', dur, dmg: 17, poise: 20, hand });
       hand.over = { x: p.x, y: 9, z: p.z };
     };
-    const chase = (k, dt) => { this.turn(4, dt); this.approach(9, 6, dt); };
+    const chase = (k, dt) => { this.turn(4, dt); this.approach(8, 6.5, dt); };
     for (let i = 0; i < n; i++) {
       if (rhythm === 'pary') { // jedna w gracza, druga tam, dokąd biegnie
         hit(this.hands[0], 0, .95); hit(this.hands[1], .75, .95);
@@ -1100,19 +1126,24 @@ export class Boss {
     yield* this.wait(.6);
   }
 
-  /** Cień łapy goni gracza wolniej, niż on biega, raz krócej, raz dłużej; potem staje i łapa spada. Złoty cień puszcza falę. Złapany może się wyszarpać. */
+  /**
+   * Dwie łapy naraz: jedna goni gracza cieniem, druga przecina mu drogę ucieczki pazurami (pas, nad którym można przeskoczyć).
+   * Cień jest odrobinę wolniejszy od gracza; potem staje i łapa spada. Złoty cień puszcza falę. Złapany może się wyszarpać.
+   */
   *grab() {
     const { fx, player, hud } = this.G, R = 3.4, LOCK = .55;
     for (let i = 0; i < 2; i++) {
-      const HUNT = this.vary('grab', [.7, 1.15, 1.7]), wave = Math.random() < .4;
+      const HUNT = this.vary('grab', [.95, 1.3, 1.75]), wave = Math.random() < .4;
       const a = this.toPlayer(), side = player.pos.x * Math.cos(a) - player.pos.z * Math.sin(a) > 0 ? 1 : -1;
       const hand = this.hands[(i % 2 ? -side : side) > 0 ? 1 : 0];
       const p = new THREE.Vector3(this.prey.pos.x, 0, this.prey.pos.z), mark = fx.telegraph(p, { r: R, dur: HUNT + LOCK, color: wave ? GOLDEN : [1.7, .25, .9] });
       play('charge');
+      const other = this.hands.find((h) => h !== hand); let cut = null;
       for (let t = 0; t < HUNT + LOCK;) {
         const dt = yield; t += dt;
+        if (!cut && t > .12) cut = this.sweep(other); cut?.step(dt);
         if (t < HUNT) {
-          const dx = this.prey.pos.x - p.x, dz = this.prey.pos.z - p.z, d = Math.hypot(dx, dz), q = d ? Math.min(1, 7 * dt / d) : 0;
+          const dx = this.prey.pos.x - p.x, dz = this.prey.pos.z - p.z, d = Math.hypot(dx, dz), q = d ? Math.min(1, 8 * dt / d) : 0;
           p.x += dx * q; p.z += dz * q;
           mark.obj.position.x = p.x; mark.obj.position.z = p.z;
         }
@@ -1124,10 +1155,10 @@ export class Boss {
       const hit = Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < R - .2 && player.pos.y < 3 && player.hurt(8, null, 45);
       if (hit !== true || player.hp <= 0) { // pudło: łapa na chwilę grzęźnie
         if (wave && hit !== 'parry') this.addWave(p, { r: .8, hold: .45 });
-        yield* this.wait(.7); hand.over = null; continue;
+        yield* this.wait(.55); hand.over = other.over = null; continue;
       }
 
-      const held = player.held = { hand, pulls: 0 };
+      cut?.stop(); const held = player.held = { hand, pulls: 0 };
       this.mouthTo = 1; hud.attack('Złapany! Szarp się: klikaj Spację!', 1.9); play('roar');
       for (let t = 0; t < 1.7 && held.pulls < 6;) {
         t += yield;
@@ -1138,34 +1169,29 @@ export class Boss {
       const s = Math.sin(this.angle), c = Math.cos(this.angle);
       if (held.pulls >= 6) { player.iframes = .8; hud.number(player.center, 'Wolny!', '#8ff0e0', true); play('parry'); player.vel.set(s * 9, 6, c * 9); }
       else { player.iframes = 0; player.hurt(12, null, 0); player.vel.set(s * 20, 7, c * 20); fx.burst(this.mouthPos(), { n: 50, color: HOT, speed: 14 }); play('boom'); }
-      hand.over = null; this.mouthTo = 0;
+      hand.over = other.over = null; this.mouthTo = 0;
       yield* this.wait(.8);
     }
     yield* this.wait(.3);
   }
 
-  /** Uderzenie podpala płyty: pod graczem i losowe, dookoła niego albo dwa razy z rzędu. */
-  *quake() {
-    const { arena, player } = this.G, kind = this.vary('quake', ['losowo', 'wokół', 'dwa razy']);
-    for (let i = 0; i < (kind === 'dwa razy' ? 2 : 1); i++) {
-      if (i) this.cue();
-      this.hoverTo = 9; this.mouthTo = 1;
-      for (const h of this.hands) h.lift = 6;
-      play('charge');
-      yield* this.wait(.9 * this.tempo, (k, dt) => this.turn(2, dt));
-      yield* this.smash();
-      if (kind === 'wokół') { // pali się dookoła, a płyta pod nogami zostaje bezpieczna
-        const a = Math.random() * TAU;
-        for (let j = 0; j < 3; j++) arena.ignite(arena.at(this.prey.pos.x + Math.cos(a + j * TAU / 3) * 8, this.prey.pos.z + Math.sin(a + j * TAU / 3) * 8), 1.4 + j * .15, 3);
-      } else {
-        arena.ignite(arena.at(this.prey.pos.x, this.prey.pos.z), 1.5, 5);
-        arena.igniteRandom(kind === 'dwa razy' ? 1 : 3, 5);
-      }
-      yield* this.wait(.5);
-    }
-    for (const h of this.hands) h.lift = 0;
-    this.hoverTo = 5.2; this.mouthTo = 0;
-    yield* this.wait(.8);
+  /** Łapa h tnie w poprzek drogi, którą ucieka gracz. step() prowadzi ją klatka po klatce, stop() przerywa. */
+  sweep(h) {
+    const { fx, player } = this.G, { pos, vel } = this.prey, W = 3.2, L = 15, WARN = .95, SWEEP = .22, v = Math.hypot(vel.x, vel.z), run = v > 3 ? Math.atan2(vel.x, vel.z) : this.toPlayer() + pick([-1, 1]) * Math.PI / 2, far = Math.max(4.5, v * 1.05);
+    const a = run + pick([-1, 1]) * (Math.PI / 2 + (Math.random() - .5) * .5), s = Math.sin(a), c = Math.cos(a), o = new THREE.Vector3(pos.x + Math.sin(run) * far, 0, pos.z + Math.cos(run) * far).clampLength(0, ARENA_R - 3), at = (q) => ({ x: o.x + s * q, y: 0, z: o.z + c * q });
+    const mark = fx.telegraph(at(-L / 2), { w: W, len: L, angle: a, dur: WARN + SWEEP }); let t = 0, cut = false, hit = false;
+    return {
+      step: (dt) => {
+        t += dt; const k = (t - WARN) / SWEEP;
+        if (k < 0) { h.over = { ...at(-L / 2 - 1.5 - 1.5 * Math.max(0, t / WARN - .6)), y: 3.4, yaw: a, pitch: -.35 - .4 * t / WARN, size: 1.25 }; return; }
+        if (!cut) { cut = true; play('slash'); play('rip'); fx.shake(.4); const m = clawMarks(W, L), p = at(0), u = m.material.uniforms; m.position.set(p.x, .08, p.z); m.rotation.y = a; fx.mesh(m, .6, (q) => { u.uF.value = Math.min(1, q * .6 / SWEEP); u.uK.value = Math.max(0, (q - .4) / .6); }); }
+        if (k > 1) { h.over = { ...at(L / 2 + 1), y: 4, yaw: a, size: 1.25 }; return; }
+        const q = -L / 2 + L * k; h.over = { ...at(q), y: 1.15, yaw: a, pitch: .38, size: 1.25, snap: true }; fx.burst({ ...at(q + 2.6), y: .2 }, { n: 4, color: ORANGE, speed: 6, up: 6, gravity: 16, size: .25, life: .4, spread: 1.6 });
+        const x = player.pos.x - o.x, z = player.pos.z - o.z, along = x * s + z * c, off = Math.abs(x * c - z * s);
+        if (!hit && q + 2.6 >= along) { hit = true; if (Math.abs(along) < L / 2 && off < W / 2 - .15 && player.pos.y < 1.3) player.hurt(12, at(q), 20); }
+      },
+      stop: () => { fx.remove(mark); h.over = null; },
+    };
   }
 
   /** Podchodzi do gracza, aż znajdzie się w zadanej odległości. */
@@ -1205,7 +1231,7 @@ export class Boss {
 
   /** hold = jak długo fala zbiera się w miejscu, zanim ruszy (gdy rodzi się blisko gracza). */
   addWave(at, { r = 3, hold = 0, far = ARENA_R + 6, low = [1.5, .16, .08], high = [3.2, 1.5, .5] } = {}) {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 120).rotateX(Math.PI / 2),
+    const m = new THREE.Mesh(shared('fala', () => new THREE.TorusGeometry(10, .55, 8, 120).rotateX(Math.PI / 2)),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
         uniforms: { uR: { value: 3 }, uA: { value: 1 }, uLow: { value: low }, uHigh: { value: high } },
@@ -1233,7 +1259,8 @@ export class Boss {
     const { fx } = this.G, p = new THREE.Vector3(x, 0, z);
     fx.telegraph(p, { r, dur, ...(kind === 'bolt' ? { color: [1.3, .2, 1.6] } : color ? { color } : {}) });
     if (kind === 'rock') {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r * .36), toon({ color: 0x55304a, emissive: 0xff3030, emissiveIntensity: .45, flatShading: true }));
+      const m = new THREE.Mesh(shared('skala', () => new THREE.DodecahedronGeometry(1)), toon({ color: 0x55304a, emissive: 0xff3030, emissiveIntensity: .45, flatShading: true }));
+      m.scale.setScalar(r * .36);
       fx.mesh(m, dur, (k, dt) => {
         m.position.set(x, 34 * (1 - k * k) + .5, z); m.rotation.x += dt * 5;
         if (dt) fx.burst(m.position, { n: 2, color: HOT, speed: 1, size: .6, life: .4 });
@@ -1259,6 +1286,9 @@ export class Boss {
         if (d.prev) fx.lightning(d.prev.clone().setY(1), d.p.clone().setY(1), TOXIC, .3, .05);
         fx.light(d.p.clone().setY(2), 0xff55ff, 160, .3); play('lightning');
         fx.ring(d.p, TOXIC, d.r * 1.3, .3);
+      } else if (d.kind === 'blood') { // słup krwi
+        geyser(fx, d.p.x, 0, d.p.z, { color: [2.6, .06, .12], h: 9, r: d.r * .75, dur: .7 });
+        fx.burst(d.p, { n: 45, color: [3.2, .12, .1], speed: 8, size: .45, life: .9, gravity: 20, up: 13 }); fx.ring(d.p, [2.6, .1, .1], d.r * 1.3, .3); fx.shake(.12); play('carve');
       } else if (d.kind === 'giant') {
         meteorImpact(this.G, d.p, 1.3);
         arena.ignite(arena.at(d.p.x, d.p.z), .8, 6);
@@ -1300,6 +1330,7 @@ export class Boss {
         if (w.r > ARENA_R + 30) this.waves = this.waves.filter((q) => q !== w);
       }
       if (!this.stunned && !this.invuln) this.watch(dt);
+      { const { vel } = this.prey, h = Math.atan2(vel.x, vel.z), run = Math.hypot(vel.x, vel.z) > 4, turn = run && dt ? THREE.MathUtils.clamp(wrap(h - (this.heading ?? h)) / dt, -1.2, 1.2) : 0; this.heading = h; this.veer = (this.veer || 0) + (turn - (this.veer || 0)) * (1 - Math.exp(-4 * dt)); } // jak mocno gracz skręca w biegu
       this.readDash(dt);
       this.updateDrops(dt);
       this.updateHook(dt);
@@ -1310,6 +1341,7 @@ export class Boss {
   }
 
   animate(dt) {
+    VEIL.value = this.G.state === 'playing' && this.hp > 0 && !this.G.ult?.active ? 1 : 0;
     const t = this.G.time, ease = (k) => 1 - Math.exp(-k * dt);
     this.hover += (this.hoverTo - this.hover) * ease(this.hoverTo < 4 ? 14 : 4);
     this.mouth += (this.mouthTo - this.mouth) * ease(7);

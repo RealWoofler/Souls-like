@@ -300,8 +300,8 @@ export class Band {
     if (part === 'niemy') { // sam próbuje melodii walca; nikt nie podejmuje
       this.choke(t, .15); for (const [i, x] of [.1, .6, 1.2, 1.95].entries()) this.hit('hat', t + x, 1.2 - i * .15, 1.4); for (const [x, n, l, v] of [[.45, 74, .42, 1], [.95, 77, .3, .85], [1.3, 81, .28, .7], [1.62, 80, .5, .45]]) this.note('strs', n - 12, t + x, l, v, .25);
     } else if (part === 'budza') { // głosy dołączają jeden po drugim
-      this.choke(t, .2); this.note('monks', 38, t + .15, 3.1, 1, .15); this.note('bass', 26, t + .15, 3.1, .8, .15); for (const [i, n] of [50, 57, 62, 65, 69].entries()) { this.note('choir', Math.max(50, n), t + .3 + i * .26, 2.95 - i * .26, .5 + i * .08, .1); this.note('strs', n, t + .3 + i * .26, 2.95 - i * .26, .4 + i * .06, .1); }
-      this.hit('riser', t + 1.7, 1, 1.1); for (let i = 0; i < 10; i++) this.hit('tom', t + 2.2 + i * .11, .3 + i * .08, .8 + i * .04); for (const x of [.2, 1, 1.8, 2.5]) this.hit('kick', t + x, .9);
+      this.choke(t, .2); this.note('monks', 38, t + .15, 3.7, 1, .15); this.note('bass', 26, t + .15, 3.7, .8, .15); for (const [i, n] of [50, 57, 62, 65, 69].entries()) { this.note('choir', Math.max(50, n), t + .3 + i * .26, 3.55 - i * .26, .5 + i * .08, .1); this.note('strs', n, t + .3 + i * .26, 3.55 - i * .26, .4 + i * .06, .1); }
+      this.hit('riser', t + 2.3, 1, 1.1); for (let i = 0; i < 10; i++) this.hit('tom', t + 2.8 + i * .11, .3 + i * .08, .8 + i * .04); for (const x of [.2, 1, 1.8, 2.5, 3.1]) this.hit('kick', t + x, .9);
     } else if (part === 'graja') { // trzy znaki: smyczki, chór, bębny, a pod nimi cały skład
       this.choke(t, .08); for (const [i, ch] of [Dm, Eb, A].entries()) {
         const at = DOWNBEATS[i], len = i < 2 ? .78 : .62; this.hit('boom', t + at, .75); this.hit('kick', t + at, .8); this.hit('crash', t + at, .45 + i * .15); this.hit('tom', t + at, .7, .65); this.riff('gtr', ch.r, t + at, len, .6); this.note('bass', ch.r - (ch.r > 38 ? 24 : 12), t + at, len, .75);
@@ -315,9 +315,52 @@ export class Band {
     } else if (part === 'kurtyna') { // metronom dobija do końca, a nad nim ostatni raz walc
       for (const [i, x] of TICKS.entries()) { this.hit('hat', t + x, 1.5 - i * .12, 1.35); this.note('strs', [74, 77, 81, 80, 81][i] - 12, t + x, (TICKS[i + 1] ?? 3) - x, .75, .2); }
       for (const [i, ch] of [Gm, A, Dm].entries()) { const at = 2.95 + i * .85, len = i === 2 ? 3.6 : .85; all(['choir', 'strs'], ch.t, at, len, .75, .5); this.note('monks', Math.max(38, ch.r), t + at, len, .9, .5); this.note('organ', ch.r, t + at, len, 1, .5); this.hit('tom', t + at, .7, .75); }
-      for (const [at, n, l] of [[2.95, 79, .55], [3.5, 82, .3], [3.8, 81, .5], [4.3, 76, .35], [4.65, 74, 3.4]]) this.note('brass', n - 12, t + at, l, .85, .2); this.hit('boom', t + 5.5, .8);
+      for (const [at, n, l] of [[2.95, 79, .55], [3.5, 82, .3], [3.8, 81, .5], [4.3, 76, .35], [4.65, 74, 3.4]]) this.note('brass', n - 12, t + at, l, .85, .2); this.hit('boom', t + 7.4, .8);
     }
   }
+  // ---------- Przejęcie orkiestry (Siedem Kaźni na Dyrygenta)
+  /** Wyrwanie batuty: werbel się zagęszcza, a gdy batuta trafia do maga, cała orkiestra bierze oddech. */
+  seize(t) {
+    for (let i = 0, at = 0; at < .75; i++) { this.hit('snare', t + at, .15 + at * .7); at += .09 - Math.min(.05, i * .006); }
+    this.hit('riser', t, .45, 1.3); this.hit('crash', t + .78, .7); this.hit('boom', t + .78, .6); this.hit('kick', t + .78, 1);
+    for (const n of [38, 50, 57, 62]) this.note('organ', n, t + .78, .9, .7, .3); for (const n of [62, 65, 69]) this.note('strs', n, t + .78, .9, .5, .3);
+  }
+  /** Jedno uderzenie pod ręką maga. layers: sekcje, które już weszły; k: które to uderzenie; P: długość uderzenia. */
+  pulse(layers, k, ch, t, P) {
+    const has = (s) => layers.includes(s), down = k === 0 || k === 3, low = ch.r - (ch.r > 38 ? 24 : 12);
+    this.hit('hat', t, down ? 1.3 : .9, down ? 1.15 : 1.5); // tyka teraz jego metronom
+    if (!has('beben')) this.hit('kick', t, .55); else { this.hit('kick', t, 1.1); this.hit('tom', t, .8, .8); this.hit('tom', t + P / 2, .45, .95); if (down) this.hit('boom', t, .4); }
+    if (has('cello')) { for (const n of ch.t) { this.note('stac', n, t, .15, .8); this.note('stac', n, t + P / 2, .12, .5); } this.note('strs', ch.t[0] - 12, t, P * .95, .9, .15); }
+    if (has('organy')) { this.note('organ', ch.r, t, P * 1.02, 1, .1); for (const n of ch.t) this.note('organ', n - 12, t, P * 1.02, .55, .1); this.note('bass', low, t, P * .9, 1); }
+    if (has('chor')) { for (const n of ch.t) this.note('choir', n, t, P * 1.05, .7, .2); this.note('monks', Math.max(38, ch.r), t, P * 1.05, .7, .2); }
+    if (layers.length > 2) this.note('brass', ch.t[k % 3] - 12, t + P / 2, P * .45, .55, .08); // pełny skład gra już kontrapunkt
+  }
+  /** Wejście sekcji: to, co zagrała w Dyrygenta. q = 0: fałszywa nuta. */
+  section(sec, q, ch, t) {
+    if (!q) { for (const n of [ch.r + 13, ch.r + 14, ch.r + 19]) this.note('brass', n, t, .32, .9, .05); this.note('organ', ch.r + 1, t, .4, .8, .1); this.hit('snare', t, .5, .7); return; }
+    const v = q === 2 ? 1.15 : .85;
+    if (sec === 'cello') { ch.t.forEach((n, i) => this.note('stac', n + 12, t + i * .035, .18, v)); for (const n of ch.t) this.note('strs', n, t, .6, v * .9, .2); this.hit('snare', t, .6 * v, 1.3); }
+    if (sec === 'organy') { for (const n of [ch.r, ch.r + 12, ...ch.t]) this.note('organ', n, t, .9, v, .3); this.hit('boom', t, .7 * v); }
+    if (sec === 'beben') { this.hit('boom', t, v); this.hit('kick', t, 1.2); this.hit('tom', t, v, .7); this.hit('tom', t + .09, v * .8, .8); this.hit('crash', t, .5 * v); }
+    if (sec === 'chor') { for (const n of ch.t) { this.note('ha', n - 12, t, .45, v); this.note('choir', n + 12, t, .9, v * .8, .3); } this.hit('crash', t, .45); }
+    if (sec === 'kontra') { this.hit('crash', t, .9 * v); this.hit('kick', t, 1.2); for (const n of [ch.r + 12, ch.t[1]]) this.note('brass', n, t, .3, v, .05); }
+  }
+  /** Fermata: wszystko staje na dominancie, zostaje pedał organów i serce. */
+  fermata(t) {
+    this.choke(t, .12); this.note('organ', 33, t, 2.4, .55, .4); this.note('monks', 45, t, 2.4, .45, .4); this.note('strs', 64, t, 2.4, .25, .4);
+    for (const k of [.45, .62, 1.15, 1.32]) this.hit('kick', t + k, k % .5 < .2 ? .7 : .5);
+  }
+  /** Akord całej orkiestry. power = 0: orkiestra się rozjeżdża. */
+  tutti(power, t) {
+    this.choke(t, .015); if (!power) return this.fail(t);
+    const v = power === 2 ? 1.2 : .95;
+    this.hit('boom', t, 1.2 * v); this.hit('crash', t, 1.2); this.hit('kick', t, 1.2); this.hit('tom', t, 1, .6); this.note('bass', 26, t, 2.6, 1.1);
+    for (const n of [38, 50, 57, 62, 65, 69, 74]) this.note('organ', n, t, 3.2, .8 * v, .8);
+    for (const n of [62, 65, 69, 74]) { this.note('choir', n, t, 3, .8 * v, .8); this.note('strs', n, t, 3, .7 * v, .8); }
+    for (const n of [50, 57, 62]) this.note('brass', n, t, 2.2, .9 * v, .6); this.note('monks', 38, t, 3, .9, .8);
+    if (power === 2) { this.note('bell', 74, t, 2, .8); this.note('bell', 86, t + .02, 2, .5); }
+  }
+
   fail(t) {
     this.choke(t, .02);
     this.hit('boom', t, 1); this.hit('crash', t, .7);
@@ -350,11 +393,35 @@ export function sing(w, n) {
   for (let i = 0; i < n; i++) band.note('choir', [62, 65, 69, 74][i] + [0, 1, 0, -1, 0, 1][w % 6], ctx.currentTime + .01, .7, 1.1, .05);
 }
 
+/** Dla strony z odsłuchem: czy instrumenty są gotowe, i pojedyncze nuty bez grającej muzyki. */
+export const ready = () => !!band;
+export function openBus() { scene = ''; gainBus?.gain.setTargetAtTime(.62, ctx.currentTime, .01); }
+
 export function initMusic(context, out) {
   if (ctx) return;
   ctx = context;
   gainBus = ctx.createGain(); gainBus.gain.value = 0; gainBus.connect(out);
   loadInstruments().then((kit) => { band = new Band(ctx, gainBus, kit); }).catch((e) => console.warn('Muzyka nie wstała', e));
+}
+
+const PODIUM = { cut: 'gather', launch: 'seize', combo: 'podium', last: 'fermata', slam: 'tutti', broken: 'broken' };
+const BEATS = [Dm, Dm, Dm, Bb, Gm, A, A]; // akord pod każdym uderzeniem figury: takt w d-moll, potem droga do dominanty
+let judged = 0, pulsed = 0;
+/** Muzyka super ataku z pulpitu: sekcje wchodzą warstwami, w miarę jak mag je trafia. */
+function podium(ult, now) {
+  const next = PODIUM[ult.mode];
+  if (next !== scene) {
+    const t = now + .02;
+    if (next === 'gather') { band.choke(now); band.gather(t); }
+    if (next === 'seize') band.seize(t);
+    if (next === 'fermata') band.fermata(now + .01);
+    if (next === 'tutti') band.tutti(ult.power, now + .005);
+    if (next === 'broken') band.fail(now + .005);
+    scene = next; judged = ult.judged || 0; pulsed = 0;
+  }
+  if (next !== 'podium') return;
+  if (ult.judged !== judged) { judged = ult.judged; band.section(ult.lastSec, ult.lastQ, BEATS[Math.min(6, ult.n)], now + .005); }
+  if (ult.beats !== pulsed) { pulsed = ult.beats; band.pulse(ult.layers, ult.n, BEATS[ult.n], now + Math.max(0, (.85 - ult.beat) * ult.period), ult.period); } // uderzenie wypada tam, gdzie zamyka się pierścień
 }
 
 const ULT_SCENE = { cut: 'gather', launch: 'climb', combo: 'climb', last: 'climb', fall: 'fall', broken: 'broken' };
@@ -379,6 +446,7 @@ export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
     band.encore(ending, t);
     scene = ending; return;
   }
+  if (ult.mode && ult.podium) return podium(ult, now);
   const next = ULT_SCENE[ult.mode] || `${score}${phase}`, fight = !ULT_SCENE[ult.mode], waltz = fight && score === 'walc', march = waltz && phase === 2, solo = waltz && phase === 3;
   if (next !== scene) {
     const t = now + .03;
@@ -386,7 +454,7 @@ export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
     else if (next === 'broken') band.fail(now + .005);
     else if (next === 'gather') { band.choke(now); band.gather(t); }
     else if (next === 'fall') { band.choke(now, .04); [50, 49, 47, 44, 41, 38].forEach((m, i) => { band.note('brass', m, t + i * .085, .1, 1); band.note('monks', m, t + i * .085, .1, 1); band.hit('tom', t + i * .085, 1, 1.2 - i * .1); }); } // spada razem z magiem
-    else if (next !== 'climb' && scene !== 'broken') band.choke(now);
+    else if (next !== 'climb' && scene !== 'broken' && scene !== 'tutti') band.choke(now); // akord orkiestry wybrzmiewa pod walką
     scene = next; step = 0; nextT = t; cuts = -1;
   }
   const len = solo ? 15 / SOLO : march ? 15 / MARSZ : waltz ? 30 / WALC : 60 / (fight ? BPM[phase] : ULT_BPM) / 4;

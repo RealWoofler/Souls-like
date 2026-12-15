@@ -10,14 +10,15 @@ import { Orbs } from './orbs.js';
 import { Spells } from './spells.js';
 import { Hud } from './hud.js';
 import { Ultimate } from './ultimate.js';
-import { Duel } from './pojedynek.js';
+import { Takeover } from './przejecie.js';
 import { Shards } from './shards.js';
 import { Finale } from './finale.js';
 import { LastBeat } from './ostatni_takt.js';
 import { Picker, loadout } from './wybor.js';
 import { initAudio, play } from './audio.js';
-import { loadModels } from './models.js';
+import { loadModels, prefetchDyrygent, loadDyrygent } from './models.js';
 import { updateMusic, toggleMusic, setScore } from './music.js';
+import { warm } from './rozgrzewka.js';
 
 const canvas = document.getElementById('game');
 const world = createWorld(canvas);
@@ -28,6 +29,7 @@ const G = {
   aim: { point: new THREE.Vector3(), ground: new THREE.Vector3(), onBoss: false },
 };
 G.models = await loadModels();
+await world.floorReady; // podłoga maluje się w osobnym wątku w tym samym czasie, co pobierają się modele
 world.surround(G.models.otoczenie);
 G.fx = new Fx(scene);
 G.input = new Input(canvas);
@@ -100,17 +102,26 @@ const BOSSES = {
   malgor: { make: () => malgor, name: 'Malgor', note: 'Pożera i kradnie zaklęcia', won: ['Zwycięstwo', 'Malgor oddał wszystko, co pożarł.'], text: 'Malgor żywi się magią i właśnie wyczuł twoją. Pokonaj go, zanim cię dopadnie.' },
   dyrygent: { make: () => new Dyrygent(G), name: 'Dyrygent', note: 'Walczy w rytm, w trzech aktach', won: ['Kurtyna', 'Metronom stanął, a ostatni takt należał do ciebie.'], text: 'Każdy jego cios pada w takt. Słuchaj muzyki, patrz na wahadło i odbijaj serie.' },
 };
-const malgor = G.boss, kazn = G.ult, pojedynek = new Duel(G, kazn), egzekucja = G.finale, takt = new LastBeat(G), made = {}, bosses = document.getElementById('bossowie');
+const malgor = G.boss, kazn = G.ult, przejecie = new Takeover(G, kazn), egzekucja = G.finale, takt = new LastBeat(G), made = {}, bosses = document.getElementById('bossowie');
+/** Modele Dyrygenta rozpakowują się przy pierwszym wyborze; do tego czasu ich nie ma. */
+const need = async (id) => { if (id === 'dyrygent' && !G.models.dyrygent) Object.assign(G.models, await loadDyrygent()); };
 G.setBoss = (id) => {
   if (!BOSSES[id]) id = 'malgor';
-  G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? pojedynek : kazn; G.finale = id === 'dyrygent' ? takt : egzekucja; G.bossId = id; G.boss.hide(false);
+  if (id === 'dyrygent' && !G.models.dyrygent) { need(id).then(() => G.setBoss(id)); return; }
+  G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? przejecie : kazn; G.finale = id === 'dyrygent' ? takt : egzekucja; G.bossId = id; G.boss.hide(false);
   try { localStorage.setItem('boss', id); } catch { /* bez zapisu też działa */ }
   for (const b of bosses.children) b.setAttribute('aria-pressed', b.dataset.id === id);
   G.arena.setStage(G.world.setTheme(id === 'dyrygent' ? 'opera' : 'otchlan', G.models), id === 'dyrygent'); G.boss.fill(G.spells.hand); G.hud.markPhases(); reset(); G.trening.build();
+  warm(G, id); // za pierwszym razem przygotowuje shadery tego bossa, zanim zacznie się walka
 };
 for (const id in BOSSES) {
   const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.dataset.id = id; b.textContent = BOSSES[id].name; s.textContent = BOSSES[id].note; b.append(s);
-  b.onclick = () => { b.blur(); G.setBoss(id); setState('menu'); G.hud.show(false); intro(); }; bosses.append(b);
+  b.onclick = async () => {
+    b.blur(); if (b.getAttribute('aria-busy')) return;
+    if (id === 'dyrygent' && !G.models.dyrygent) { b.setAttribute('aria-busy', 'true'); s.textContent = 'Wczytywanie…'; await need(id); s.textContent = BOSSES[id].note; b.removeAttribute('aria-busy'); }
+    G.setBoss(id); setState('menu'); G.hud.show(false); intro();
+  };
+  bosses.append(b);
 }
 const intro = () => menu('Siedem Kaźni', BOSSES[G.bossId].text, 'Walcz');
 
@@ -263,5 +274,7 @@ G.equip(loadout());
 G.trening = { on: false, menu() {}, build() {}, tick() {} }; // w samej grze treningu nie ma
 const picker = new Picker(G, document.getElementById('wybor'));
 let saved = null; try { saved = localStorage.getItem('boss'); } catch { /* jw. */ }
+if (saved === 'dyrygent') await need(saved);
 G.setBoss(saved); intro();
 requestAnimationFrame(frame);
+prefetchDyrygent();

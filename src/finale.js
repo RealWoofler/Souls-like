@@ -108,7 +108,8 @@ export class Finale {
   /** Koniec odgrywania: ciało wraca do zwykłego ruchu. */
   rest() { this.body = this.G.player.act = null; this.G.ult.demon.wipe(); }
 
-  flash(s) { this.flashT = s; $('impact').className = 'demon'; $('impact').hidden = s <= 0; }
+  /** Filtr na cały ekran przez s sekund; kind to klasa z style.css (#impact.demon, .krach). */
+  flash(s, kind = 'demon') { this.flashT = s; $('impact').className = kind; $('impact').hidden = s <= 0; }
 
   /** dt to prawdziwy czas; świat w tym ujęciu płynie z prędkością this.scale. */
   update(dt) {

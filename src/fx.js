@@ -2,6 +2,14 @@ import * as THREE from 'three';
 
 const MAX = 5000;
 const tmp = new THREE.Vector3();
+const kept = new Map();
+
+/** Siatka wspólna dla wszystkich efektów danego rodzaju: powstaje raz i nigdy nie jest zwalniana, więc częste efekty nie tworzą co chwilę nowej. */
+export function shared(key, make) {
+  let g = kept.get(key);
+  if (!g) { g = make(); g.userData.keep = true; kept.set(key, g); }
+  return g;
+}
 
 /** Cząsteczki, fale, błyski, pioruny i znaczniki na ziemi. Kolory > 1 świecą (bloom). */
 export class Fx {
@@ -52,7 +60,7 @@ export class Fx {
 
   shake(a) { this.trauma = Math.min(1, this.trauma + a); }
 
-  /** Dodaje obiekt sterowany funkcją step(k 0..1, dt, obj, efekt); fx.remove(efekt) kończy go wcześniej. Sprząta geometrię i materiał. */
+  /** Dodaje obiekt sterowany funkcją step(k 0..1, dt, obj, efekt); fx.remove(efekt) kończy go wcześniej. Sprząta geometrię (poza wspólną) i materiał. */
   mesh(obj, dur, step) {
     this.scene.add(obj);
     const e = { obj, dur, t: 0, step };
@@ -65,7 +73,7 @@ export class Fx {
 
   ring(pos, color, r, dur = .5, y = .12) {
     const m = new THREE.Mesh(
-      new THREE.RingGeometry(.82, 1, 64).rotateX(-Math.PI / 2),
+      shared('pierscien', () => new THREE.RingGeometry(.82, 1, 64).rotateX(-Math.PI / 2)),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     );
     m.position.set(pos.x, y, pos.z);
@@ -74,7 +82,7 @@ export class Fx {
 
   sphere(pos, color, r, dur = .35) {
     const m = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 24, 16),
+      shared('kula', () => new THREE.SphereGeometry(1, 24, 16)),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     m.position.copy(pos);
@@ -100,25 +108,25 @@ export class Fx {
     });
   }
 
-  /** Znacznik ataku: wypełnia się do krawędzi w chwili uderzenia. */
-  telegraph(pos, { path = null, r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1], clears = false }) {
+  /** Znacznik ataku: wypełnia się do krawędzi w chwili uderzenia. hold = ile jeszcze trwa przelot wzdłuż pasa: wtedy pas znika dopiero za atakującym. */
+  telegraph(pos, { path = null, r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1], clears = false, hold = 0 }) {
     const geo = path ? lane(path, w) : r ? new THREE.PlaneGeometry(r * 2, r * 2) : new THREE.PlaneGeometry(w, len).translate(0, -len / 2, 0);
     const m = new THREE.Mesh(path ? geo : geo.rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: path ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2,
-      uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner }, uG: { value: clears ? 1 : 0 } }, // clears: to, co już przeszło, znika z podłogi, bo tam jest bezpiecznie
+      uniforms: { uK: { value: 0 }, uH: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner }, uG: { value: clears ? 1 : 0 } }, // clears: to, co już przeszło, znika z podłogi, bo tam jest bezpiecznie
       vertexShader: 'varying vec2 vUv, vW; void main(){ vUv=uv; vW=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform float uK, uCircle, uI, uG; uniform vec3 uC; varying vec2 vUv, vW;
+      fragmentShader: `uniform float uK, uH, uCircle, uI, uG; uniform vec3 uC; varying vec2 vUv, vW;
         void main(){
           if (dot(vW, vW) > 912.) discard; // nie wystaje poza krawędź areny
           float d, f;
           if (uCircle > .5) { d = length(vUv-.5)*2.; if (d>1. || d<uI) discard; f = step((d-uI)/(1.-uI), uK); d = max(smoothstep(.9,.97,d), uI>0. ? 1.-smoothstep(uI,uI+.02,d) : 0.); }
-          else { f = step(1.-vUv.y, uK); if (uG * f > .5) discard; d = smoothstep(.88,.97,abs(vUv.x-.5)*2.); }
+          else { if (1.-vUv.y < uH) discard; f = step(1.-vUv.y, uK); if (uG * f > .5) discard; d = smoothstep(.88,.97,abs(vUv.x-.5)*2.); }
           gl_FragColor = vec4(uC, .14 + f*.24 + d*.7);
         }`,
     }));
     m.position.set(pos.x, .06 + Math.random() * .03, pos.z);
     m.rotation.y = angle;
-    return this.mesh(m, dur, (k) => { m.material.uniforms.uK.value = k; });
+    return this.mesh(m, dur + hold, (k, dt, o, e) => { const u = m.material.uniforms, t = e?.t || 0; u.uK.value = Math.min(1, t / dur); u.uH.value = t > dur && e.dur > dur ? (t - dur) / (e.dur - dur) : 0; });
   }
 
   update(dt) {
@@ -154,7 +162,7 @@ export class Fx {
 
   dispose(obj) {
     this.scene.remove(obj);
-    obj.traverse((o) => { if (o.geometry && !o.userData.shared) { o.geometry.dispose(); o.material.dispose(); } });
+    obj.traverse((o) => { if (o.geometry && !o.userData.shared) { if (!o.geometry.userData.keep) o.geometry.dispose(); o.material.dispose(); } });
   }
 
   clear() {
@@ -166,7 +174,7 @@ export class Fx {
 }
 
 /** Zakrzywiony pas na ziemi wzdłuż punktów P; uv układa się tak jak w prostym. */
-function lane(P, w) {
+export function lane(P, w) {
   const n = P.length, pos = [], uv = [], idx = [];
   P.forEach((p, i) => {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = (b.z - a.z) / l * w / 2, z = -(b.x - a.x) / l * w / 2, v = 1 - i / (n - 1);

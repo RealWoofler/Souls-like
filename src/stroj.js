@@ -9,7 +9,7 @@ import { OUTLINE, EYE } from './mask.js';
 const TAU = Math.PI * 2, GOLD = '#e0a63c', PALE = '#f3cf7c', INK = '#070a14';
 
 /** Płótno, na którym y to wysokość w metrach (lo na dole, hi u góry), a x to ułamek obwodu; 0.5 to środek pleców. */
-function cloth(w, h, lo, hi, draw) {
+export function cloth(w, h, lo, hi, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   draw({ g, w, h, X: (u) => u * w, Y: (y) => (hi - y) / (hi - lo) * h, m: h / (hi - lo) });
@@ -19,7 +19,7 @@ function cloth(w, h, lo, hi, draw) {
 }
 
 /** Pociągnięcie pędzla: grube w środku, cienkie na końcach. */
-function stroke(g, pts, w, color, alpha = 1) {
+export function stroke(g, pts, w, color, alpha = 1) {
   const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0))), P = c.getPoints(24), L = [], R = [];
   P.forEach((p, i) => {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(24, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, r = w * Math.sin(Math.PI * Math.min(.97, i / 24 + .03)) ** .7 / 2;
@@ -29,7 +29,7 @@ function stroke(g, pts, w, color, alpha = 1) {
 }
 
 /** Fałdy: ciemna smuga tuszu i jaśniejszy brzeg obok, od rąbka w górę. */
-function folds({ g, X, Y }, n, u0, u1, lo, hi, light, seed = 1) {
+export function folds({ g, X, Y }, n, u0, u1, lo, hi, light, seed = 1) {
   let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) {
     const u = u0 + (u1 - u0) * (i + .2 + rnd() * .6) / n, top = lo + (hi - lo) * (.45 + rnd() * .55), lean = (rnd() - .5) * .02, w = X(.004 + rnd() * .006);
@@ -39,14 +39,14 @@ function folds({ g, X, Y }, n, u0, u1, lo, hi, light, seed = 1) {
 }
 
 /** Szew: ciemna linia i jasny ścieg obok. */
-function seam(g, pts, s) {
+export function seam(g, pts, s) {
   g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p));
   g.strokeStyle = INK; g.globalAlpha = .8; g.lineWidth = s; g.stroke();
   g.save(); g.translate(s * 1.9, 0); g.setLineDash([s * 2.6, s * 2.2]); g.lineWidth = s * .7; g.strokeStyle = PALE; g.globalAlpha = .65; g.stroke(); g.restore(); g.globalAlpha = 1;
 }
 
 /** Wić z zawijasami i kolcami wzdłuż linii y(x). */
-function vine(g, x0, x1, y, size, s) {
+export function vine(g, x0, x1, y, size, s) {
   g.strokeStyle = g.fillStyle = GOLD;
   for (let x = x0, i = 0; x < x1 - size; x += size * 2, i++) {
     const f = i % 2 ? 1 : -1, c = y(x + size);
@@ -57,7 +57,7 @@ function vine(g, x0, x1, y, size, s) {
   }
 }
 
-function star(g, x, y, r, color, n = 4) {
+export function star(g, x, y, r, color, n = 4) {
   g.fillStyle = color; g.beginPath();
   for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI - Math.PI / 2, q = i % 2 ? r * .24 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill();
 }
@@ -83,7 +83,7 @@ function emblem(g, x, y, s, squash = 1) {
 }
 
 /** Tkany wzór: romby z gwiazdą i małym okiem, ledwo jaśniejsze od tła. */
-function damask(g, w, h, size, color, alpha) {
+export function damask(g, w, h, size, color, alpha) {
   g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = color; const nx = Math.max(2, Math.round(w / size)), dx = w / nx;
   for (let j = -1; j <= h / dx * 1.0 + 1; j++) for (let i = 0; i < nx; i++) {
     const x = (i + (j % 2 ? .5 : 0)) * dx, y = j * dx * .75; g.lineWidth = dx * .035;
@@ -189,17 +189,23 @@ export function dressed(key, name, geometry, plain, make) {
   }
   geometry.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
   if (made[kind]) return made[kind];
-  const { t, lo, hi } = PATTERNS[kind](), m = make(), base = m.onBeforeCompile;
+  return made[kind] = painted(make(), PATTERNS[kind](), kind === 'sash' ? 'vRest.x / .35' : ROUND, kind === 'sash' ? 'stroj-przod' : 'stroj');
+}
+
+/** Wzór owinięty dookoła osi y: kąt i wysokość w spoczynku (atrybut aRest). */
+export const ROUND = 'atan(vRest.x, vRest.z) / 6.28318 + .5';
+/** Nakłada rysunek z cloth() na materiał; across mówi, skąd wziąć współrzędną w poprzek. */
+export function painted(m, { t, lo, hi }, across, key) {
+  const base = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
     s.uniforms.tDraw = { value: t }; s.uniforms.uSpan = { value: new THREE.Vector2(lo, hi) };
     s.vertexShader = `attribute vec3 aRest; varying vec3 vRest;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRest = aRest;')}`;
     s.fragmentShader = `uniform sampler2D tDraw; uniform vec2 uSpan; varying vec3 vRest;\n${s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec2 dUv = vec2(${kind === 'sash' ? 'vRest.x / .35' : 'atan(vRest.x, vRest.z) / 6.28318 + .5'}, (vRest.y - uSpan.x) / (uSpan.y - uSpan.x));
+      vec2 dUv = vec2(${across}, (vRest.y - uSpan.x) / (uSpan.y - uSpan.x));
       vec2 gx = dFdx(dUv), gy = dFdy(dUv); gx.x -= floor(gx.x + .5); gy.x -= floor(gy.x + .5); // bez szwu z przodu
       vec4 drawn = textureGrad(tDraw, dUv, gx, gy);
       diffuseColor.rgb = mix(diffuseColor.rgb, drawn.rgb, drawn.a);`)}`;
   };
-  m.customProgramCacheKey = () => (kind === 'sash' ? 'stroj-przod' : 'stroj');
-  return made[kind] = m;
+  m.customProgramCacheKey = () => key; return m;
 }

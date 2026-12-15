@@ -41,11 +41,31 @@ export function initAudio() {
 }
 
 let muted = false;
+
+/** Upadek żyrandola: niski grzmot opadający w głąb i krótki, fałszywy akord organów (małe sekundy i tryton), który gaśnie. Syntezowany na miejscu. */
+export function quake() {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime, out = ctx.createGain(); out.gain.value = 1; out.connect(bus);
+  const env = (g, peak, rise, fall, at = now) => { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(peak, at + rise); g.gain.setTargetAtTime(0, at + rise, fall); };
+  // uderzenie: sinus spadający z 70 do 30 Hz, czuć go bardziej niż słychać
+  const sub = ctx.createOscillator(), sg = ctx.createGain(); sub.frequency.setValueAtTime(70, now); sub.frequency.exponentialRampToValueAtTime(30, now + 1.4);
+  env(sg, 1.1, .006, .55); sub.connect(sg).connect(out); sub.start(now); sub.stop(now + 3);
+  // trzask deski: krótki, przytłumiony szum
+  const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate * .5, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  const nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'lowpass'; nf.frequency.value = 220; n.buffer = buf; ng.gain.value = 1.6; n.connect(nf).connect(ng).connect(out); n.start(now);
+  // organy: C, Cis, Fis, G w dwóch oktawach, zamykane filtrem jak piszczałki, którym ucieka powietrze
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2; lp.frequency.setValueAtTime(2400, now); lp.frequency.exponentialRampToValueAtTime(260, now + 3.2); lp.connect(out);
+  for (const f of [65.41, 69.3, 92.5, 98, 130.81, 138.59]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.setValueAtTime((Math.random() - .5) * 14, now); o.detune.linearRampToValueAtTime(-60, now + 3.5); // opada, jakby organy traciły oddech
+    env(g, .085, .03, 1.1); o.connect(g).connect(lp); o.start(now); o.stop(now + 5);
+  }
+}
 /** Wycisza nowe dźwięki, np. przy przewijaniu sceny w treningu. */
 export function mute(on) { muted = on; }
 
 export function play(name, arg) {
   if (muted || !ctx || ctx.state !== 'running') return;
+  if (!SOUNDS[name]) { console.warn('Nie ma dźwięku', name); return; } // literówka w nazwie nie może zatrzymać gry
   const set = bank[name], s = state[name], now = ctx.currentTime, [, vol, spread = 0] = SOUNDS[name];
   if (!set.length || now - s.at < GAP) return;
   // nigdy dwa razy z rzędu ta sama wersja

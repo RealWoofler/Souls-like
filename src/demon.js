@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 import { toon } from './toon.js';
 
 /**
@@ -193,7 +194,7 @@ export class Demon {
     const { fx, player } = this.G, s = new THREE.Shape();
     s.moveTo(0, -.2); s.quadraticCurveTo(.075, -.02, .02, .2); s.lineTo(0, .17); s.quadraticCurveTo(-.06, 0, 0, -.2);
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(.018, .012, .035), side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(shared('pioro', () => new THREE.ShapeGeometry(s, 6)), new THREE.MeshBasicMaterial({ color: new THREE.Color(.018, .012, .035), side: THREE.DoubleSide }));
       const p = player.center.clone().add(new THREE.Vector3((Math.random() - .5) * 4.4, .4 + Math.random() * 1.8, (Math.random() - .5) * 4.4)), a = Math.random() * 6, v = new THREE.Vector3((Math.random() - .5) * 3, 1 + Math.random() * 2, (Math.random() - .5) * 3), size = .7 + Math.random() * .8;
       fx.mesh(m, 3 + Math.random() * 1.5, (k, dt, o, e) => {
         v.multiplyScalar(Math.exp(-1.6 * dt)); v.y -= 1.5 * dt; p.addScaledVector(v, dt); if (p.y < .05) p.y = .05;

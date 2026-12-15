@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 import { toon } from './toon.js';
 import { ARENA_R } from './world.js';
 import { play } from './audio.js';
 import { openRift } from './rift.js';
 import { dressed } from './stroj.js';
 import { crackable, STAGES } from './mask.js';
+import { Fabric } from './tkanina.js';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;
@@ -13,10 +15,14 @@ const PARRY_TIME = .26;
 export const PARRY_CD = .9;
 const BUFFER = .14; // klawisz wciśnięty odrobinę za wcześnie i tak zadziała
 
-const { clamp, lerp } = THREE.MathUtils;
+const { clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpAll = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const THIGH = .43, SHIN = .48, STAND = THIGH + SHIN, WAIST = 1.08; // proporcje nóg modelu
+const THIGH = .431, SHIN = .4125, SOLE = .09, STAND = .93, WAIST = 1.08; // proporcje nóg modelu: udo, łydka do kostki, kostka nad ziemią, biodro nad ziemią
+const KNEE = .058, HEEL = .109; // o tyle model ma staw kolanowy z przodu i kostkę z tyłu względem prostej nogi
+/** Droga kostki, gdy stopa jest w powietrzu: [ile za biodrem, ile nad ziemią, pochylenie stopy], od oderwania palców do postawienia. */
+const SWING = [[.50, .24, -1.0], [.45, .46, -.85], [.16, .53, -.45], [-.22, .40, 0], [-.47, .23, .2], [-.42, .115, .18]];
+const STANCE = .27, PACE = 1.6; // jaka część kroku to podparcie i jak szybko idzie krok na metr drogi
 
 export class Player {
   constructor(G) {
@@ -53,7 +59,6 @@ export class Player {
     this.shinL = group(this.bootL, -.017, -.43, -.025); this.shinR = group(this.bootR, .017, -.43, -.025);
     this.staff = group(this.foreR, -.035, -.33, -.12);
     this.crystal = group(this.staff, 0, 1.16, 0);
-    this.cloth = [];
     mats.mask = ink(0xdfe4ee, { emissive: 0x2a2c36 }); this.mask = crackable(mats.mask);
     for (const o of [...this.G.models.mag.children]) {
       const key = o.name.split('_')[0], name = o.material.name;
@@ -62,12 +67,14 @@ export class Player {
       if (key === 'head' && o.material === mats.bone) { o.geometry.computeBoundingBox(); const q = o.geometry.boundingBox; if (q.max.x - q.min.x > .1) o.material = mats.mask; } // rogi są z tej samej kości
       o.castShadow = o.material !== glow && o.material !== mats.tusz;
       (key === 'body' ? chest : this[key]).add(o);
-      if (key === 'cape' || key === 'tails') { o.frustumCulled = false; this.cloth.push({ p: o.geometry.attributes.position, base: o.geometry.attributes.position.array.slice(), geo: o.geometry, k: key === 'cape' ? 1.5 : .8, tails: key === 'tails' }); }
+      if (key === 'cape' || key === 'tails') o.frustumCulled = false;
     }
-    this.flow = new THREE.Vector3(); // jak mocno wiatr ciągnie tkaniny (w układzie świata)
+this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMesh).map((o) => { // stopa zgina się w kostce
+      const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, w = new Float32Array(p.count); let any = false; for (let i = 0; i < p.count; i++) { w[i] = 1 - THREE.MathUtils.smoothstep(p.getY(i), -.44, -.35); any ||= w[i] > 0; } return any && { p, n, w, p0: p.array.slice(), n0: n.array.slice() };
+    }).filter(Boolean));
     this.glow = new THREE.PointLight(0x66ddff, 7, 9, 1.8);
     this.glow.position.set(.6, 1.6, -.6);
-    g.add(body, this.glow);
+    g.add(body, this.glow); this.fabric = new Fabric(this);
     this.G.scene.add(g);
   }
 
@@ -80,7 +87,7 @@ export class Player {
     this.warpT = 9; this.body.visible = true; this.body.scale.setScalar(1); this.G.world.setLens(null, 0, 0, 1);
     this.dashT = this.dashCd = this.iframes = this.castT = this.hurtT = this.walk = 0;
     this.squash = this.crouch = this.run = this.thrust = this.engaged = this.face = 0; this.back = false; this.foot = 0;
-    this.springs = {}; this.was = null; this.want = { jump: 0, dash: 0, parry: 0 };
+    this.springs = {}; this.was = null; this.skid = this.ankL = this.ankR = 0; this.fabric.reset(); this.want = { jump: 0, dash: 0, parry: 0 };
     this.L = { th: .2, kn: .3 }; this.R = { th: -.15, kn: .2 };
     this.mesh.visible = true; this.mesh.rotation.y = 0;
     this.body.rotation.set(0, 0, 0); this.body.position.y = 1;
@@ -176,7 +183,8 @@ export class Player {
       vel.x = this.dashDir.x * DASH_SPEED; vel.z = this.dashDir.z * DASH_SPEED;
       if (this.dashT <= 0) { vel.x = ml ? mx * SPEED : vel.x * .3; vel.z = ml ? mz * SPEED : vel.z * .3; } // zryw przechodzi prosto w bieg
     } else {
-      const k = 1 - Math.exp(-(this.hurtT > .2 ? 4 : this.grounded ? 14 : 7) * dt);
+      const k = 1 - Math.exp(-(this.hurtT > .2 ? 4 : this.grounded ? 14 : 7) * dt), fast = Math.hypot(vel.x, vel.z);
+      if (this.grounded && ml && fast > 6.5 && this.skid <= 0 && (vel.x * mx + vel.z * mz) / fast < -.25) { this.skid = 1; fx.burst(pos, { n: 12, color: [.34, .4, .56], speed: 3, up: 1.6, size: .45, life: .4, spread: .5 }); } // zapiera się nogą i zawraca
       vel.x += (mx * SPEED - vel.x) * k; vel.z += (mz * SPEED - vel.z) * k;
       vel.y -= GRAVITY * dt;
     }
@@ -220,7 +228,7 @@ export class Player {
   /** Mag kurczy się w szczelinę, znika i wyskakuje z drugiej, lekko rozciągnięty. */
   warp() {
     const t = this.warpT, b = this.body, back = t - DASH_TIME + WARP_OUT;
-    if (t > 1) return;
+    if (t > 1) { b.visible = true; return; }
     b.visible = t < WARP_IN || back > 0;
     if (t < WARP_IN) { const k = t / WARP_IN; b.scale.set(1 - k * .92, 1 - k * .5 + Math.sin(k * 3) * .35, 1 - k * .92); } else if (back > 0) { const k = Math.min(1, back / .24), w = 1 - Math.exp(-k * 7) * Math.cos(k * 9); b.scale.set(Math.max(.1, w), 1 + (1 - w) * .45, Math.max(.1, w)); if (k === 1) b.scale.setScalar(1); }
   }
@@ -262,8 +270,8 @@ export class Player {
       legs = this.back ? wrap(rel + Math.PI) : rel;
       face += legs * .45; legs *= .55;
     } else { this.back = false; if (moving) face = heading; }
-    const turn = wrap(face - this.face), step = turn * ease(dash ? 30 : ult ? 24 : fight ? 18 : moving ? 13 : 5);
-    this.face = wrap(this.face + step); this.mesh.rotation.y = this.face;
+    const turn = wrap(face - this.face), old = this.face; this.springs.face ||= { x: old, v: 0 };
+    this.face = this.swivel('face', face, dash ? 45 : ult ? 34 : fight ? 26 : moving ? 21 : 9, .9, dt); const step = wrap(this.face - old); this.mesh.rotation.y = this.face;
     const look = wrap(G.yaw - this.face), swing = Math.sin(this.walk);
     const hipY = this.spring('hipY', clamp(legs, -.95, .95), 20, .9, dt);
     const torsoY = this.spring('torsoY', (fight ? clamp(look, -.8, .8) : moving ? 0 : -.1) - wind * .4 + this.thrust * .5 + (act || pose)?.twist * 1 || 0, 24, .7, dt);
@@ -272,40 +280,48 @@ export class Player {
 
     // --- krok: długość kroku zależy od prędkości, więc stopy nie ślizgają się po ziemi
     const shuffle = ground && !moving && !ult ? Math.min(.3, Math.abs(step / (dt || 1)) * .08) : 0, amp = Math.max(run, shuffle);
-    this.walk += (this.back ? -1 : 1) * (ground ? speed * 1.5 + shuffle * 30 : 0) * dt;
+    this.walk += (this.back ? -1 : 1) * (ground ? speed * PACE + shuffle * 30 : 0) * dt;
     const foot = Math.floor(this.walk / Math.PI + .5);
     if (foot !== this.foot) { this.foot = foot; if (run > .7 && ground) G.fx.burst(this.pos, { n: 4, color: [.3, .36, .5], speed: 1.6, up: 1.2, size: .35, life: .35, spread: .3 }); }
     const air = clamp(v.y / JUMP, -1, 1), spin = pose && (Math.abs(pose.x) > .8 || Math.abs(pose.y || 0) > .1);
-    this.squash = Math.max(0, this.squash - dt * 5);
+    this.squash = Math.max(0, this.squash - dt * 5); this.skid = this.grounded && !dash && !ult ? Math.max(0, this.skid - dt * 5) : 0;
     this.crouch += (this.squash - this.crouch) * ease(26);
     const arc = (from, top, to) => { const a = Math.max(0, air), b = Math.max(0, -air); return top.map((q, i) => q + (from[i] - q) * a * a + (to[i] - q) * Math.sqrt(b)); }; // skok: wybicie, szczyt, sięganie do ziemi
-    const leg = (o, phase, idle, up, down, lunge, push) => {
-      let th, kn;
-      if (act) [th, kn] = phase ? act.R : act.L;
+    const high = -.03 + .045 * Math.cos(this.walk * 2 - 2.6); // biodra: najniżej w środku podparcia, najwyżej w locie
+    /** Bieg: w podparciu stopa jedzie po ziemi dokładnie z prędkością ciała, potem zatacza łuk; kolano i biodro wynikają z położenia kostki. */
+    const gait = (phase) => {
+      const c = this.walk / TAU + phase / TAU - .25, q = c - Math.floor(c), half = STANCE * TAU / PACE / 1.18 / 2, size = lerp(.35, 1, amp); let z, y, tip;
+      if (q < STANCE) { const k = q / STANCE, off = THREE.MathUtils.smoothstep(k, .45, 1); z = lerp(-half, half, k) + .04; tip = lerp(.18, 0, Math.min(1, k * 5)) - off * 1.0; y = SOLE + .025 * (1 - Math.min(1, k * 5)) + Math.sin(-Math.min(0, tip)) * .15; }
+      else { const t = (q - STANCE) / (1 - STANCE) * (SWING.length - 1), i = Math.min(SWING.length - 2, Math.floor(t)), k = t - i, P = (j) => SWING[clamp(j, 0, SWING.length - 1)]; [z, y, tip] = [0, 1, 2].map((a) => { const [p, b, d, e] = [P(i - 1)[a], P(i)[a], P(i + 1)[a], P(i + 2)[a]]; return .5 * (2 * b + (d - p) * k + (2 * p - 5 * b + 4 * d - e) * k * k + (3 * b - p - 3 * d + e) * k ** 3); }); }
+      z *= size; y = SOLE + (y - SOLE) * size; return [...this.reachFor(-z, STAND + high * amp - y), tip * size];
+    };
+    const leg = (o, phase, idle, up, down, lunge, push, slide) => {
+      let th, kn, ft = null; // ft: pochylenie stopy względem ziemi; null = luźna
+      if (act) { [th, kn] = phase ? act.R : act.L; ft = 0; }
       else if (pose) { // w locie nogi ciągną się za ciałem i lekko pracują, w obrocie podkurczone i nigdy równo
         const lazy = Math.sin(t * 2.6 + phase * .8) * .14, drag = clamp(v.length() / 14, 0, 1);
         [th, kn] = spin ? [up[0] * .55 + .55, 1.35 + up[1] * .25] : [up[0] * .38 - drag * .35 + lazy, .35 + up[1] * .4 + drag * .25 - lazy];
       }
       else if (dash) [th, kn] = lunge;
-      else if (!ground && !ult) { [th, kn] = arc(push, up, down); if (this.held) th += Math.sin(t * 17 + phase) * .5; }
+      else if (!ground && !ult) { [th, kn] = arc(push, up, down); if (this.held) th += Math.sin(t * 17 + phase) * .5; if (air < -.3 && !this.held) ft = .1; }
       else {
-        th = lerp(idle[0], Math.sin(this.walk + phase) * .85 + .16, amp);
-        kn = lerp(idle[1], .2 + 1.45 * Math.max(0, Math.cos(this.walk + phase + .35)) ** 1.3, amp);
+        const g = gait(phase), w = Math.min(1, amp * 1.25); th = lerp(idle[0], g[0], w); kn = lerp(idle[1], g[1], w); ft = g[2] * w;
         th += this.crouch * .75; kn += this.crouch * 1.5;
+        if (this.skid > 0) { const s = Math.min(1, this.skid * 1.6); th = lerp(th, slide[0], s); kn = lerp(kn, slide[1], s); ft = lerp(ft, slide[2], s); }
       }
-      const k = ease(run > .3 ? 45 : pose ? 12 : act ? 26 : 20);
-      o.th += (th - o.th) * k; o.kn += (kn - o.kn) * k;
+      const k = ease(this.skid > 0 ? 34 : run > .3 ? 70 : pose ? 12 : act ? 26 : 20);
+      o.th += (th - o.th) * k; o.kn += (kn - o.kn) * k; const want = clamp(ft === null ? -.45 : ft - (o.th - o.kn), -.95, .75); o.ft = (o.ft || 0) + (want - (o.ft || 0)) * ease(ft === null ? 14 : 60);
     };
     const { L, R } = this;
-    leg(L, 0, [.24, .3], [1.15, 1.75], [.42, .32], [1.15, 1.05], [.95, 1.2]);
-    leg(R, Math.PI, [-.14, .2], [.45, 1.6], [-.02, .5], [-.8, .45], [-.65, .2]);
+    leg(L, 0, [.24, .3], [1.15, 1.75], [.42, .32], [1.15, 1.05], [.95, 1.2], [.80, .28, .35]);
+    leg(R, Math.PI, [-.14, .2], [.45, 1.6], [-.02, .5], [-.8, .45], [-.65, .2], [-.15, 1.15, -.5]);
     this.bootL.rotation.set(L.th, 0, -.05 * (1 - run)); this.bootR.rotation.set(R.th, 0, .07 * (1 - run));
     this.shinL.rotation.x = -L.kn; this.shinR.rotation.x = -R.kn;
     // biodra są tak nisko, żeby niższa stopa dotykała ziemi; w biegu dochodzi krótki lot między krokami
-    const reach = (o) => THIGH * Math.cos(o.th) + SHIN * Math.cos(o.th - o.kn);
-    const planted = Math.max(reach(L), reach(R)) - STAND, hop = amp * Math.abs(swing) ** 1.5;
-    const bob = dash ? -.16 : this.grounded || ult && !pose ? lerp(planted, .035, hop) : 0;
-    this.lift = (this.lift || 0) + (bob - (this.lift || 0)) * ease(30);
+    const reach = ({ th, kn, ft }) => { const s = th - kn, tip = s + ft; return THIGH * Math.cos(th + KNEE) + SHIN * Math.cos(s - HEEL) + SOLE * Math.cos(tip) + Math.max(0, -Math.sin(tip)) * .15; };
+    const planted = Math.max(reach(L), reach(R)) - STAND, hop = this.skid > 0 ? 0 : Math.min(1, amp * 1.25);
+    const bob = dash ? -.16 : this.grounded || ult && !pose ? lerp(planted, high * amp, hop) : 0;
+    this.lift = (this.lift || 0) + (bob - (this.lift || 0)) * ease(run > .5 ? 60 : 30); this.flex();
 
     // --- tułów pochyla się w stronę ruchu i przy hamowaniu leci jeszcze chwilę dalej
     const b = this.body, sn = Math.sin(this.face), cs = Math.cos(this.face);
@@ -341,13 +357,14 @@ export class Player {
     const A = this.armL.rotation, B = this.armR.rotation, C = this.foreL.rotation, D = this.foreR.rotation, S = this.staff.rotation, K = k * 1.35;
     A.x = this.spring('aLx', l[0], K, .72, dt); A.z = this.spring('aLz', l[1], K, .72, dt); C.x = Math.max(.05, this.spring('eL', l[2], K * .85, .62, dt));
     B.x = this.spring('aRx', r[0], K, .72, dt); B.z = this.spring('aRz', r[1], K, .72, dt); D.x = Math.max(.05, this.spring('eR', r[2], K * .85, .62, dt));
+    D.z = this.spring('fold', act?.fold ?? 0, K * .7, .8, dt); // przedramię w poprzek piersi: dłoń na sercu
     S.x = this.spring('kX', r[3], K * .9, .66, dt) - B.x - D.x; S.z = this.spring('kZ', r[4], K * .9, .66, dt);
 
     this.crystal.rotation.y += dt * (3 + wind * 9);
     this.glow.intensity = this.castT > 0 ? 4.5 : 2;
     this.mesh.visible = !(this.iframes > 0 && this.hurtT > 0 && Math.floor(t * 22) % 2);
+    b.scale.setScalar(1); this.mesh.updateMatrixWorld(true); this.fabric.update(dt, t); // tkanina liczy się na nieściśniętym ciele
     this.warp();
-    this.drape(t, dt, hipY, torsoY);
     this.crack(t, dt);
   }
 
@@ -361,8 +378,8 @@ export class Player {
       const p = this.head.localToWorld(new THREE.Vector3(0, .2, -.1));
       play('crack');
       for (let i = 0; i < 4 + (stage - this.stage) * 2; i++) {
-        const m = new THREE.Mesh(new THREE.TetrahedronGeometry(.05 + Math.random() * .06), toon({ color: 0xdfe4ee, flatShading: true })), q = p.clone(), w = new THREE.Vector3().randomDirection().multiplyScalar(3.5).add(this.vel.clone().multiplyScalar(.5)); w.y += 3;
-        fx.mesh(m, .9, (k, d) => { w.y -= 16 * d; q.addScaledVector(w, d); m.position.copy(q); m.rotation.x += d * 14; m.rotation.y += d * 9; m.scale.setScalar(1 - k * .7); });
+        const m = new THREE.Mesh(shared('odprysk', () => new THREE.TetrahedronGeometry(1)), toon({ color: 0xdfe4ee, flatShading: true })), s = .05 + Math.random() * .06, q = p.clone(), w = new THREE.Vector3().randomDirection().multiplyScalar(3.5).add(this.vel.clone().multiplyScalar(.5)); w.y += 3;
+        fx.mesh(m, .9, (k, d) => { w.y -= 16 * d; q.addScaledVector(w, d); m.position.copy(q); m.rotation.x += d * 14; m.rotation.y += d * 9; m.scale.setScalar(s * (1 - k * .7)); });
       }
     }
     this.stage = stage;
@@ -371,31 +388,16 @@ export class Player {
     }
   }
 
-  /** Tkaniny: im niżej, tym bardziej odlatują przeciwnie do ruchu; nogi rozpychają poły płaszcza. */
-  drape(t, dt, hipY, torsoY) {
-    const v = this.vel, F = this.flow, w = 1 - Math.exp(-7 * dt), wild = .012 + F.length() * .035, { L, R } = this;
-    F.x += (clamp(v.x / -11, -1.3, 1.3) - F.x) * w; F.z += (clamp(v.z / -11, -1.3, 1.3) - F.z) * w;
-    F.y += (clamp(-v.y / 26, 0, .6) - F.y) * w;
-    // głębokość nogi na wysokości h pod biodrem
-    const depth = ({ th, kn }) => { const y = THIGH * Math.cos(th), z = -THIGH * Math.sin(th), a = Math.tan(clamp(th, -1.2, 1.2)), c = Math.tan(clamp(th - kn, -1.2, 1.2)); return (h) => (h < y ? -a * h : z - c * (h - y)); };
-    const left = depth(L), right = depth(R), elbow = Math.max(0, .035 - Math.sin(this.armL.rotation.x) * .27);
-    for (const { p, base, geo, k: pull, tails } of this.cloth) {
-      const yaw = this.face + (tails ? hipY : torsoY), sn = Math.sin(yaw), cs = Math.cos(yaw), fx = clamp((F.x * cs - F.z * sn) * .5, -.6, .6), fz = Math.max(0, F.x * sn + F.z * cs), a = p.array;
-      for (let i = 0; i < a.length; i += 3) {
-        const x = base[i], z = base[i + 2], h = Math.max(0, -base[i + 1]), q = h * h * pull, back = z > 0 ? 1 : Math.max(.12, 1 + z * 7);
-        const wave = Math.sin(t * 6.5 - h * 6 + x * 7) * wild * h * 2;
-        let nz = z + (q * fz * .75 + wave) * back, push = 0;
-        if (tails && h > .2) {
-          const side = clamp(.5 + x * 5, 0, 1), at = left(h - .17) * (1 - side) + right(h - .17) * side, soft = Math.min(1, (h - .2) * 4);
-          // cel zależy od z, żeby płaszcz i podszewka zachowały odstęp; wypchnięty materiał unosi rąbek
-          push = z > 0 ? clamp(at - .02 + z * .55 - nz, 0, .45) * soft : -clamp(nz - at - .02 - z * .55, 0, .3) * soft;
-          nz += push;
-        } else if (!tails && x < .06 && z > -.03) { // peleryna opiera się na lewym łokciu
-          push = clamp(elbow * Math.min(1, h / .28) + .075 + z * .4 - nz, 0, .3) * clamp((.06 - x) * 9, 0, 1) * Math.min(1, h * 8); nz += push;
-        }
-        a[i] = x + q * fx * .8 + wave * .4; a[i + 1] = base[i + 1] + q * (F.y + fz * .28) * back + Math.abs(push) * .4; a[i + 2] = nz;
-      }
-      p.needsUpdate = true; geo.computeVertexNormals();
+  /** Kąty biodra i kolana, przy których kostka jest f przed biodrem i d pod nim. */
+  reachFor(f, d) {
+    const r = clamp(Math.hypot(f, d), .2, THIGH + SHIN - .004), bend = Math.acos(clamp((r * r - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN), -1, 1)), th = Math.atan2(f, d) + Math.atan2(SHIN * Math.sin(bend), THIGH + SHIN * Math.cos(bend));
+    return [th - KNEE, Math.max(0, bend - KNEE - HEEL)];
+  }
+  /** Zgina stopy w kostkach: dotykają ziemi całą podeszwą i odbijają się od niej palcami. */
+  flex() {
+    for (const [i, a] of [this.L.ft || 0, this.R.ft || 0].entries()) for (const { p, n, w, p0, n0 } of this.feet[i]) {
+      for (let k = 0; k < w.length; k++) { if (!w[k]) continue; const o = k * 3, q = a * w[k], s = Math.sin(q), c = Math.cos(q), y = p0[o + 1] + .41, z = p0[o + 2] - .045; p.array[o + 1] = y * c - z * s - .41; p.array[o + 2] = y * s + z * c + .045; n.array[o + 1] = n0[o + 1] * c - n0[o + 2] * s; n.array[o + 2] = n0[o + 1] * s + n0[o + 2] * c; }
+      p.needsUpdate = n.needsUpdate = true;
     }
   }
 }

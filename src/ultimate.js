@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './fx.js';
 import { play } from './audio.js';
 import { Demon, gash } from './demon.js';
 import { Chains } from './chains.js';
@@ -34,7 +35,7 @@ export function starMesh(color, size) {
 
 /** Super atak „Siedem Kaźni”: wybicie w powietrze, sześć cięć w rytm i upadek siódmej gwiazdy. Mag krąży dookoła Malgora, tnie go na wylot i jak pająk oplata łańcuchami. Reszta walki wtedy stoi. */
 export class Ultimate {
-  /** parts: wspólny demon i łańcuchy, gdy super atak ma kilka wersji (pojedynek.js). */
+  /** parts: wspólny demon i łańcuchy, gdy super atak ma kilka wersji (przejecie.js). */
   constructor(G, parts) {
     this.G = G;
     this.lines = $('speedlines').getContext('2d');
@@ -170,7 +171,7 @@ export class Ultimate {
       const tip = player.staffTip();
       for (let i = 0; i < 2; i++) {
         const a = Math.random() * 7, r = 2 + Math.random() * 2, y = Math.random() * 3;
-        fx.mesh(new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(...DIM) })), .4,
+        fx.mesh(new THREE.Mesh(shared('iskra', () => new THREE.OctahedronGeometry(.05)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...DIM) })), .4,
           (k, _, m) => m.position.set(tip.x + Math.cos(a + k) * r * (1 - k), tip.y + (y - 1.5) * (1 - k), tip.z + Math.sin(a + k) * r * (1 - k)));
       }
       if (t > 1.2) this.go('launch');
@@ -348,7 +349,7 @@ export class Ultimate {
     fx.burst(at, { n: 320, color: c.map((v) => v * .7), speed: 34, size: .6, life: 1.3, drag: 1, up: 6 });
     fx.light(new THREE.Vector3(0, 4, 0), great ? 0xff5a20 : 0xff2a1c, 500, .7);
     for (let i = 0; i < 7; i++) { // siedem słupów żaru w miejscach, gdzie spadły gwiazdy
-      const a = i / 7 * Math.PI * 2, m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 26, 10, 1, true).translate(0, 13, 0),
+      const a = i / 7 * Math.PI * 2, m = new THREE.Mesh(shared('slup', () => new THREE.CylinderGeometry(.35, .35, 26, 10, 1, true).translate(0, 13, 0)),
         new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
       m.position.set(Math.sin(a) * 9, 0, Math.cos(a) * 9);
       fx.mesh(m, .8, (k) => { m.scale.set(1 - k, 1, 1 - k); m.material.opacity = .45 * (1 - k); });

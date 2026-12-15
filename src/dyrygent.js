@@ -8,12 +8,15 @@ import { play } from './audio.js';
 import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js';
 import { Pendulum } from './wahadlo.js';
 import { Battalion, bake } from './batalion.js';
+import { dress } from './frak.js';
+import { Metronome } from './metronom.js';
 
 const S = .42;                                   // model jest w jednostkach szkicu, w grze ma około 6 wysokości
 const UARM = 3, FARM = 3, THIGH = 4.2, SHIN = 4.3; // długości kości modelu
 const HOT = [4.5, 1.1, .35], BONE = [2.4, 2.1, 1.6];
 const TAU = Math.PI * 2, { clamp, lerp } = THREE.MathUtils;
 const V = (...a) => new THREE.Vector3(...a), DOWN = V(0, -1, 0), FRONT = V(0, 0, 1), UP = V(0, 1, 0);
+const LEVEL = new THREE.Quaternion();
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -73,6 +76,13 @@ const CUTS = {
 /** Drugi boss. Wszystko, co robi, dzieje się na uderzenia muzyki: czas ataków liczy się w ćwierćnutach (this.beat), a nie w sekundach. */
 export class Dyrygent extends Boss {
   get name() { return 'Dyrygent'; }
+  /** Maestro słyszy, że cień milczy: daje się nabrać tylko na chwilę albo do pierwszego trafienia w cień. */
+  get prey() { const { spells, player } = this.G, d = spells?.double; return d && !d.leap && !d.seen && d.t < 1.9 ? d : player; }
+  cutShadow(e, { r = 0, w = 0, len = 0, angle = 0, path = null }) {
+    const { spells, hud } = this.G, d = spells.double; if (!d || d.leap) return; const x = d.pos.x - e.obj.position.x, z = d.pos.z - e.obj.position.z, s = Math.sin(angle), c = Math.cos(angle), along = x * s + z * c;
+    if (!(path ? path.some((p) => Math.hypot(d.pos.x - p.x, d.pos.z - p.z) < w / 2) : r ? Math.hypot(x, z) < r : along > 0 && along < len && Math.abs(x * c - z * s) < w / 2)) return;
+    spells.absorb(); if (!d.seen) { d.seen = true; hud.number(d.center.clone().setY(3), 'Przejrzał cień!', '#ffd27a', true); }
+  }
   get title() { return 'Dyrygent, Maestro Ciszy'; }
   get attacks() { return ATTACKS; }
   get limits() { return [1, .66, .33]; }           // akt I: walc, akt II: marsz, akt III: solo
@@ -87,22 +97,30 @@ export class Dyrygent extends Boss {
   build() {
     const { scene, models } = this.G, g = this.mesh = new THREE.Group(), rig = this.rig = new THREE.Group(); rig.scale.setScalar(S); g.add(rig); scene.add(g);
     this.eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.3, .3) });
-    const szata = toon({ color: 0x2c2140, hatch: true }), krew = toon({ color: 0x8d1426, hatch: true });
-    const mats = { szata, ciemny: toon({ color: 0x33294d, hatch: true }), kosc: toon({ color: 0xd8cdb4, hatch: true }), zloto: toon({ color: 0xc08a2c }), drewno: toon({ color: 0x4a1c20 }), podszewka: krew, krew, gardlo: toon({ color: 0x4d0712 }), tusz: new THREE.MeshBasicMaterial({ color: 0x07040c }), zar: this.eyeMat };
+    this.inked = []; const szata = toon({ color: 0x2c2140, hatch: true }), krew = toon({ color: 0x8d1426, hatch: true });
+    const mats = { szata, ciemny: toon({ color: 0x33294d, hatch: true }), kosc: toon({ color: 0xd8cdb4, hatch: true }), zloto: toon({ color: 0xc08a2c }), drewno: toon({ color: 0x4a1c20, hatch: true }), but: toon({ color: 0x1b1428, hatch: true }), podszewka: krew, krew, gardlo: toon({ color: 0x4d0712 }), tusz: new THREE.MeshBasicMaterial({ color: 0x07040c }), zar: this.eyeMat };
     this.rocks = [szata, mats.ciemny, mats.kosc];
-    this.J = {};
+    this.J = {}; this.low = {}; const HATCHED = { szata: 0x2c2140, ciemny: 0x33294d, krew: 0x8d1426, podszewka: 0x8d1426, drewno: 0x4a1c20, but: 0x1b1428 };
     for (const o of [...models.dyrygent.children]) {
-      const [key, mat] = o.name.split('_'), m = new THREE.Mesh(o.geometry, mats[mat]); m.castShadow = mat !== 'zar' && mat !== 'tusz';
+      const light = o.name.startsWith('low-'), [key, mat] = o.name.replace('low-', '').split('_'); if (key.startsWith('tail')) continue; // poły fraka zostały w modelu, ale gra ich nie używa: aurę daje metronom
+      if (light) { (this.low[key] ??= []).push(o.geometry); continue; }
+      const m = new THREE.Mesh(o.geometry, dress(key, mat, o.geometry, mats[mat], () => { const q = toon({ color: HATCHED[mat], hatch: true }); this.inked.push(q); return q; })); m.castShadow = !['zar', 'tusz', 'krew', 'podszewka', 'gardlo'].includes(mat);
       if (['uarm', 'farm', 'thigh', 'shin', 'foot'].includes(key)) for (const s of 'RL') (this.J[key + s] ??= new THREE.Group()).add(s === 'R' ? m : m.clone());
       else (this.J[key] ??= new THREE.Group()).add(m);
     }
+    this.rocks.push(...this.inked);
     const { torso, head, pend } = this.J; pend.position.set(0, 1.3, 1.55); head.add(pend); head.position.set(0, 5.75, .1); head.rotation.order = torso.rotation.order = 'YXZ'; torso.add(head);
+    const { epo, klucz } = this.J; klucz.position.set(0, 2.15, -1.02); head.add(klucz); // klucz nakręca go z tyłu głowy
+    this.J.epoL = epo; const er = this.J.epoR = epo.clone(); er.scale.x = -1; delete this.J.epo; for (const [k, s] of [['epoL', 1], ['epoR', -1]]) { this.J[k].position.set(s * 1.9, 4.75, .05); torso.add(this.J[k]); }
     this.J.batonL = this.J.baton.clone(); // druga batuta, tylko na solo
-    for (const k in this.J) if (k !== 'head' && k !== 'pend') rig.add(this.J[k]);
+    for (const k in this.J) if (!this.J[k].parent) rig.add(this.J[k]);
     this.hands = [-1, 1].map((sx) => ({ h: new THREE.Group(), sx, pos: V(), lift: 0, over: null })); // super atak steruje nimi jak łapami Malgora
     this.shards = []; this.ghosts = []; this.loot = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); this.loot.visible = false;
 
     // powidoki: gotowe kopie sylwetki, które zostają w miejscu i gasną
+    const none = new THREE.BufferGeometry(), deep = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }), unit = new THREE.Group(), thin = {}, slim = []; none.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+    const body = (k) => { const geos = this.low[k] ?? this.low[k.slice(0, -1)]; return geos ? thin[k] ??= bake(unit, [[unit, geos]], V()) : none; }; // lekka bryła całej części
+    for (const k in this.J) { const meshes = this.J[k].children.filter((o) => o.isMesh); meshes.forEach((o, i) => slim.push([o, i ? none : body(k === 'batonL' ? 'baton' : k)])); }
     const copy = (color) => {
       const r = rig.clone(true), m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }); r.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
       const e = new THREE.Group(); e.add(r); e.visible = false; scene.add(e); return { e, m, t: 0, from: [], to: [] };
@@ -110,15 +128,9 @@ export class Dyrygent extends Boss {
     this.echoes = Array.from({ length: 5 }, () => copy(0x9c1226)); this.ghostsB = Array.from({ length: 3 }, () => copy(0x8f6ad0)); // widma chóru są fioletowe, żeby odróżnić je od niego
     const copies = [...this.echoes, ...this.ghostsB];
     this.rig.traverse((o) => { for (const q of copies) q.from.push(o); }); for (const q of copies) q.e.children[0].traverse((o) => q.to.push(o));
-
-    // poły fraka: wstęgi ciągnące się za nim w świecie
-    this.tails = [[-.75, -.5, 1.0], [.75, -.5, 1.0], [0, -.1, .85]].map(([x, y, w], n) => {
-      const N = 10, geo = new THREE.BufferGeometry(), idx = [];
-      for (let i = 0; i < N - 1; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 3; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 9), 3)); geo.setIndex(idx);
-      const out = new THREE.Mesh(geo, toon({ color: 0x2c2140, side: THREE.FrontSide })), inn = new THREE.Mesh(geo, toon({ color: 0x8d1426, side: THREE.BackSide })), m = new THREE.Group(); m.add(out, inn); out.castShadow = true; out.frustumCulled = inn.frustumCulled = false; scene.add(m);
-      return { m, geo, N, w, n, at: V(x, y, -.7), pts: Array.from({ length: N }, () => V()) };
-    });
+    for (const q of copies) for (const [o, geo] of slim) { // najpierw sama głębia, potem kolor: prześwitująca sylwetka ma jedną warstwę, a nie dziesiątki
+      const m = q.to[q.from.indexOf(o)]; m.geometry = geo; m.renderOrder = 2; m.frustumCulled = false; if (geo === none) { m.layers.disableAll(); continue; } const d = new THREE.Mesh(geo, deep); d.renderOrder = 1; d.frustumCulled = false; d.castShadow = false; m.add(d);
+    }
 
     // orkiestra unosi się za krawędzią areny
     this.orchestra = new Orchestra(scene, models.orkiestra, this.eyeMat); this.players = this.orchestra.players; const seat = (kind, a, r) => this.orchestra.seat(kind, a, r);
@@ -128,13 +140,14 @@ export class Dyrygent extends Boss {
       for (const [d, r] of [[-.42, 6], [-.21, 7.5], [0, 6], [.21, 7.5], [.42, 6]]) seat('chor', o + d, ARENA_R + r);
       for (const d of [.80, 1.0, 1.2]) seat('cello', o + d, ARENA_R + 6);
     }
+    this.halo = new Metronome(torso); // dopiero po kopiach: tarczę ma tylko on, nie jego powidoki, widma ani szeregi
     this.trail = new Trail(scene); this.giant = new Pendulum(scene); this.path = new Footpath(scene);
     this.now = Object.fromEntries(KEYS.map((k) => [k, [...POSE.garda[k]]])); this.want = POSE.garda; this.snap = 12;
     this.rate = Object.fromEntries(KEYS.map((k) => [k, POSE.garda[k].map(() => 0)])); this.move = V(); this.was = V(); this.lean = V(); this.bound = 0; this.leadR = true;
     this.feet = [-1, 1].map((sx) => ({ sx, at: V(), from: V(), t: 1, dur: .2, y: 0, yaw: 0, free: true }));
   }
 
-  hide(on = true) { for (const o of [this.mesh, this.trail.m, ...this.tails.map((t) => t.m), ...this.players.map((p) => p.m)]) o.visible = !on; if (on) { this.giant.hide(); this.silenceVoices(); for (const q of [...this.echoes, ...this.ghostsB]) q.e.visible = false; } }
+  hide(on = true) { for (const o of [this.mesh, this.trail.m, ...this.players.map((p) => p.m)]) o.visible = !on; if (on) { this.giant.hide(); this.silenceVoices(); for (const q of [...this.echoes, ...this.ghostsB]) q.e.visible = false; } }
   fill() {} regrow() {} shed() {} tryEvade() {} volley() {} readDash() {} updateStolen() {}
   /** Cięcie Ciszy dosłownie ucisza orkiestrę. */
   sever() {
@@ -146,13 +159,13 @@ export class Dyrygent extends Boss {
     super.clearAttacks(); for (const g of this.ghostsB) g.e.visible = false; Object.assign(this, { hp: this.maxHp, phase: 1, poise: 0, maxPoise: POISE, poiseT: 0, toughT: 0, stunned: false, invuln: false, stolen: null, castCd: 99, stealCd: 99, harassT: 1e9, duet: null, cueT: 0, feints: 0, lesson: null, evadeCd: 0, guardCd: 99, readCd: 0, rage: 0, angle: 0, mouth: 0, mouthTo: 0, flash: 0, spread: 0, spreadTo: 0, recoil: 0, script: null, last: null, prev: null, bag: [], combo: 4, idle: .9, hover: 5.2, hoverTo: 5.2 });
     this.evade = null; this.roam = { x: 0, z: 0 }; this.pos.set(0, 0, 0); this.tilt.set(0, 0, 0); this.forgetHabits(); this.G.hud.lesson(''); this.G.hud.attack(''); this.G.world.setMood(.5);
     if (!this.army) this.recruit();
-    this.hide(false); this.go('garda', 99); for (const k of KEYS) { this.now[k] = [...POSE.garda[k]]; this.rate[k].fill(0); } this.bound = 0; this.move.set(0, 0, 0); this.lean.set(0, 0, 0); this.was.copy(this.pos); for (const f of this.feet) f.free = true; for (const t of this.tails) t.pts.forEach((p, i) => p.set(0, 4 - i * .2, -i * .5));
+    this.hide(false); this.go('garda', 99); for (const k of KEYS) { this.now[k] = [...POSE.garda[k]]; this.rate[k].fill(0); } this.bound = 0; this.move.set(0, 0, 0); this.lean.set(0, 0, 0); this.was.copy(this.pos); for (const f of this.feet) f.free = true;
     this.animate(.001); this.animate(0);
   }
   /** Odlewa z siebie żołnierzy: każda poza to jedna gotowa bryła. */
   recruit() {
-    const poses = {}; this.air = .06; this.rig.remove(this.J.batonL);
-    for (const p of ['dyrygent', 'zamach', 'pchniecie']) { this.go(p, 99); for (const k of KEYS) { this.now[k] = [...POSE[p][k]]; this.rate[k].fill(0); } for (const f of this.feet) f.free = true; this.angle = this.spin = 0; this.beat = .5; this.animate(0); poses[p] = bake(this.rig, this.pos, .06); }
+    const poses = {}, parts = Object.keys(this.J).filter((k) => k !== 'batonL').map((k) => [this.J[k], this.low[k] ?? this.low[k.slice(0, -1)] ?? []]); this.air = .06; this.rig.remove(this.J.batonL);
+    for (const p of ['dyrygent', 'zamach', 'pchniecie']) { this.go(p, 99); for (const k of KEYS) { this.now[k] = [...POSE[p][k]]; this.rate[k].fill(0); } for (const f of this.feet) f.free = true; this.angle = this.spin = 0; this.beat = .5; this.animate(0); poses[p] = bake(this.rig, parts, this.pos, .06); }
     this.rig.add(this.J.batonL); this.air = this.beat = 0; this.army = new Battalion(this.G.scene, poses);
   }
   clearAttacks() { super.clearAttacks(); this.due = false; this.silenceVoices(); this.repeats = []; this.army?.clear(); this.held = false; if (this.giant.on) { this.giant.hide(); this.pos.clampLength(0, ARENA_R - 4); } this.rushing = false; this.air = 0; this.spinTo = this.spin = 0; for (const e of this.marksB) this.G.fx.remove(e); this.marksB = []; this.section = null; for (const g of this.ghostsB) g.e.visible = false; this.go('garda'); }
@@ -172,7 +185,7 @@ export class Dyrygent extends Boss {
   mark(pos, o, end, from = this.beat) { // from: od którego uderzenia się wypełnia (wcześniej jest pusty: to dopiero następny cios)
     const born = this.beat, secs = (end - born) * this.q, e = this.G.fx.telegraph(pos, { color: [1.7, .2, .1], ...o, dur: secs }), u = e.obj.material.uniforms, full = u.uC.value.clone(); e.dur = secs + 2;
     e.step = () => { u.uC.value.copy(full).multiplyScalar(this.beat < from ? .22 : 1); // przygaszony, dopóki nie przyjdzie jego kolej
-      u.uK.value = clamp((this.beat - from) / (end - from), 0, 1); if (this.beat >= end) this.G.fx.remove(e); }; this.marksB.push(e); if (this.marksB.length > 40) this.marksB.splice(0, 20); return e;
+      u.uK.value = clamp((this.beat - from) / (end - from), 0, 1); if (this.beat >= end) { this.cutShadow(e, o); this.G.fx.remove(e); } }; this.marksB.push(e); if (this.marksB.length > 40) this.marksB.splice(0, 20); return e;
   }
   go(name, snap = 13) { this.want = POSE[name]; this.snap = snap; }
 
@@ -719,8 +732,11 @@ export class Dyrygent extends Boss {
   /** Dwie kości zgięte w stawie: ręka albo noga sięga do punktu `to`, staw wychyla się w stronę `pole`. */
   reach(up, low, a, to, l1, l2, pole) {
     const d = to.clone().sub(a), len = clamp(d.length(), .5, (l1 + l2) * .995), u = d.normalize(), q = (len * len + l1 * l1 - l2 * l2) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - q * q));
-    const side = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(), mid = a.clone().addScaledVector(u, q).addScaledVector(side, h), end = a.clone().addScaledVector(u, len);
-    up.position.copy(a); up.quaternion.setFromUnitVectors(DOWN, mid.clone().sub(a).normalize()); low.position.copy(mid); low.quaternion.setFromUnitVectors(DOWN, end.clone().sub(mid).normalize()); return end;
+    const side = pole.clone().addScaledVector(u, -pole.dot(u)).normalize(), aim = (o, dir) => { // przy ręce uniesionej pionowo obrót byłby przypadkowy, więc kość niesie swój poprzedni skręt
+      const w = o.userData, flat = new THREE.Quaternion().setFromUnitVectors(DOWN, dir); if (!w.dir || !this.dt) o.quaternion.copy(flat);
+      else { o.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(w.dir, dir)).normalize(); o.quaternion.slerp(flat, (1 - Math.exp(-22 * this.dt)) * (1 - THREE.MathUtils.smoothstep(dir.y, .35, .9))); } (w.dir ||= V()).copy(dir); };
+    const mid = a.clone().addScaledVector(u, q).addScaledVector(side, h), end = a.clone().addScaledVector(u, len);
+    up.position.copy(a); aim(up, mid.clone().sub(a).normalize()); low.position.copy(mid); aim(low, end.clone().sub(mid).normalize()); return end;
   }
 
   /**
@@ -758,7 +774,7 @@ export class Dyrygent extends Boss {
   }
 
   animate(dt) {
-    const beat3 = this.beat, t = this.G.time, n = this.now, w = this.want, ease = (k) => 1 - Math.exp(-k * dt), { J } = this, duel = this.G.ult?.active && this.G.ult.duel, ult = this.G.ult?.active && !duel;
+    this.dt = dt; const beat3 = this.beat, t = this.G.time, n = this.now, w = this.want, ease = (k) => 1 - Math.exp(-k * dt), { J } = this, duel = this.G.ult?.active && this.G.ult.duel, ult = this.G.ult?.active && !duel;
     this.hover += (this.hoverTo - this.hover) * ease(this.hoverTo < 4 ? 14 : 4); this.mouth += (this.mouthTo - this.mouth) * ease(9);
     this.house += ((this.phase === 3 ? this.last === 'transition' ? this.dim : 1 : 0) - this.house) * ease(5); J.batonL.visible = this.phase === 3 && !this.disarmed && (this.last !== 'transition' || beat3 > 8);
     this.flash = Math.max(0, this.flash - dt * 4); this.recoil = Math.max(0, this.recoil - dt * 3.5); this.cueT = Math.max(0, this.cueT - dt);
@@ -768,7 +784,8 @@ export class Dyrygent extends Boss {
 
     // gdy dyryguje, ręce kreślą takt (na trzy, a w marszu na dwa); w gardzie lekko sprężynuje
     const beat = this.beat, f = beat % 1, hop = Math.sin(f * Math.PI), leads = this.want === POSE.dyrygent, hr = V(...n.hr), hl = V(...n.hl), b = V(...n.b);
-    if (leads) { const at = this.meter === 4 ? [[0, -4.6, 1], [0, 2.4, -.4]] : [[0, -4.6, 1], [-3.2, -.6, 0], [0, 2.2, -.4]], N = at.length, i = Math.floor(((beat % N) + N) % N), p = at[(i + N - 1) % N], q = at[i], e = 1 - (1 - f) ** 3; for (const [h, s] of [[hr, 1], [hl, -1]]) { h.x += lerp(p[0], q[0], e) * s; h.y += lerp(p[1], q[1], e); h.z += lerp(p[2], q[2], e); } b.y += hop * .6; b.x += Math.sin(beat * Math.PI * 2 / 3) * .5; }
+    this.wave ||= V(); this.flick ||= V(); const wave = V(), flick = V(); if (leads) { const at = this.meter === 4 ? [[0, -4.6, 1], [0, 2.4, -.4]] : [[0, -4.6, 1], [-3.2, -.6, 0], [0, 2.2, -.4]], N = at.length, i = Math.floor(((beat % N) + N) % N), p = at[(i + N - 1) % N], q = at[i], e = 1 - (1 - f) ** 3; wave.set(lerp(p[0], q[0], e), lerp(p[1], q[1], e), lerp(p[2], q[2], e)); flick.set(Math.sin(beat * Math.PI * 2 / 3) * .5, hop * .6, 0); }
+    const glide = dt ? ease(this.calm || 30) : 1; this.wave.lerp(wave, glide); this.flick.lerp(flick, glide); for (const [h, s] of [[hr, 1], [hl, -1]]) { h.x += this.wave.x * s; h.y += this.wave.y; h.z += this.wave.z; } b.add(this.flick); // wchodzi w dyrygowanie i z niego wychodzi płynnie
     const lift = Math.max(0, this.hover - 5.2), [fr, fl] = this.legs(dt, n, this.air + lift), B = this.bound, L = this.lean, step = this.feet.reduce((s, f) => s + Math.sin(Math.PI * Math.min(1, f.t)), 0);
     const guard = this.want === POSE.garda && !this.stunned, py = n.p[1] - (guard ? .45 * (1 - hop) : 0) - this.recoil * .8 - step * .28 - B * .9;
 
@@ -784,6 +801,8 @@ export class Dyrygent extends Boss {
     const sh = (x) => V(x, 4.75, .05).applyMatrix4(T.matrix), hy = n.r[0] * .6, hip = (x) => V(P.x + Math.cos(hy) * x, P.y - .1, P.z - Math.sin(hy) * x), back = V(0, -.6, -1);
     const wr = this.reach(J.uarmR, J.farmR, sh(-1.9), hr, UARM, FARM, V(-.7, -.5, -.6)), wl = this.reach(J.uarmL, J.farmL, sh(1.9), hl, UARM, FARM, V(.7, -.5, -.6));
     J.handR.position.copy(wr); J.handR.quaternion.copy(J.farmR.quaternion); J.handL.position.copy(wl); J.handL.quaternion.copy(J.farmL.quaternion);
+    for (const s of ['R', 'L']) { const d = V(0, -1, 0).applyQuaternion(J[`uarm${s}`].quaternion).applyQuaternion(T.quaternion.clone().invert()); J[`epo${s}`].quaternion.setFromUnitVectors(DOWN, d).slerp(LEVEL, .62); } // naramiennik unosi się trochę razem z ręką
+    J.klucz.rotation.z = -beat * .8;
     J.baton.position.copy(V(0, -.75, 0).applyQuaternion(J.farmR.quaternion).add(wr)); J.baton.quaternion.setFromUnitVectors(FRONT, b.normalize());
     if (J.batonL.visible) { J.batonL.position.copy(V(0, -.75, 0).applyQuaternion(J.farmL.quaternion).add(wl)); J.batonL.quaternion.setFromUnitVectors(FRONT, V(-b.x * .7 + .25, b.y * .6 + .3, Math.abs(b.z) + .2).normalize()); }
     for (const [s, x, g] of [['R', -.5, fr], ['L', .5, fl]]) { const e = this.reach(J[`thigh${s}`], J[`shin${s}`], hip(x), V(g[0], g[1], g[2]), THIGH, SHIN, V(x * .5 + Math.sin(g[3]) * .6, .1, 1)); J[`foot${s}`].position.copy(e); J[`foot${s}`].rotation.set(g[4], g[3], 0, 'YXZ'); }
@@ -792,23 +811,7 @@ export class Dyrygent extends Boss {
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .3 + this.house * .035, this.flash * .1, this.flash * .08 + this.house * .012);
     for (const q of this.echoes) if (q.t > 0) { q.t -= dt; q.m.opacity = .55 * Math.max(0, q.t / q.life); if (q.t <= 0) q.e.visible = false; }
     this.mesh.updateMatrixWorld(); this.trail.update(J.baton.localToWorld(V(0, 0, 2)), J.baton.localToWorld(V(0, 0, 7.4)), dt, t);
-    this.cloth(dt, t); this.band(dt, t, beat);
-  }
-
-  cloth(dt, t) {
-    this.mesh.updateMatrixWorld(); const M = this.J.torso.matrixWorld, right = V().setFromMatrixColumn(M, 0).normalize(), behind = V().setFromMatrixColumn(this.mesh.matrixWorld, 2).normalize().negate(), SEG = .46;
-    for (const c of this.tails) {
-      const P = c.pts, a = c.geo.attributes.position, g = V(); P[0].copy(c.at).applyMatrix4(M);
-      for (let i = 1; i < c.N; i++) {
-        g.copy(behind).multiplyScalar(.85).addScaledVector(right, (c.n - 1 ? -.28 : .28) * (c.n === 2 ? 0 : 1)); g.y = -.75 + i * .07 + Math.sin(t * 4 - i * .7 + c.n * 2) * .22; g.normalize().multiplyScalar(SEG).add(P[i - 1]);
-        P[i].lerp(g, 1 - Math.exp(-(15 - i) * dt)); g.copy(P[i]).sub(P[i - 1]); const len = g.length(), max = SEG * 1.35; if (len > max) P[i].copy(P[i - 1]).addScaledVector(g, max / len); P[i].y = Math.max(.08, P[i].y);
-      }
-      for (let i = 0; i < c.N; i++) {
-        const q = i / (c.N - 1), w = c.w * S * (1 + 1.5 * Math.sin(Math.min(1, q * 1.3) * Math.PI * .6)) * (1 - Math.max(0, q - .75) * 1.4), tip = i === c.N - 1 ? P[i - 1] : P[i]; // koniec rozcięty w jaskółczy ogon
-        for (let j = 0; j < 3; j++) { const p = j === 1 ? tip : P[i], u = (j - 1) * w; a.setXYZ(i * 3 + j, p.x + right.x * u, p.y + right.y * u + (j === 1 ? .08 : 0), p.z + right.z * u); }
-      }
-      a.needsUpdate = true; c.geo.computeVertexNormals();
-    }
+    this.halo.update(dt, beat, t, { want: this.hp > 0 ? this.stunned ? .5 : 1 : 0, red: this.phase === 3 ? 1 : 0, shake: this.stunned || this.due ? 1 : 0, camera: this.G.camera }); this.band(dt, t, beat);
   }
 
   band(dt, t, beat) {
