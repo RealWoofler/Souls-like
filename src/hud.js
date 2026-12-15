@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js';
-import { PARRY_CD } from './player.js';
-import { maskIcon } from './mask.js';
+import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=376cd87d';
+import { PARRY_CD } from './player.js?v=376cd87d';
+import { maskIcon } from './mask.js?v=376cd87d';
 
 const $ = (id) => document.getElementById(id);
 const v = new THREE.Vector3();

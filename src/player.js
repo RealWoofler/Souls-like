@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { shared } from './fx.js';
-import { toon } from './toon.js';
-import { ARENA_R } from './world.js';
-import { play } from './audio.js';
-import { openRift } from './rift.js';
-import { dressed } from './stroj.js';
-import { crackable, STAGES } from './mask.js';
-import { Fabric } from './tkanina.js';
+import { shared } from './fx.js?v=376cd87d';
+import { toon } from './toon.js?v=376cd87d';
+import { ARENA_R } from './world.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
+import { openRift } from './rift.js?v=376cd87d';
+import { dressed } from './stroj.js?v=376cd87d';
+import { crackable, STAGES } from './mask.js?v=376cd87d';
+import { Fabric } from './tkanina.js?v=376cd87d';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;

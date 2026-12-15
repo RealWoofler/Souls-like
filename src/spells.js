@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { shared } from './fx.js';
-import { toon } from './toon.js';
-import { play } from './audio.js';
-import { more, PACT } from './nowe.js';
+import { shared } from './fx.js?v=376cd87d';
+import { toon } from './toon.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
+import { more, PACT } from './nowe.js?v=376cd87d';
 
 const CYAN = [.6, 2.8, 3.4], BLUE = [1.6, 2.4, 5], VIOLET = [2.2, 1, 4], FIRE = [4.5, 1.7, .4], GOLD = [4.5, 3, .8];
 const HOLE_R = 10; // zasięg czarnej dziury

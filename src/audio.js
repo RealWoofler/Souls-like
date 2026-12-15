@@ -1,4 +1,4 @@
-import { initMusic } from './music.js';
+import { initMusic } from './music.js?v=376cd87d';
 
 // Efekty to nagrania z dzwieki/gra, złożone skryptem dzwieki/miksuj.py. Muzykę gra osobno music.js.
 let ctx = null, bus;
@@ -24,7 +24,7 @@ const RATES = { heart: (k = 0) => 1 + .14 * k, shard: (i = 1) => .84 + .06 * Mat
 const GAP = .035, VOICES = 4; // ten sam dźwięk nie odpala się dwa razy naraz i nie tworzy ściany hałasu
 
 // pliki ściągają się od razu, a rozpakowują, gdy przeglądarka pozwoli na dźwięk
-const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => fetch(`./dzwieki/gra/${name}${i + 1}.ogg`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { console.warn('Brak dźwięku', name, e); return null; }))]));
+const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => fetch(`./dzwieki/gra/${name}${i + 1}.ogg?v=376cd87d`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { console.warn('Brak dźwięku', name, e); return null; }))]));
 const bank = {}, state = {};
 
 export function initAudio() {

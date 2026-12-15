@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { shared } from './fx.js';
-import { play } from './audio.js';
-import { Demon, gash } from './demon.js';
-import { Chains } from './chains.js';
+import { shared } from './fx.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
+import { Demon, gash } from './demon.js?v=376cd87d';
+import { Chains } from './chains.js?v=376cd87d';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];

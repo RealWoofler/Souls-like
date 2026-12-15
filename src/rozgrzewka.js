@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { Fx } from './fx.js';
-import { Boss, clawMarks } from './boss.js';
-import { stolen } from './kradzione.js';
-import { Spells, suction, fallingRock, vortexMesh } from './spells.js';
-import { geyser } from './zywa_arena.js';
-import { gash } from './demon.js';
-import { thrust, arc, whirl, plunge, string, drum, ripple, beam } from './batuta.js';
-import { openRift } from './rift.js';
+import { Fx } from './fx.js?v=376cd87d';
+import { Boss, clawMarks } from './boss.js?v=376cd87d';
+import { stolen } from './kradzione.js?v=376cd87d';
+import { Spells, suction, fallingRock, vortexMesh } from './spells.js?v=376cd87d';
+import { geyser } from './zywa_arena.js?v=376cd87d';
+import { gash } from './demon.js?v=376cd87d';
+import { thrust, arc, whirl, plunge, string, drum, ripple, beam } from './batuta.js?v=376cd87d';
+import { openRift } from './rift.js?v=376cd87d';
 
 /**
  * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.

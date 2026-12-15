@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARENA_R } from './world.js';
+import { ARENA_R } from './world.js?v=376cd87d';
 
 const MAX = 400;
 const mat4 = new THREE.Matrix4();

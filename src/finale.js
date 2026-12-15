@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play } from './audio.js';
-import { gash } from './demon.js';
-import { toon } from './toon.js';
-import { openRift } from './rift.js';
+import { play } from './audio.js?v=376cd87d';
+import { gash } from './demon.js?v=376cd87d';
+import { toon } from './toon.js?v=376cd87d';
+import { openRift } from './rift.js?v=376cd87d';
 
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep } = THREE.MathUtils, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

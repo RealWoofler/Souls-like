@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { starMesh } from './ultimate.js';
-import { ARENA_R } from './world.js';
-import { play } from './audio.js';
+import { starMesh } from './ultimate.js?v=376cd87d';
+import { ARENA_R } from './world.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
 
 const COLOR = [.7, 3.2, 2.8], LIFE = 7, PULL = 4.5, MAX = 9;
 const HEAL = 1, CHARGE = 2, EVERY = 600, EATEN = 50; // co tyle obrażeń Malgor wypluwa jeden odłamek

@@ -1,24 +1,24 @@
 import * as THREE from 'three';
-import { createWorld, ARENA_R } from './world.js';
-import { Fx } from './fx.js';
-import { Input } from './input.js';
-import { Arena } from './arena.js';
-import { Player } from './player.js';
-import { Boss } from './boss.js';
-import { Dyrygent } from './dyrygent.js';
-import { Orbs } from './orbs.js';
-import { Spells } from './spells.js';
-import { Hud } from './hud.js';
-import { Ultimate } from './ultimate.js';
-import { Takeover } from './przejecie.js';
-import { Shards } from './shards.js';
-import { Finale } from './finale.js';
-import { LastBeat } from './ostatni_takt.js';
-import { Picker, loadout } from './wybor.js';
-import { initAudio, play } from './audio.js';
-import { loadModels, prefetchDyrygent, loadDyrygent } from './models.js';
-import { updateMusic, toggleMusic, setScore } from './music.js';
-import { warm } from './rozgrzewka.js';
+import { createWorld, ARENA_R } from './world.js?v=376cd87d';
+import { Fx } from './fx.js?v=376cd87d';
+import { Input } from './input.js?v=376cd87d';
+import { Arena } from './arena.js?v=376cd87d';
+import { Player } from './player.js?v=376cd87d';
+import { Boss } from './boss.js?v=376cd87d';
+import { Dyrygent } from './dyrygent.js?v=376cd87d';
+import { Orbs } from './orbs.js?v=376cd87d';
+import { Spells } from './spells.js?v=376cd87d';
+import { Hud } from './hud.js?v=376cd87d';
+import { Ultimate } from './ultimate.js?v=376cd87d';
+import { Takeover } from './przejecie.js?v=376cd87d';
+import { Shards } from './shards.js?v=376cd87d';
+import { Finale } from './finale.js?v=376cd87d';
+import { LastBeat } from './ostatni_takt.js?v=376cd87d';
+import { Picker, loadout } from './wybor.js?v=376cd87d';
+import { initAudio, play } from './audio.js?v=376cd87d';
+import { loadModels, prefetchDyrygent, loadDyrygent } from './models.js?v=376cd87d';
+import { updateMusic, toggleMusic, setScore } from './music.js?v=376cd87d';
+import { warm } from './rozgrzewka.js?v=376cd87d';
 
 const canvas = document.getElementById('game');
 const world = createWorld(canvas);
@@ -107,7 +107,7 @@ const malgor = G.boss, kazn = G.ult, przejecie = new Takeover(G, kazn), egzekucj
 const need = async (id) => { if (id === 'dyrygent' && !G.models.dyrygent) Object.assign(G.models, await loadDyrygent()); };
 G.setBoss = (id) => {
   if (!BOSSES[id]) id = 'malgor';
-  if (id === 'dyrygent' && !G.models.dyrygent) { need(id).then(() => G.setBoss(id)); return; }
+  if (id === 'dyrygent' && !G.models.dyrygent) { need(id).then(() => G.setBoss(id), (e) => console.error('Dyrygent się nie wczytał', e)); return; }
   G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? przejecie : kazn; G.finale = id === 'dyrygent' ? takt : egzekucja; G.bossId = id; G.boss.hide(false);
   try { localStorage.setItem('boss', id); } catch { /* bez zapisu też działa */ }
   for (const b of bosses.children) b.setAttribute('aria-pressed', b.dataset.id === id);
@@ -118,7 +118,11 @@ for (const id in BOSSES) {
   const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.dataset.id = id; b.textContent = BOSSES[id].name; s.textContent = BOSSES[id].note; b.append(s);
   b.onclick = async () => {
     b.blur(); if (b.getAttribute('aria-busy')) return;
-    if (id === 'dyrygent' && !G.models.dyrygent) { b.setAttribute('aria-busy', 'true'); s.textContent = 'Wczytywanie…'; await need(id); s.textContent = BOSSES[id].note; b.removeAttribute('aria-busy'); }
+    if (id === 'dyrygent' && !G.models.dyrygent) {
+      b.setAttribute('aria-busy', 'true'); s.textContent = 'Wczytywanie…';
+      try { await need(id); } catch (e) { console.error('Dyrygent się nie wczytał', e); s.textContent = 'Nie wczytał się, kliknij jeszcze raz'; b.removeAttribute('aria-busy'); return; }
+      s.textContent = BOSSES[id].note; b.removeAttribute('aria-busy');
+    }
     G.setBoss(id); setState('menu'); G.hud.show(false); intro();
   };
   bosses.append(b);
@@ -274,7 +278,7 @@ G.equip(loadout());
 G.trening = { on: false, menu() {}, build() {}, tick() {} }; // w samej grze treningu nie ma
 const picker = new Picker(G, document.getElementById('wybor'));
 let saved = null; try { saved = localStorage.getItem('boss'); } catch { /* jw. */ }
-if (saved === 'dyrygent') await need(saved);
+if (saved === 'dyrygent') await need(saved).catch((e) => { console.error('Dyrygent się nie wczytał', e); saved = 'malgor'; }); // bez jego modeli gra rusza z Malgorem
 G.setBoss(saved); intro();
 requestAnimationFrame(frame);
 prefetchDyrygent();

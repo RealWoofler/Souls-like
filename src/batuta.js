@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shared } from './fx.js';
+import { shared } from './fx.js?v=376cd87d';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 

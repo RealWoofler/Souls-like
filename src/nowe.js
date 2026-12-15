@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { toon } from './toon.js';
-import { play } from './audio.js';
-import { gash } from './demon.js';
+import { toon } from './toon.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
+import { gash } from './demon.js?v=376cd87d';
 
 const $ = (id) => document.getElementById(id), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const BLOOD = [3.6, .3, .2], BONE = [2.6, 2.1, 1.4], SHADE = [.7, .35, 2.6];

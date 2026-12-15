@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { shared } from './fx.js';
-import { toon } from './toon.js';
-import { play } from './audio.js';
-import { crackMesh } from './podloga.js';
-import { LivingArena, lavaMaterial, flameEdge, geyser } from './zywa_arena.js';
+import { shared } from './fx.js?v=376cd87d';
+import { toon } from './toon.js?v=376cd87d';
+import { play } from './audio.js?v=376cd87d';
+import { crackMesh } from './podloga.js?v=376cd87d';
+import { LivingArena, lavaMaterial, flameEdge, geyser } from './zywa_arena.js?v=376cd87d';
 
 const TAU = Math.PI * 2;
 const FLOOR_R = 31.5; // promień całej podłogi (i skala tekstury)
