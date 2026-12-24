@@ -1,4 +1,4 @@
-import { SPELLS, SLOTS } from './spells.js?v=55cc4fed';
+import { SPELLS, SLOTS } from './spells.js?v=8f37c416';
 
 const SAVE = 'zaklecia', all = [];
 const valid = (ids) => Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every((id) => SPELLS.some((s) => s.id === id));
@@ -25,12 +25,14 @@ export class Picker {
     this.cards = SPELLS.map((s) => {
       const b = el('button', 'karta'); b.style.setProperty('--c', s.color); b.dataset.id = s.id;
       b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${s.icon}</svg><b>${s.name}</b><span>${s.hint}</span><kbd></kbd>`;
-      b.onclick = () => this.put(s.id, this.slot);
-      b.onpointerenter = () => { this.over = s.id; }; b.onpointerleave = () => { this.over = null; };
+      b.onclick = (e) => { this.put(s.id, this.slot); if (e.detail) { b.blur(); if (b.matches(':hover')) this.over = s.id; this.describe(); } }; // po kliknięciu myszą karta nie zostaje zaznaczona, więc klawisz działa tylko na tę pod kursorem
+      b.onpointerenter = b.onfocus = () => { this.over = s.id; this.describe(); }; b.onpointerleave = b.onblur = () => { this.over = null; this.describe(); };
       cards.append(b); return b;
     });
-    box.append(row, cards);
+    this.opis = el('p', 'opis'); // nazwa i opis zaklęcia pod kursorem, a bez kursora tego z wybranego klawisza
+    box.append(row, cards, this.opis);
     addEventListener('keydown', (e) => {
+      if (e.repeat || this.G.quiet?.()) return;
       const i = SLOTS.findIndex((s) => s.codes.includes(e.code)), id = this.over || (box.contains(document.activeElement) && document.activeElement.dataset.id);
       if (i >= 0 && id && box.offsetParent) this.put(id, i);
     });
@@ -56,5 +58,12 @@ export class Picker {
     for (const c of this.cards) {
       const s = hand.find((q) => q.id === c.dataset.id); c.classList.toggle('mam', !!s); c.querySelector('kbd').textContent = s ? s.key : '';
     }
+    this.describe();
+  }
+
+  describe() {
+    const s = SPELLS.find((q) => q.id === this.over) || this.G.spells.hand[this.slot];
+    this.opis.style.setProperty('--c', s.color);
+    this.opis.innerHTML = `<b>${s.name}</b>${s.hint}`;
   }
 }

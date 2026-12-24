@@ -105,6 +105,22 @@ const bell = (m) => bake(2.6, (c, out) => {
   for (const [h, v, d] of [[1, 1, 2.6], [2.76, .5, 1.5], [5.4, .3, .8], [8.9, .15, .4]]) osc(c, gain(c, out, [[0, 0], [.003, v], [d * .3, v * .3], [d, 0]]), 'sine', hz(m) * h);
 });
 
+// ---------- cicha muzyka zakończenia Króla: same czyste sinusy, bez przesteru i szumu
+/** Harfa: szarpnięta struna, wyższe składowe gasną szybciej. */
+const harp = (m) => bake(4.5, (c, out) => {
+  for (let h = 1; h <= 7 && hz(m) * h < 9000; h++) { const d = 4.4 / h ** .7 * Math.min(1, 1.25 - (m - 38) / 130), v = 1 / h ** 1.5; osc(c, gain(c, out, [[0, 0], [.005, v], [d * .15, v * .5], [d * .45, v * .15], [d, 0]]), 'sine', hz(m) * h * (1 + .0003 * h * h)); }
+});
+/** Mgła: miękki akord w tle, narasta i gaśnie. */
+const mist = (m) => bake(7, (c, out) => {
+  const env = gain(c, out, [[0, 0], [1.6, 1], [4, .8], [7, 0]]);
+  for (const [h, v] of [[1, 1], [2, .32], [3, .1]]) for (const d of [-4, 3]) osc(c, gain(c, env, v * .3), 'sine', hz(m) * h, d);
+});
+/** Szkło: palec na brzegu kieliszka. */
+const glass = (m) => bake(4.5, (c, out) => {
+  const env = gain(c, out, [[0, 0], [.09, 1], [1, .6], [2.4, .2], [4.5, 0]]);
+  osc(c, gain(c, env, 1), 'sine', hz(m), 0, 5, 4.2, .4); osc(c, gain(c, env, .14), 'sine', hz(m) * 2, 3); osc(c, gain(c, env, .05), 'sine', hz(m) * 3);
+});
+
 const DRUMS = {
   kick: () => bake(.42, (c, out) => {
     osc(c, gain(c, drive(c, out, 2), [[0, 0], [.002, 1], [.12, .6], [.4, 0]]), 'sine', [[0, 190], [.045, 72], [.2, 44]]);
@@ -137,6 +153,7 @@ const PITCHED = {
   choir: [[50, 55, 60, 65, 70, 75, 80, 85], (m) => choir(m, 4.2, .16, AH)], monks: [[38, 43, 48, 53, 58], (m) => choir(m, 4.2, .22, OH)], ha: [[57, 62, 67, 72], (m) => choir(m, .5, .02, AH)],
   organ: [[38, 45, 52, 59, 66, 73, 80], organ], stac: [[50, 56, 62, 68, 74, 80, 86], (m) => strings(m, .3)], strs: [[62, 68, 74, 80, 86], (m) => strings(m, 3)],
   brass: [[38, 45, 52, 58, 64, 70, 76], brass], bass: [[21, 26, 31], bass], bell: [[74, 86], bell],
+  harp: [[38, 44, 50, 56, 62, 68, 74, 80, 86], harp], mist: [[38, 45, 52, 59, 66], mist], glass: [[62, 69, 76, 83], glass],
 };
 
 export async function loadInstruments() {

@@ -6,7 +6,7 @@
 const $ = (id) => document.getElementById(id);
 
 /** Czas, w którym dobra walka mieści się z zapasem (sekundy). Ustawione z walk bota, zob. testy/bot.js. */
-export const PAR = { malgor: 140, dyrygent: 160 };
+export const PAR = { malgor: 140, dyrygent: 210, krol: 195 }; /* Król: szacunek (10 500 życia i przerwy, gdy jest po drugiej stronie tafli), bot nie umie skakać w taflę */
 /** Ile punktów daje każda część oceny. */
 const MAX = { tempo: 35, rany: 35, technika: 30 };
 const GRADES = [['S', 88], ['A', 74], ['B', 58], ['C', 40], ['D', 0]];
@@ -52,8 +52,10 @@ export class Score {
   /** Zapisuje wynik, jeśli jest lepszy. Zwraca, co jest nowym rekordem. */
   save(boss, t, g) {
     let best = null; try { best = JSON.parse(localStorage.getItem(`wynik-${boss}`)); } catch { /* bez zapisu też działa */ }
+    const wins = Number.isFinite(best?.wins) ? best.wins : 0;
+    if (!Number.isFinite(best?.t) || !Number.isFinite(best.pts) || !GRADES.some(([l]) => l === best.letter)) best = null; // uszkodzony rekord liczy się jak brak rekordu
     const news = { time: !best || t < best.t, pts: !best || g.pts > best.pts, first: !best };
-    const next = { t: news.time ? t : best.t, pts: news.pts ? g.pts : best.pts, letter: news.pts ? g.letter : best.letter, wins: (best?.wins || 0) + 1 };
+    const next = { t: news.time ? t : best.t, pts: news.pts ? g.pts : best.pts, letter: news.pts ? g.letter : best.letter, wins: wins + 1 };
     try { localStorage.setItem(`wynik-${boss}`, JSON.stringify(next)); } catch { /* jw. */ }
     return { news, best: next, before: best };
   }
@@ -72,7 +74,7 @@ export class Score {
       d.append(dt, dd); list.append(d);
     };
     row('Czas walki', clock(t), rec && !rec.news.first && rec.news.time ? 'rekord' : '');
-    row('Otrzymane obrażenia', n.hits ? `${Math.round(n.taken)} (${n.hits} ${n.hits === 1 ? 'cios' : n.hits % 10 >= 2 && n.hits % 10 <= 4 && (n.hits % 100 < 10 || n.hits % 100 >= 20) ? 'ciosy' : 'ciosów'})` : Math.round(n.taken) ? `${Math.round(n.taken)}` : 'bez draśnięcia');
+    row('Obrażenia', n.hits ? `${Math.round(n.taken)} (${n.hits} ${n.hits === 1 ? 'cios' : n.hits % 10 >= 2 && n.hits % 10 <= 4 && (n.hits % 100 < 10 || n.hits % 100 >= 20) ? 'ciosy' : 'ciosów'})` : Math.round(n.taken) ? `${Math.round(n.taken)}` : 'bez draśnięcia');
     row('Odbicia', `${n.parry}`);
     row('Idealne strzały', n.charged ? `${n.perfect} z ${n.charged} (${Math.round(n.perfect / n.charged * 100)}%)` : 'brak');
     row('Ogłuszenia', `${n.stuns}`);

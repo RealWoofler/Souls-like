@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=55cc4fed';
+import { play } from './audio.js?v=8f37c416';
 
 const MAX = 1400, STEP = .5, LINK = 1.25;  // ile ogniw naraz, odstęp między nimi (promień pętli to boss.girth)
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3(), S = new THREE.Vector3();

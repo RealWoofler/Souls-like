@@ -1,5 +1,5 @@
 ﻿import * as THREE from 'three';
-import { paintFloor } from './malowanie.js?v=55cc4fed';
+import { paintFloor } from './malowanie.js?v=8f37c416';
 
 const TAU = Math.PI * 2;
 
@@ -10,11 +10,14 @@ export function malgorFloor() {
   const fill = (images, flipped) => images.forEach((img, i) => { const t = [map, glow][i]; t.image = img; t.flipY = !flipped; t.needsUpdate = true; });
   const here = () => fill(paintFloor((S) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; return cv; }), false);
   const ready = new Promise((done) => {
+    let w, late, over = false;
+    const end = (images) => { if (over) return; over = true; clearTimeout(late); w?.terminate(); if (images) fill(images, true); else here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
     try {
-      const w = new Worker(new URL('./podloga_watek.js?v=55cc4fed', import.meta.url), { type: 'module' });
-      w.onmessage = (e) => { fill(e.data, true); w.terminate(); done(); };
-      w.onerror = (e) => { e.preventDefault?.(); w.terminate(); here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
-    } catch { here(); done(); }
+      w = new Worker(new URL('./podloga_watek.js?v=8f37c416', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => end(e.data); // null = wątek nie umie malować
+      w.onerror = (e) => { e.preventDefault?.(); end(); };
+      late = setTimeout(end, 15000); // wątek zamilkł: gra nie może czekać na niego w nieskończoność
+    } catch { end(); }
   });
   return { map, glow, ready };
 }

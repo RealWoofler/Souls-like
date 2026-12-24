@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play, quake } from './audio.js?v=55cc4fed';
-import { Finale } from './finale.js?v=55cc4fed';
-import { Fray, Ropes } from './liny.js?v=55cc4fed';
-import { DOWNBEATS, TICKS } from './music.js?v=55cc4fed';
+import { play, quake } from './audio.js?v=8f37c416';
+import { Finale, along } from './finale.js?v=8f37c416';
+import { Fray, Ropes } from './liny.js?v=8f37c416';
+import { DOWNBEATS, TICKS } from './music.js?v=8f37c416';
 
 const Q = new THREE.Quaternion();
 const $ = (id) => document.getElementById(id), { clamp, lerp, smoothstep } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -69,16 +69,6 @@ const MOVE = [
 // o ile wcześniej ruszają poszczególne części: najpierw nogi i biodra, potem tułów, ręce, a na końcu wolna dłoń
 const LEAD = { L: .07, R: .07, z: .05, turn: .09, bend: .06, tilt: .05, twist: .06, r: .035, fold: .035, l: -.01, look: .02 };
 const TRACKS = Object.keys(LEAD).map((f) => [f, MOVE.filter((m) => f in m[1]).map(([t, m]) => [t, [m[f]].flat()])]);
-/** Płynne przejście przez kolejne klatki: bez przeskoków i bez przestrzelenia poza skrajne położenia. */
-function along(keys, t) {
-  let i = keys.findLastIndex((k) => t >= k[0]); if (i < 0) return keys[0][1]; if (i >= keys.length - 1) return keys.at(-1)[1];
-  const [a, A] = keys[i], [b, B] = keys[i + 1], h = b - a, u = (t - a) / h;
-  return A.map((p, j) => {
-    const q = B[j], d = (q - p) / h, slope = (x, y) => (x * y <= 0 ? 0 : 2 * x * y / (x + y)), P = keys[i - 1], N = keys[i + 2];
-    const m = P ? slope((p - P[1][j]) / (a - P[0]), d) : 0, n = N ? slope(d, (N[1][j] - q) / (N[0] - b)) : 0;
-    return p + (q - p) * u * u * (3 - 2 * u) + h * u * (1 - u) * (m * (1 - u) - n * u);
-  });
-}
 /** Poza w chwili t; oddech i drobne drżenie nigdy nie pozwalają mu zastygnąć. */
 function pose(t, strain) {
   const o = { k: 30 }; for (const [f, keys] of TRACKS) { const v = along(keys, t + LEAD[f]); o[f] = v.length > 1 ? [...v] : v[0]; }
@@ -107,7 +97,7 @@ const velvet = () => new THREE.ShaderMaterial({
 export class LastBeat extends Finale {
   start(done) {
     const { player, boss, hud, orbs, shards, arena, ult, fx, world, scene } = this.G;
-    Object.assign(this, { on: true, done, ended: false, dir: V(0, 0, 1), right: V(1, 0, 0), look: V(), v1: V(), tick: 0, struck: 0, props: [], kick: 0, then: null }); // ustawienie stałe: za Dyrygentem są organy i chór
+    Object.assign(this, { on: true, done, ended: false, dir: V(0, 0, 1), right: V(1, 0, 0), look: V(), v1: V(), tick: 0, struck: 0, props: [], kick: 0, then: null, hushed: false }); // ustawienie stałe: za Dyrygentem są organy i chór
     orbs.clear(); shards.reset(); this.G.spells.reset(); ult.chains.clear(); for (const p of arena.plates) arena.clear(p);
     this.opera = world.opera; this.opera.drop = 0; world.setDark(0);
     boss.J.baton.updateWorldMatrix(true, false); this.hand = boss.J.baton.getWorldPosition(V()); boss.angle += boss.spin; this.launch(FALL, MUTE, V(0, 0, MAGE), 0, Math.PI); this.kneel = 0;
@@ -264,13 +254,14 @@ export class LastBeat extends Finale {
 
   skip() {
     const { ult, boss } = this.G; this.place(); boss.pos.set(0, 0, 0); boss.air = 0; ult.demon.show(0); this.flash(0); this.scale = 1; this.rest(); boss.hide(); this.hush(); this.ropes.hide(); this.fray.hide(); this.baton.visible = false;
-    Object.assign(this.opera, { drop: LAMP_FALL, tug: 0, fray: true, broken: true, focus: this.G.player.pos, stare: 1, lull: .93 }); this.t = END - .001;
+    Object.assign(this.opera, { drop: LAMP_FALL, tug: 0, fray: true, broken: true, focus: this.G.player.pos, stare: 1, lull: .93 }); this.t = END - .001; this.hushed = true; // pominięta scena: muzyka łagodnie gaśnie, zostaje dźwięk wygranej
   }
 
-  get part() { const t = this.t; return t < MUTE ? 'blow' : t < WAKE ? 'niemy' : t < PLAY ? 'budza' : t < HUSH ? 'graja' : t < HIT ? 'still' : t < LAST ? 'cios' : t < CRASH ? 'lina' : t < HEAD ? 'krach' : 'kurtyna'; }
+  get part() { const t = this.t; return this.hushed ? '' : t < MUTE ? 'blow' : t < WAKE ? 'niemy' : t < PLAY ? 'budza' : t < HUSH ? 'graja' : t < HIT ? 'still' : t < LAST ? 'cios' : t < CRASH ? 'lina' : t < HEAD ? 'krach' : 'kurtyna'; }
 
   camera(cam) {
     const { boss, player, fx, time } = this.G, { look } = this, t = Math.max(this.t, MUTE), pos = cam.position, P = player.pos, B = boss.center; let fov = 50, roll = 0;
+    if (P.y < .01) player.plant(); // ciało jest już ułożone: buty stają na deskach
     if (t < WAKE) { const k = (t - MUTE) / (WAKE - MUTE); pos.set(-4.2 + k * 1.2, 1.5 + k * .5, 8.4 - k * .9); look.set(.4, 3.9, -8); fov = 50; } // zza jego pleców: ręce w górze, chór ani drgnie
     else if (t < FORM) { const k = (t - WAKE) / (FORM - WAKE); pos.set(3.5 - k * 2.5, 4.3, -21.8); look.set(.6 - k * .6, 4.1, -37); fov = 34 - k * 5; } // chór podnosi głowy
     else if (t < PLAY) { const k = (t - FORM) / (PLAY - FORM), e = k * k * (3 - 2 * k); player.glow.intensity = 1.5; pos.set(1.5 - e * 1.0, .8 + e * .3, MAGE - 4.3 - e * .5); look.set(.18 - e * .1, 1.15 + e * .5, MAGE); fov = 46; } // batuta na pierwszym planie, za nią mag

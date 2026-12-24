@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=55cc4fed';
-import { toon } from './toon.js?v=55cc4fed';
-import { play } from './audio.js?v=55cc4fed';
-import { crackMesh } from './podloga.js?v=55cc4fed';
-import { LivingArena, lavaMaterial, flameEdge, geyser } from './zywa_arena.js?v=55cc4fed';
+import { shared } from './fx.js?v=8f37c416';
+import { toon } from './toon.js?v=8f37c416';
+import { play } from './audio.js?v=8f37c416';
+import { crackMesh } from './podloga.js?v=8f37c416';
+import { LivingArena, lavaMaterial, flameEdge, geyser } from './zywa_arena.js?v=8f37c416';
 
 const TAU = Math.PI * 2;
 const FLOOR_R = 31.5; // promień całej podłogi (i skala tekstury)
@@ -162,7 +162,7 @@ export class Arena {
   }
 
   /** Podłoga i dekoracje razem z przeciwnikiem: otchłań Malgora albo scena opery. */
-  setStage(tex, opera) { this.look = opera ? STAGE : LOOK; this.top.map = tex.map; this.top.emissiveMap = tex.glow; this.side.color.set(opera ? 0x2a1118 : 0x2b3347); this.rise = 0; }
+  setStage(tex, kind) { this.look = kind === 'otchlan' ? LOOK : STAGE; this.top.map = tex.map; this.top.emissiveMap = tex.glow; this.side.color.set({ opera: 0x2a1118, sala: 0x16262a }[kind] ?? 0x2b3347); this.rise = 0; }
 
   reset() {
     this.phase = 1;

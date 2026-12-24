@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Siedem Kaźni</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=55cc4fed">
+  <link rel="stylesheet" href="style.css?v=8f37c416">
   <script type="importmap">
   {
     "imports": {
@@ -21,22 +21,37 @@
 
   <div id="hud" hidden>
     <div id="boss-panel">
-      <div id="boss-name">Malgor, Pożeracz Zaklęć</div>
-      <div class="bar boss"><i id="boss-lag"></i><b id="boss-hp"></b></div>
-      <div class="bar poise"><b id="poise"></b></div>
+      <div id="boss-plate">
+        <div id="boss-emblem"><svg viewBox="0 0 40 40" aria-hidden="true"></svg></div>
+        <div id="boss-name"></div>
+        <div class="bar boss"><div class="fill"><i id="boss-lag"></i><b id="boss-hp"></b></div></div>
+        <div class="bar poise"><b id="poise"></b></div>
+      </div>
       <div id="lesson"></div>
-      <div id="attack-name"></div>
+      <div id="attack-name"><b></b><span></span></div>
     </div>
     <div id="crosshair"></div>
     <div id="charge" hidden></div>
     <div id="streak"></div>
     <div id="perfect"></div>
+    <div id="rytm" hidden><small>Rytm walki</small><b id="rytm-name"></b><i><u id="rytm-bar"></u></i></div>
     <div id="numbers"></div>
     <div id="bottom">
-      <div id="mask-slot"></div>
-      <div class="bar player"><i id="player-lag"></i><b id="player-hp"></b><span id="player-hp-text"></span></div>
-      <div class="bar ult"><b id="ult"></b><span id="ult-text"></span></div>
-      <div id="skills"></div>
+      <div id="skills-left" class="skills"></div>
+      <div id="medal">
+        <div id="stars"></div>
+        <div id="ult-text"><kbd>X</kbd>Siedem Kaźni</div>
+        <svg id="life" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="rim" cx="60" cy="60" r="58"/>
+          <circle class="track" cx="60" cy="60" r="51"/>
+          <circle class="lag" id="player-lag" cx="60" cy="60" r="51"/>
+          <circle class="hp" id="player-hp" cx="60" cy="60" r="51"/>
+          <circle class="inner" cx="60" cy="60" r="44"/>
+        </svg>
+        <div id="mask-slot"></div>
+        <span id="player-hp-text"></span>
+      </div>
+      <div id="skills-right" class="skills"></div>
     </div>
   </div>
 
@@ -58,25 +73,36 @@
   <div id="overlay">
     <div id="menu">
       <h1 id="menu-title">Siedem Kaźni</h1>
+      <div class="ornament" aria-hidden="true"><i></i><b></b><b></b><b></b><i></i></div>
       <p id="menu-text">Wczytywanie…</p>
       <div id="wynik" hidden>
         <div class="ocena"><b></b><small></small><span></span></div>
         <dl></dl>
       </div>
       <div id="bossowie" hidden></div>
-      <div id="wybor" class="wybor" hidden><p class="wybor-tytul">Weź trzy zaklęcia: kliknij klawisz, potem kartę</p></div>
-      <button id="menu-btn" hidden>Walcz</button>
+      <div id="wybor" class="wybor" hidden><p class="wybor-tytul">Trzy zaklęcia: wybierz klawisz, potem zaklęcie</p></div>
+      <div id="przyciski"><button id="menu-btn" hidden>Walcz</button><button id="opcje-btn" type="button" hidden>Ustawienia</button></div>
+      <div id="wyjscia"><button id="do-menu" type="button" hidden>Zmień zaklęcia</button><button id="od-nowa" type="button" hidden>Zacznij od nowa</button><button id="wyjdz" type="button" hidden>Wyjdź do menu</button></div>
+      <div id="ustawienia" hidden>
+        <h1>Ustawienia</h1>
+        <div class="ornament" aria-hidden="true"><i></i><b></b><b></b><b></b><i></i></div>
+        <label><span>Muzyka</span><input id="u-muzyka" type="range"><b id="u-muzyka-ile"></b></label>
+        <label><span>Efekty</span><input id="u-efekty" type="range"><b id="u-efekty-ile"></b></label>
+        <label><span>Czułość myszy</span><input id="u-mysz" type="range"><b id="u-mysz-ile"></b></label>
+        <button id="opcje-ok" type="button">Gotowe</button>
+      </div>
       <dl id="controls">
         <div><dt>WASD</dt><dd>ruch</dd></div>
         <div><dt>Mysz</dt><dd>kamera i celowanie</dd></div>
-        <div><dt>LPM</dt><dd>przytrzymaj i puść, gdy pierścień błyśnie złotem</dd></div>
+        <div><dt>LPM</dt><dd>przytrzymaj i puść, gdy pierścień błyśnie</dd></div>
         <div><dt>PPM / F</dt><dd>odbicie ataku tuż przed trafieniem</dd></div>
         <div><dt>Spacja</dt><dd>skok nad falami</dd></div>
         <div><dt>Shift</dt><dd>Szczelina: przeskok z nietykalnością</dd></div>
         <div><dt>Q, E, R</dt><dd>twoje trzy zaklęcia</dd></div>
-        <div><dt>X</dt><dd>Siedem Kaźni: super atak, gdy niebieski pasek jest pełny</dd></div>
-        <div><dt>Esc</dt><dd>pauza</dd></div>
-        <div><dt>M</dt><dd>muzyka</dd></div>
+        <div><dt>X</dt><dd>super atak, gdy zapali się siedem gwiazd</dd></div>
+        <div><dt>Esc / P</dt><dd>pauza i powrót do walki</dd></div>
+        <div><dt>M</dt><dd id="muzyka">muzyka</dd></div>
+        <div id="klawisz-c" hidden><dt>C</dt><dd>faza III Króla: ostrze albo kostur</dd></div>
       </dl>
     </div>
   </div>
@@ -92,6 +118,6 @@
     window.addEventListener('error', failed, true);
     window.addEventListener('unhandledrejection', failed);
   </script>
-  <script type="module" src="src/main.js?v=55cc4fed"></script>
+  <script type="module" src="src/main.js?v=8f37c416"></script>
 </body>
 </html>

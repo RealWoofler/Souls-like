@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=55cc4fed';
-import { fuse } from './orkiestra.js?v=55cc4fed';
+import { toon } from './toon.js?v=8f37c416';
+import { fuse } from './orkiestra.js?v=8f37c416';
 
 const TAU = Math.PI * 2, N = 24, FRONT = 52, { clamp, lerp } = THREE.MathUtils;
 const GLOW = { swieca: [3.4, 1.7, .5], oczy: [2.6, .5, .2], oko: [3.6, .75, .18] };
@@ -56,6 +56,7 @@ export class Opera {
     this.spot = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 4.6, 56, 40, 1, true).translate(0, 28, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() } },
       vertexShader: 'varying vec3 vN, vP; varying float vY; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); vP = -m.xyz; vN = normalMatrix * normal; vY = position.y / 56.; gl_Position = projectionMatrix * m; }',
       fragmentShader: 'uniform vec3 uC; varying vec3 vN, vP; varying float vY; void main(){ float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(uC * f * f * (.25 + .75 * vY) * smoothstep(5., 14., length(vP)), 1.); }' }));
+    this.spot.renderOrder = -1; // rysuje się przed innymi przezroczystymi rzeczami, żeby nie rozjaśniał czarnego słońca (Zaćmienie)
     this.spot.frustumCulled = false; g.add(this.spot);
     // drobinki kurzu w świetle świec
     const n = 260, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 46; pos.set([Math.sin(a) * r, Math.random() * 26, Math.cos(a) * r], i * 3); }
@@ -66,7 +67,7 @@ export class Opera {
 
   /** boss podaje takt i miejsce, w które świeci reflektor; mood i dark jak w world.js. */
   update(dt, t, mood, dark, boss, cam) {
-    if (!this.group.visible) return; const beat = boss?.beat ?? t * 2.4, act = boss?.phase === 2 ? 1 : 0, house = boss?.house ?? 0, f = ((beat % 1) + 1) % 1; this.red += (act - this.red) * (1 - Math.exp(-1.5 * dt));
+    if (!this.group.visible) return; const beat = boss?.beat ?? t * 2.4, act = (boss?.hall ?? boss?.phase) === 2 ? 1 : 0, house = boss?.house ?? 0, f = ((beat % 1) + 1) % 1; this.red += (act - this.red) * (1 - Math.exp(-1.5 * dt));
     const flick = .88 + .08 * Math.sin(t * 11) + .04 * Math.sin(t * 27), dim = (1 - dark * .72) * (1 - house * .86);
     for (const k in GLOW) { const c = GLOW[k], r = k === 'swieca' ? this.red : 0, w = (k === 'swieca' ? flick * dim : k === 'oko' ? (.75 + .5 * (1 - f)) * (1 - this.lull) : 1 + this.stare * 1.2); this.glow[k].color.setRGB(c[0] * w, lerp(c[1], .45, r) * w * (1 - dark * .6), lerp(c[2], .16, r) * w); }
     this.show.value = (1 - dark * .62) * (1 - house * .62);

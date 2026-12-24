@@ -1,7 +1,9 @@
-import { loadInstruments, hall } from './instruments.js?v=55cc4fed';
+import { loadInstruments, hall } from './instruments.js?v=8f37c416';
 
 // Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Siedem Kaźni.
 const BPM = [0, 126, 140, 156], ULT_BPM = 150;
+/** O ile sekund naprzód planuje nuty: tak długa klatka nie zrobi jeszcze dziury w muzyce. */
+const AHEAD = .25;
 /** Walc Dyrygenta: ćwierćnuty na minutę. Na te uderzenia padają jego ciosy. */
 export const WALC = 144;
 /** Drugi akt: marsz, szybszy i na cztery. */
@@ -53,7 +55,40 @@ const MIX = {
   kick: [.26, .02], snare: [.8, .16], tom: [.36, .3], hat: [.24, 0, .25], crash: [.42, .25, -.2], riser: [.3, .3], boom: [.5, .3],
   gtrL: [.34, .05, -.75], gtrR: [.34, .05, .75], bass: [.24, 0], lead: [.4, .25, .12], choir: [.34, .5], monks: [.36, .5], ha: [.4, .45],
   organ: [.1, .45], stac: [.4, .28, -.35], strs: [.28, .4, .3], brass: [.36, .35, .18], bell: [.2, .6],
+  harp: [.2, .5, -.1], mist: [.1, .4], glass: [.12, .7, .15],
 };
+
+/**
+ * Cicha muzyka zakończeń: Malgora i Króla (trzy propozycje). Każda to krótkie frazy: [sekunda sceny, nuty], a nuta to [instrument, wysokość, opóźnienie, długość, głośność].
+ * Frazę włącza czas sceny, więc muzyka trzyma się obrazu także po pauzie i po klawiszu M. Od d-moll (na dnie) do D-dur, gdy sala złocieje.
+ */
+const pad = (notes, at, vol = 1, len = 7) => notes.map((n) => ['mist', n, at, len, vol]);
+export const EPILOG = {
+  // zakończenie Malgora (oddaje.js): cisza po cięciu, nuta na każde zaklęcie, które z niego wychodzi (LEAVE) i które wchodzi w kostur (ENTER); motyw jak w 'harfa', d-moll rozjaśnia się w D-dur
+  malgor: [
+    [8.35, pad([38, 45], 0, .8, 4)], [10.2, [['harp', 50, 0, 4, .6], ...pad([46, 53], 0, .7, 4)]], [12.05, [...pad([38, 45], 0, .8, 4), ['harp', 38, 0, 4, .5]]],
+    [12.35, [['harp', 69, 0, 4, .7], ['harp', 45, 0, 4, .4]]], [12.8, [['harp', 74, 0, 4, .75]]], [13.15, [['harp', 76, 0, 4, .7], ...pad([43, 50, 58], 0, .7, 4)]], [13.75, [['harp', 77, 0, 4, .8], ['harp', 46, 0, 4, .45]]],
+    [14.65, [['harp', 74, 0, 4, .8], ['harp', 43, 0, 4, .5], ...pad([45, 52, 57], 0, .7, 4)]], [15.5, [['harp', 62, 0, 4, .55]]], [16.08, [['harp', 73, 0, 4, .7]]], [16.42, [['harp', 69, 0, 3, .5], ['harp', 74, .1, 3, .5], ['harp', 76, .2, 3, .55]]], [17.12, [['harp', 66, 0, 4, .55], ...pad([43, 50, 59], 0, .7, 4)]],
+    [17.82, [['harp', 69, 0, 4, .55]]], [18, [['harp', 74, 0, 4, .57]]], [18.2, [['harp', 76, 0, 4, .6]]], [18.4, [['harp', 78, 0, 4, .62]]], [18.95, [...pad([45, 52, 57, 61], 0, .8, 4), ['harp', 45, 0, 4, .6]]], [19.72, [['harp', 81, 0, 4, .8], ['harp', 57, 0, 4, .5]]],
+    [20.65, [...pad([38, 50, 57, 66], 0, .8, 5), ['harp', 38, 0, 4, .6], ['harp', 50, .02, 4, .5]]], [21.5, [['harp', 78, 0, 4, .65], ['harp', 74, .8, 4, .55]]], [22.7, [['harp', 86, 0, 4, .3]]],
+  ],
+  harfa: [ // motyw walki zwolniony do pojedynczych nut
+    [2.4, [...pad([38, 45], 0), ['harp', 50, .1, 4, .7], ['harp', 69, .8, 4, .6]]], [4, [['harp', 74, 0, 4, .8], ['harp', 76, .9, 4, .7]]], [5.7, [['harp', 77, 0, 4, .85], ['harp', 69, .9, 4, .5], ...pad([46, 53], .2)]],
+    [8.4, [...pad([43, 50, 58], 0, .9), ['harp', 43, 0, 4, .7], ['harp', 70, 0, 4, .6], ['harp', 74, .9, 4, .7]]], [10.2, [['harp', 79, 0, 4, .8], ['harp', 77, .9, 4, .65]]], [11.9, [...pad([45, 52, 57], 0, .9, 4), ['harp', 45, 0, 4, .7], ['harp', 76, 0, 4, .75], ['harp', 73, .9, 4, .6]]],
+    [14.6, pad([38, 45], 0, .8, 4)], [16, [...pad([50, 57, 62, 66], 0, .8), ['harp', 62, .1, 4, .6], ['harp', 66, .5, 4, .6], ['harp', 69, .9, 4, .65]]],
+    [18, [...pad([43, 50, 59], 0, .9, 5), ['harp', 43, 0, 4, .6], ['harp', 74, .1, 4, .75], ['harp', 76, 1, 4, .7]]], [20, [...pad([38, 45, 54], 0, 1, 4), ['harp', 50, 0, 4, .6], ['harp', 78, 0, 4, .85]]], [21.4, [['harp', 74, 0, 4, .7], ['harp', 86, .5, 4, .35]]],
+  ],
+  szklo: [ // bez melodii: długie akordy i jedna szklana nuta nad każdym
+    [2.4, [...pad([38, 45, 53], 0), ['glass', 69, 1, 4, .8]]], [5.4, [...pad([46, 53], 0), ['glass', 74, .6, 4, .8], ['glass', 77, 2, 4, .5]]], [8.4, [...pad([43, 50, 58], 0), ['glass', 70, .4, 4, .8]]], [10.8, [['glass', 79, 0, 4, .7]]], [12, [...pad([45, 52, 57], 0, 1, 4), ['glass', 76, .3, 4, .7]]],
+    [14.6, pad([38, 45], 0, .8, 4)], [16, [...pad([50, 57, 66], 0), ['glass', 78, .4, 4, .8]]], [18.4, [...pad([43, 50, 59], 0, 1, 5), ['glass', 74, .3, 4, .8]]], [20.6, [...pad([38, 45, 54], 0), ['glass', 69, .2, 4, .7], ['glass', 78, .9, 4, .6]]],
+  ],
+  organy: [ // jeden głos organów nad stojącą podstawą, jak w pustej katedrze
+    [2.6, [['organ', 50, 0, 4, .6], ['organ', 62, .4, 2.6, .8]]], [5.6, [['organ', 64, 0, .9, .8], ['organ', 65, .9, 2, .8], ['organ', 46, .9, 3, .6]]], [8.6, [['organ', 43, 0, 3.2, .6], ['organ', 70, 0, 1.6, .8], ['organ', 67, 1.6, 1.6, .75]]], [11.8, [['organ', 45, 0, 2.4, .6], ['organ', 64, 0, 1.2, .75], ['organ', 61, 1.2, 1.2, .7]]],
+    [14.6, pad([38, 45], 0, 1.15, 4)], [16, [['organ', 50, 0, 2.2, .5], ['organ', 57, 0, 2.2, .45], ['organ', 66, .3, 1.9, .7]]], [18.2, [['organ', 43, 0, 2.2, .5], ['organ', 59, 0, 2.2, .45], ['organ', 67, 0, 2.2, .7]]], [20.4, [['organ', 38, 0, 3.4, .6], ['organ', 57, 0, 3.4, .45], ['organ', 66, 0, 3.4, .7], ['organ', 62, 0, 3.4, .4]]],
+  ],
+};
+/** Która fraza muzyki `name` należy do sekundy t sceny ('' przed pierwszą). */
+export function cue(name, t) { let i = -1; for (const [at] of EPILOG[name]) if (t >= at) i++; return i < 0 ? '' : `${name}:${i}`; }
 
 /** Orkiestra podłączona do dowolnego kontekstu audio (gra albo test). */
 export class Band {
@@ -81,7 +116,7 @@ export class Band {
     if (dur && dur < buffer.duration / rate) { g.gain.setValueAtTime(vol, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + release); }
     s.connect(g); g.connect(this.bus[bus]); s.start(t);
     if (dur) s.stop(t + dur + release + .01);
-    const e = { g, end: t + (dur ? dur + release : buffer.duration / rate) };
+    const e = { s, g, at: t, end: t + (dur ? dur + release : buffer.duration / rate) };
     this.ringing.push(e);
     if (this.ringing.length > 160) this.ringing = this.ringing.filter((q) => q.end > this.ctx.currentTime);
   }
@@ -96,9 +131,9 @@ export class Band {
     this.note(name, m + .03, t, dur, vol, .04, 'gtrL'); this.note(name, m - .04, t + .007 + Math.random() * .004, dur, vol, .04, 'gtrR');
   }
 
-  /** Ucisza wszystko, co jeszcze wybrzmiewa. */
+  /** Ucisza wszystko, co jeszcze wybrzmiewa; nuty zaplanowane na później w ogóle nie zagrają. */
   choke(t, fade = .05) {
-    for (const { g } of this.ringing) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, fade); }
+    for (const { s, g, at } of this.ringing) { if (at > t) { s.stop(t); continue; } g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, fade); }
     this.ringing = [];
   }
 
@@ -278,22 +313,8 @@ export class Band {
     for (const n of [62, 63, 69]) this.note('strs', n, t, 1.5, .6, .05);
     for (const k of [0, .5, 1]) this.hit('kick', t + k, .8); // bicie serca
   }
-  /** Ciało pęka: cały zespół w jednym ciężkim akordzie. */
-  sever(t) {
-    this.hit('boom', t, 1.1); this.hit('crash', t, 1);
-    this.riff('gtr', 38, t, 1.5, 1.1); this.note('bass', 26, t, 1.5, 1);
-    for (const n of [38, 45, 50, 53]) { this.note('brass', n, t, 1.4, 1, .2); this.note('monks', Math.max(38, n), t, 1.5, 1, .2); }
-  }
-  /** Koniec: motyw w moll, wolno i ciężko. */
-  dirge(t) {
-    this.choke(t, .03); this.hit('boom', t, 1.2); this.hit('crash', t, 1.3); this.riff('gtr', 38, t, 2.2, 1.1);
-    for (const [i, ch] of [Dm, Bb, Gm, A, Dm].entries()) {
-      const at = t + i * 1.05, len = i === 4 ? 4 : 1.05;
-      for (const n of ch.t) { this.note('choir', n, at, len, .95 - i * .05, .5); this.note('strs', n + 12, at, len, .6, .5); }
-      this.note('organ', ch.r, at, len, 1.1, .4); this.note('monks', Math.max(38, ch.r), at, len, .9, .4); this.hit('tom', at, .9, .85); this.hit('boom', at, .4);
-    }
-    for (const [at, n] of [[0, 74], [.8, 76], [1.05, 77], [2.1, 74], [2.9, 70], [3.15, 73], [4.2, 74]]) this.note('brass', n - 12, t + at, at > 4 ? 3 : .8, .9, .2);
-  }
+  /** Jedna fraza cichej muzyki, np. 'harfa:3'. */
+  epilog(part, t) { const [name, i] = part.split(':'); for (const [k, n, at, dur, vol] of EPILOG[name][i][1]) this.note(k, n, t + at, dur, k === 'organ' ? vol * 2.6 : vol, k === 'organ' ? .35 : .8); }
   /** Finał Dyrygenta, część po części. */
   encore(part, t) {
     const all = (names, notes, at, dur, vol, rel = .2) => { for (const k of names) for (const n of notes) this.note(k, n, t + at, dur, vol, rel); };
@@ -368,6 +389,29 @@ export class Band {
   }
 }
 
+/**
+ * Muzyka wielkiego finału Dyrygenta. Wszystko, co trzeba podmienić na nowy utwór, jest tutaj.
+ * at: od którego uderzenia gra część, bpm: tempo, per: ile kroków ma uderzenie, from: od którego kroku partii zaczyna (z pominięciem wstępu).
+ * Od uderzenia BAR.at takt powtarza się co BAR.beats, dopóki siódmy cios nie jest odbity: BAR.chord to uderzenie z akordem całej orkiestry, a po nim jest cisza.
+ */
+const FINAL = [{ at: 0, bpm: WALC, per: 2, from: 0, part: 'waltz' }, { at: 12, bpm: MARSZ, per: 4, from: 32, part: 'march' }, { at: 24, bpm: SOLO, per: 4, from: 64, part: 'solo' }];
+const BAR = { at: 40, beats: 8, chord: 6 };
+let led = 0, head = 0; // led: uderzenie, na którym jest gra; head: następne uderzenie do zaplanowania
+/** Gra mówi, na którym uderzeniu finału jest. */
+export function finaleBeat(b) { led = b; }
+const partAt = (b) => FINAL.findLast((p) => b >= p.at - 1e-6) ?? FINAL[0];
+/** Na którym uderzeniu finału jest teraz dźwięk: cofa się od zaplanowanej nuty, także przez zmianę tempa. */
+function finaleNow() { let b = head, r = nextT - ctx.currentTime; while (true) { const p = partAt(b - 1e-4), span = (b - p.at) * 60 / p.bpm; if (r <= span || p === FINAL[0]) return b - r * p.bpm / 60; r -= span; b = p.at; } }
+function playFinale(now) {
+  if (Math.abs(finaleNow() - led) > 1) { band.choke(now); head = Math.ceil(led * partAt(led).per) / partAt(led).per; nextT = now + .03 + (head - led) * 60 / partAt(led).bpm; } // po dłuższym zacięciu dogania grę
+  while (nextT < now + AHEAD) {
+    const t = Math.max(nextT, now), p = partAt(head), n = Math.round((head - p.at) * p.per), late = head - BAR.at, u = late < 0 ? -1 : late % BAR.beats;
+    if (!n && p !== FINAL[0]) { band.choke(t, .06); band.hit('crash', t, .9); band.hit('boom', t, .6); }
+    if (u < BAR.chord) band[p.part](p.from + (u < 0 ? n : Math.round((BAR.at - p.at + u) * p.per)), t, 60 / p.bpm / p.per, false); else if (u === BAR.chord) band.tutti(1, t);
+    head += 1 / p.per; nextT += 60 / p.bpm / p.per;
+  }
+}
+
 // ---------- prowadzenie muzyki w czasie gry
 let ctx = null, gainBus, band = null, on = true;
 let scene = '', cuts = 0, step = 0, nextT = 0, score = 'fight', thin = false;
@@ -375,6 +419,7 @@ let scene = '', cuts = 0, step = 0, nextT = 0, score = 'fight', thin = false;
 export function setScore(name, quiet = false) { score = name; thin = quiet; }
 /** Na której ćwierćnucie jest teraz muzyka Dyrygenta albo null, gdy nie gra. */
 export function beatNow() {
+  if (ctx?.state === 'running' && scene === 'final') return finaleNow();
   if (ctx?.state !== 'running' || !scene.startsWith('walc')) return null;
   if (scene === 'walc3') return (step - (nextT - ctx.currentTime) * SOLO / 15) / 4;
   return scene === 'walc2' ? (step - (nextT - ctx.currentTime) * MARSZ / 15) / 4 : (step - (nextT - ctx.currentTime) * WALC / 30) / 2;
@@ -429,25 +474,24 @@ const ULT_SCENE = { cut: 'gather', launch: 'climb', combo: 'climb', last: 'climb
 /** Wołane co klatkę. phase = faza bossa albo 0 (cisza); muffled = przytłumienie podczas ogłuszenia; ult = super atak; hush = czas stoi, muzyka prawie znika. */
 export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
   if (!band || ctx.state !== 'running') return;
-  const now = ctx.currentTime, want = on ? phase || (ending ? 1 : 0) : 0;
-  gainBus.gain.setTargetAtTime(want ? hush ? .07 : .62 : 0, now, want ? hush ? .12 : .04 : .25);
+  const now = ctx.currentTime, want = phase || (ending ? 1 : 0), heard = on && want; // wyłączona muzyka gra dalej po cichu, więc po włączeniu wchodzi w tym samym miejscu i w rytm walki
+  gainBus.gain.setTargetAtTime(heard ? hush ? .07 : .62 : 0, now, heard ? hush ? .12 : .04 : .25);
   band.tone.frequency.setTargetAtTime(muffled && !ult.mode ? 750 : 18000, now, .12);
   if (!want) { if (scene) band.choke(now + .6, .2); scene = ''; return; }
 
   if (ending) {
     if (ending === scene) return;
     const t = now + .01;
+    if (ending.includes(':')) { band.epilog(ending, t); scene = ending; return; }
     if (ending === 'blow') { band.choke(now, .03); band.hit('boom', t, 1); band.note('monks', 38, t, 3.5, .8, .5); }
     if (ending === 'bind') band.bindings(t);
     if (ending === 'wake') band.wake(t);
     if (ending === 'still') band.choke(now, .02);
-    if (ending === 'split') band.sever(t);
-    if (ending === 'end') band.dirge(t);
     band.encore(ending, t);
     scene = ending; return;
   }
   if (ult.mode && ult.podium) return podium(ult, now);
-  const next = ULT_SCENE[ult.mode] || `${score}${phase}`, fight = !ULT_SCENE[ult.mode], waltz = fight && score === 'walc', march = waltz && phase === 2, solo = waltz && phase === 3;
+  const finale = score === 'final' && !ULT_SCENE[ult.mode], next = finale ? 'final' : ULT_SCENE[ult.mode] || `${score}${phase}`, fight = !ULT_SCENE[ult.mode], waltz = fight && score === 'walc', march = waltz && phase === 2, solo = waltz && phase === 3;
   if (next !== scene) {
     const t = now + .03;
     if (scene === 'fall' && fight) band.crash(now + .005);
@@ -455,18 +499,21 @@ export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
     else if (next === 'gather') { band.choke(now); band.gather(t); }
     else if (next === 'fall') { band.choke(now, .04); [50, 49, 47, 44, 41, 38].forEach((m, i) => { band.note('brass', m, t + i * .085, .1, 1); band.note('monks', m, t + i * .085, .1, 1); band.hit('tom', t + i * .085, 1, 1.2 - i * .1); }); } // spada razem z magiem
     else if (next !== 'climb' && scene !== 'broken' && scene !== 'tutti') band.choke(now); // akord orkiestry wybrzmiewa pod walką
-    scene = next; step = 0; nextT = t; cuts = -1;
+    scene = next; step = 0; nextT = t; cuts = -1; if (finale) { head = Math.ceil(led * partAt(led).per) / partAt(led).per; nextT = t + (head - led) * 60 / partAt(led).bpm; }
   }
+  if (finale) return playFinale(now);
   const len = solo ? 15 / SOLO : march ? 15 / MARSZ : waltz ? 30 / WALC : 60 / (fight ? BPM[phase] : ULT_BPM) / 4;
   if (!fight && next !== 'climb') return;
   const n = ult.used ? ult.n + 1 : ult.n;
   if (!fight && n !== cuts) { cuts = n; band.choke(now, .12); band.rise(n, now + .005); step = 0; nextT = now + .005; } // takt rusza od chwili cięcia
   if (nextT < now - .3) nextT = now + .03; // po zacięciu nie nadrabia zaległych nut
-  while (nextT < now + .16) {
+  while (nextT < now + AHEAD) {
     const t = Math.max(nextT, now);
     if (solo) band.solo(step, t, len, thin); else if (march) band.march(step, t, len, thin); else if (waltz) band.waltz(step, t, len, thin); else if (fight) band.step(phase, step, t, len); else band.climb(n, ult.mode === 'last', step, t);
     nextT += len; step++;
   }
 }
 
-export function toggleMusic() { on = !on; return on; }
+export function toggleMusic(v = !on) { on = v; return on; }
+/** Ucina muzykę od razu, razem z tym, co dopiero wybrzmiewa; następna walka zaczyna ją od początku. */
+export function stopMusic(fade = .03) { if (!band) return; band.choke(ctx.currentTime, fade); scene = ''; }

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=55cc4fed';
-import { Ultimate } from './ultimate.js?v=55cc4fed';
-import { gash } from './demon.js?v=55cc4fed';
-import { drum, ripple, string } from './batuta.js?v=55cc4fed';
-import { toon } from './toon.js?v=55cc4fed';
+import { play } from './audio.js?v=8f37c416';
+import { Ultimate } from './ultimate.js?v=8f37c416';
+import { gash } from './demon.js?v=8f37c416';
+import { string } from './batuta.js?v=8f37c416';
+import { poglos } from './fale.js?v=8f37c416';
+import { toon } from './toon.js?v=8f37c416';
 
 const $ = (id) => document.getElementById(id);
-const BLOOD = [3.6, .3, .22], EMBER = [3, .75, .2], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];
+const BLOOD = [3.6, .3, .22], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];
 const MAX_MISS = 3, CUT_DMG = 70, WEAK_DMG = 35, LAST_DMG = 230, WEAK_LAST = 120, HIT_DMG = 6, BREAK_DMG = 12;
 const OK_FROM = .42, GOLD_FROM = .7, ON = .85;   // od kiedy klik się liczy, od kiedy jest idealny i kiedy pierścień się zamyka
 const STAND = 13, LIFT = .55;                     // jak daleko od środka stoi pulpit i jak wysoko na nim stoi mag
@@ -177,21 +178,21 @@ export class Takeover extends Ultimate {
       play('carve'); play('snap'); fx.burst(c, { n: great ? 70 : 35, color: BLOOD, speed: 16, size: .4, life: .6, gravity: 12 });
     } else if (sec === 'organy') { // organy: fala powietrza z piszczałek odrzuca go do tyłu
       this.shove = great ? 1 : .6; this.bossPose = 'slizg'; this.bossSnap = 40;
-      for (let i = 0; i < 3; i++) fx.ring(boss.pos, GOLD, 9 + i * 4, .35 + i * .12, .2 + i * 1.2);
+      for (let i = 0; i < 3; i++) poglos(this.G, boss.pos, GOLD, 9 + i * 4, .35 + i * .12, .2 + i * 1.2);
       fx.sphere(c, PAPER.map((v) => v * 1.4), 5.5, .3); fx.burst(c, { n: 60, color: PAPER, speed: 14, size: .4, life: .9, drag: 2, up: 3 }); fx.light(this.organ, 0xffc070, 300, .4);
       play('boom'); play('whoosh');
     } else if (sec === 'beben') { // kotły wbijają go w deski
       boss.section = 'beben'; hit(this.drums); this.bossPose = 'kleka'; this.bossSnap = 45;
-      drum(this.G, boss.pos, 4.2); ripple(this.G, boss.pos, 4.2, 10); fx.burst(boss.pos.clone().setY(.3), { n: 50, color: BONE, speed: 10, up: 6, size: .3, life: .6, gravity: 18 }); fx.shake(great ? .6 : .35);
+      poglos(this.G, boss.pos, GOLD, 6, .45); poglos(this.G, boss.pos, GOLD, 11, .6); fx.burst(boss.pos.clone().setY(.3), { n: 50, color: BONE, speed: 10, up: 6, size: .3, life: .6, gravity: 18 }); fx.shake(great ? .6 : .35);
       play('thud'); play('crack');
     } else if (sec === 'chor') { // chór krzyczy mu w twarz
       boss.section = 'chor'; hit(this.choir); this.bossPose = 'slizg'; this.bossSnap = 30; this.shove = .45;
-      fx.sphere(c, [1.6, .3, .25], 4.5, .3); for (let i = 0; i < 3; i++) fx.ring(boss.pos, BLOOD, 6 + i * 3, .3 + i * .1, 1 + i * 1.5);
+      fx.sphere(c, [1.6, .3, .25], 4.5, .3); for (let i = 0; i < 3; i++) poglos(this.G, boss.pos, GOLD, 6 + i * 3, .3 + i * .1, 1 + i * 1.5);
       fx.burst(c, { n: 50, color: BLOOD, speed: 12, size: .4, life: .6 }); play('steal'); play('boom');
     } else { // kontra odbita: jego batuta odskakuje, a kotły dobijają
       hit(this.drums); this.lunge = 0; this.shove = 1.2; this.bossPose = 'kleka'; this.bossSnap = 45;
       const mid = player.center.clone().lerp(c, .35); fx.sphere(mid, [1.2, 1, .7], 2.4, .2); fx.burst(mid, { n: 40, color: GOLD, speed: 10, size: .25, life: .5 });
-      drum(this.G, boss.pos, 4.2); play('parry'); play('thud'); fx.shake(.5);
+      poglos(this.G, boss.pos, GOLD, 7, .5); play('parry'); play('thud'); fx.shake(.5);
     }
     fx.light(c, 0xff6040, great ? 180 : 100, .3); play('star', this.n);
   }
@@ -210,7 +211,7 @@ export class Takeover extends Ultimate {
     if (this.power) {
       boss.awake = 20; for (const p of boss.players) p.hit = 1; this.bossPose = 'kleka'; this.bossSnap = 50; this.shove = 1.3;
       this.flash(.14); fx.shake(1); play('impact'); play('boom'); play('carve'); this.G.hitstop(.14);
-      drum(this.G, boss.pos, 6); ripple(this.G, boss.pos, 6, 16); fx.ring(boss.pos, great ? GOLD : EMBER, 20, .8); fx.sphere(c, BLOOD.map((v) => v * .3), 7, .35);
+      poglos(this.G, boss.pos, GOLD, 9, .5); poglos(this.G, boss.pos, GOLD, 20, .8); fx.sphere(c, BLOOD.map((v) => v * .3), 7, .35);
       for (const p of this.cellos) string(this.G, p.m.position.clone().setY(1.25), c.clone(), .5);
       fx.burst(c, { n: great ? 260 : 150, color: BLOOD, speed: 26, size: .55, life: 1.1, drag: 1, up: 5 }); fx.burst(c, { n: 90, color: PAPER, speed: 14, size: .5, life: 1.6, drag: 1.5, gravity: 5, up: 6 }); fx.light(c, 0xffb050, 420, .6);
     } else { play('deny'); boss.awake = 0; }

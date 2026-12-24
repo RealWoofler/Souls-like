@@ -109,17 +109,17 @@ export class Fx {
   }
 
   /** Znacznik ataku: wypełnia się do krawędzi w chwili uderzenia. hold = ile jeszcze trwa przelot wzdłuż pasa: wtedy pas znika dopiero za atakującym. */
-  telegraph(pos, { path = null, r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1], clears = false, hold = 0 }) {
+  telegraph(pos, { path = null, r = 0, inner = 0, w = 0, len = 0, angle = 0, dur = 1, color = [1.5, .16, .1], clears = false, hold = 0, arc = 0 }) { // arc: połowa kąta wycinka koła (0 = całe koło)
     const geo = path ? lane(path, w) : r ? new THREE.PlaneGeometry(r * 2, r * 2) : new THREE.PlaneGeometry(w, len).translate(0, -len / 2, 0);
     const m = new THREE.Mesh(path ? geo : geo.rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: path ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2,
-      uniforms: { uK: { value: 0 }, uH: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner }, uG: { value: clears ? 1 : 0 } }, // clears: to, co już przeszło, znika z podłogi, bo tam jest bezpiecznie
+      uniforms: { uK: { value: 0 }, uH: { value: 0 }, uC: { value: new THREE.Color(...color) }, uCircle: { value: r ? 1 : 0 }, uI: { value: inner }, uG: { value: clears ? 1 : 0 }, uA: { value: arc || 9 } }, // clears: to, co już przeszło, znika z podłogi, bo tam jest bezpiecznie
       vertexShader: 'varying vec2 vUv, vW; void main(){ vUv=uv; vW=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform float uK, uH, uCircle, uI, uG; uniform vec3 uC; varying vec2 vUv, vW;
+      fragmentShader: `uniform float uK, uH, uCircle, uI, uG, uA; uniform vec3 uC; varying vec2 vUv, vW;
         void main(){
           if (dot(vW, vW) > 912.) discard; // nie wystaje poza krawędź areny
           float d, f;
-          if (uCircle > .5) { d = length(vUv-.5)*2.; if (d>1. || d<uI) discard; f = step((d-uI)/(1.-uI), uK); d = max(smoothstep(.9,.97,d), uI>0. ? 1.-smoothstep(uI,uI+.02,d) : 0.); }
+          if (uCircle > .5) { d = length(vUv-.5)*2.; float a = abs(atan(vUv.x-.5, .5-vUv.y)); if (d>1. || d<uI || a>uA) discard; f = step((d-uI)/(1.-uI), uK); d = max(max(smoothstep(.9,.97,d), uI>0. ? 1.-smoothstep(uI,uI+.02,d) : 0.), uA < 4. ? smoothstep(uA-.05, uA-.01, a) : 0.); }
           else { if (1.-vUv.y < uH) discard; f = step(1.-vUv.y, uK); if (uG * f > .5) discard; d = smoothstep(.88,.97,abs(vUv.x-.5)*2.); }
           gl_FragColor = vec4(uC, .14 + f*.24 + d*.7);
         }`,

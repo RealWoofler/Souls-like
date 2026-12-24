@@ -1,71 +1,94 @@
+/* ============ wspólne: złoto dworu na ciemnym laku ============ */
+:root {
+  --g: #e3b75c; --g2: #8a6424; --g3: #f3dfae; --txt: #cdb68a; --dim: #8f7b58;
+  --ink: #0d0806; --ink2: #1a100b; --bc: #e3b75c;
+  --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --pill: linear-gradient(#f6d58a, #c4923c);
+}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: #07090f; color: #e9edf5; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
+html, body { height: 100%; overflow: hidden; background: #07090f; color: var(--g3); font-family: var(--serif); user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 180px 40px #ff2038; }
+kbd { font-family: var(--serif); }
 
+/* ============ HUD: tabliczka bossa ============ */
 #hud { position: fixed; inset: 0; pointer-events: none; }
-#boss-panel { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); width: min(640px, 80vw); text-align: center; }
-#boss-name { font-family: "Palatino Linotype", Georgia, serif; font-size: 20px; margin-bottom: 6px; text-shadow: 0 2px 6px #000; }
-#attack-name { margin-top: 8px; font-size: 16px; font-weight: 600; color: #ffb08a; text-shadow: 0 1px 5px #000; opacity: 0; transition: opacity .2s; }
-#attack-name.on { opacity: 1; }
+body:has(#overlay:not([hidden])) #hud { opacity: 0; } /* pod menu i pauzą HUD znika, żeby nie wystawał zza łuku */
+#boss-panel { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(600px, 76vw); display: flex; flex-direction: column; align-items: center; }
+#boss-plate { position: relative; width: 100%; margin-top: 21px; padding: 25px 30px 11px; border: 1px solid var(--g2); border-radius: 3px;
+  background: linear-gradient(180deg, rgba(14, 9, 7, .93), rgba(14, 9, 7, .74));
+  box-shadow: inset 0 0 0 3px rgba(14, 9, 7, .9), inset 0 0 0 4px rgba(227, 183, 92, .2), 0 6px 20px rgba(0, 0, 0, .4); }
+#boss-plate::before, #boss-plate::after { content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; background: var(--g); transform: rotate(45deg); box-shadow: 0 0 0 3px var(--ink); }
+#boss-plate::before { left: -5px; } #boss-plate::after { right: -5px; }
+#boss-emblem { position: absolute; left: 50%; top: -21px; margin-left: -21px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--g);
+  background: radial-gradient(circle at 50% 40%, #26160f, #0b0605 75%);
+  box-shadow: 0 0 0 3px var(--ink), 0 0 16px color-mix(in srgb, var(--bc) 55%, transparent); }
+#boss-emblem svg, .herb svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+#boss-emblem svg circle, .herb svg circle { fill: currentColor; stroke: none; }
+#boss-emblem svg { width: 26px; height: 26px; color: var(--bc); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--bc) 70%, transparent)); }
+#boss-name { padding-left: .26em; margin-bottom: 8px; font: 400 15px/1.2 var(--serif); letter-spacing: .26em; text-transform: uppercase; color: var(--g); text-shadow: 0 1px 3px #000; white-space: nowrap; text-align: center; }
 
-.bar { position: relative; background: #0a0d15cc; border: 1px solid #ffffff38; overflow: hidden; }
+.bar { position: relative; }
 .bar i, .bar b { position: absolute; inset: 0; transform-origin: left; }
-.bar i { background: #ffe2b8; }
-.bar.boss { height: 14px; }
-.bar.boss b { background: #e2364f; }
-.bar.player { height: 22px; width: 340px; margin: 0 auto 12px; }
-.bar.player b { background: #2fb8a6; }
-.bar span { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 20px; font-weight: 600; text-shadow: 0 1px 2px #000; }
-
-#crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #ffffffb0; border-radius: 50%; transition: transform .08s, border-color .08s; }
-#crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
-#crosshair.enemy { border-color: #ff8a70; transform: scale(.8); }
-
-#bottom { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); }
-#skills { display: flex; gap: 10px; justify-content: center; }
-.skill { position: relative; width: 60px; height: 60px; background: #0d121dd9; border: 1px solid #ffffff45; }
-.skill svg { position: absolute; inset: 9px; width: 40px; height: 40px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.skill .cd { position: absolute; inset: 0; background: conic-gradient(#05070cd9 var(--p), transparent 0); }
-.skill .time { position: absolute; inset: 0; line-height: 58px; text-align: center; font-size: 19px; font-weight: 700; text-shadow: 0 1px 4px #000; }
-.skill kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 0 6px; background: #e9edf5; color: #0a0d15; font: 700 11px/17px "Segoe UI", sans-serif; }
-.skill.ready { border-color: var(--c); }
-
-.num { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 20px; text-shadow: 0 2px 4px #000; }
-.num.big { font-size: 38px; }
-
-#overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #05070cb8; overflow: auto; }
-#menu { text-align: center; padding: 24px; max-width: 620px; }
-#menu h1 { font-family: "Palatino Linotype", Georgia, serif; font-weight: 400; font-size: clamp(38px, 7vw, 68px); line-height: 1.1; text-shadow: 0 0 40px #e2364f90; }
-#menu p { margin: 14px 0 24px; font-size: 17px; line-height: 1.5; color: #c3cbda; }
-#menu > button { font: 600 19px "Segoe UI", sans-serif; padding: 13px 44px; color: #0a0d15; background: #ffcf9a; border: 0; cursor: pointer; }
-#menu > button:hover { background: #ffe3c3; }
-#menu > button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#controls { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 26px; text-align: left; font-size: 14px; }
-#controls div { display: flex; gap: 10px; }
-#controls dt { flex: 0 0 58px; font-weight: 700; color: #ffcf9a; }
-#controls dd { color: #c3cbda; }
-@media (max-width: 560px) { #controls { grid-template-columns: 1fr; } }
-
-/* równowaga, ładowanie, kradzież */
-.bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
-.bar.poise { height: 7px; margin-top: 4px; }
-.bar.poise b { background: #f2c14e; }
+.bar.boss { height: 13px; border-radius: 7px; background: #1a0f0b; border: 1px solid var(--g); box-shadow: 0 0 0 2px rgba(14, 9, 7, .9); }
+.bar.boss .fill { position: absolute; inset: 2px; border-radius: 5px; overflow: hidden; }
+.bar.boss i { background: #f6e3bd; opacity: .85; }
+.bar.boss b { background: linear-gradient(180deg, color-mix(in srgb, var(--bc) 50%, #fff), var(--bc) 48%, color-mix(in srgb, var(--bc) 55%, #000)); }
+.bar.boss u { position: absolute; top: 50%; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; transition: opacity .3s; }
+.bar.boss u svg { display: block; width: 100%; height: 100%; fill: var(--g); stroke: var(--ink); stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(227, 183, 92, .5)); }
+.bar.boss u.past svg { fill: var(--g2); filter: none; }
+.bar.poise { width: 70%; height: 5px; margin: 7px auto 0; border-radius: 3px; overflow: hidden; background: #1a0f0b; border: 1px solid rgba(227, 183, 92, .4); }
+.bar.poise b { background: linear-gradient(90deg, #c4923c, #f6d58a); }
+.bar.poise.stun { border-color: #fff; box-shadow: 0 0 8px #fff8; }
 .bar.poise.stun b { background: #fff; }
 .bar.poise.tough { opacity: .45; }
 .bar.poise.tough b { background: #8b93a5; }
-#attack-name.big { font: 400 40px "Palatino Linotype", Georgia, serif; color: #ff7a6b; margin-top: 60px; }
+
+#lesson { margin-top: 8px; padding: 3px 16px; font: italic 14px/1.35 var(--serif); color: #e6caff; text-shadow: 0 1px 3px #000;
+  background: rgba(14, 9, 7, .84); border-left: 2px solid #b462ff; border-right: 2px solid #b462ff; }
+#lesson:empty { display: none; }
+
+/* napis ataku: tytuł i opis na ciemnym pasie ze złotymi liniami */
+#attack-name { position: relative; margin-top: 10px; max-width: min(580px, 88vw); padding: 6px 34px 7px; text-align: center; opacity: 0; transition: opacity .2s;
+  background: linear-gradient(90deg, transparent, rgba(14, 9, 7, .9) 16%, rgba(14, 9, 7, .9) 84%, transparent); }
+#attack-name::before, #attack-name::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--g2) 18%, var(--g) 50%, var(--g2) 82%, transparent); }
+#attack-name::before { top: 0; } #attack-name::after { bottom: 0; }
+#attack-name.on { opacity: 1; }
+#attack-name b { display: block; font: italic 400 18px/1.25 var(--serif); color: var(--g3); text-shadow: 0 1px 3px #000; }
+#attack-name span { display: block; margin-top: 2px; font: 400 13.5px/1.35 var(--serif); color: var(--txt); text-wrap: balance; }
+#attack-name span:empty { display: none; }
+#attack-name.big { margin-top: 14px; padding: 8px 40px 10px; }
+#attack-name.big b { font-size: 28px; line-height: 1.15; }
+#attack-name.big span { font-size: 15px; margin-top: 4px; }
+#attack-name.label b { font: 400 12px/1.3 var(--serif); letter-spacing: .3em; padding-left: .3em; text-transform: uppercase; color: var(--g); }
+#attack-name.label span { font: italic 400 34px/1.1 var(--serif); color: var(--g3); margin-top: 2px; text-shadow: 0 2px 6px #000; }
+
+/* ============ HUD: celownik, ładowanie, liczby ============ */
+#crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #ffffffb0; border-radius: 50%; transition: transform .08s, border-color .08s; }
+#crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+#crosshair.enemy { border-color: #ff8a70; transform: scale(.8); }
+#crosshair.blood { border-color: #ff3f56; box-shadow: 0 0 12px #ff3f56; }
 #charge { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 2px solid #9fe9ff; border-radius: 50%; }
 #charge.gold { border: 4px solid #ffd24a; box-shadow: 0 0 14px #ffd24a; }
 #charge.late { border-color: #8b93a5; opacity: .6; }
 #streak { position: absolute; left: 50%; top: calc(50% + 24px); transform: translateX(-50%); color: #ffd24a; font-size: 13px; letter-spacing: 3px; text-shadow: 0 1px 3px #000; }
-#perfect { position: absolute; left: 50%; top: calc(50% + 44px); transform: translateX(-50%); opacity: 0; color: #ffd24a; font-weight: 700; font-size: 17px; text-shadow: 0 1px 4px #000; white-space: nowrap; }
-.skill.stolen { border-color: #ff4fd8; background: #3a0c35d9; }
-.skill.stolen svg { opacity: .3; }
-.skill.stolen .time { color: #ff7be2; font-size: 30px; }
-/* maska przy pasku życia */
-#mask-slot { position: absolute; right: calc(50% + 178px); bottom: 62px; width: 62px; filter: drop-shadow(0 2px 4px #000); }
+#perfect { position: absolute; left: 50%; top: calc(50% + 44px); transform: translateX(-50%); opacity: 0; color: #ffd24a; font: italic 700 18px var(--serif); text-shadow: 0 1px 4px #000; white-space: nowrap; }
+.num { position: absolute; left: 0; top: 0; font: 800 20px "Segoe UI", sans-serif; text-shadow: 0 2px 4px #000; }
+.num.big { font-size: 38px; }
+
+/* ============ HUD: medalion maga i zaklęcia ============ */
+#bottom { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 20px; }
+.skills { display: flex; gap: 11px; padding-bottom: 12px; }
+#medal { position: relative; flex: none; width: 112px; height: 112px; }
+#life { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5)); }
+#life .rim { fill: rgba(11, 6, 5, .93); stroke: var(--g); stroke-width: 1.2; }
+#life .track { fill: none; stroke: #24150f; stroke-width: 8; }
+#life .lag { fill: none; stroke: #f6e3bd; stroke-width: 8; opacity: .8; }
+#life .hp { fill: none; stroke: #3bc4aa; stroke-width: 8; transition: stroke .3s; }
+#life .inner { fill: #150d0a; stroke: var(--g2); stroke-width: 1; }
+#medal.low #life .hp { stroke: #e2404f; }
+#mask-slot { position: absolute; left: 50%; top: 50%; width: 40px; transform: translate(-50%, -47%); filter: drop-shadow(0 2px 3px #000); }
 #mask { display: block; width: 100%; overflow: visible; }
 #mask .bone { fill: #e4e7f0; stroke: #0a0810; stroke-width: 7; stroke-linejoin: round; }
 #mask .paint { fill: none; stroke: #a62c42; stroke-width: 7; }
@@ -73,14 +96,187 @@ html, body { height: 100%; overflow: hidden; background: #07090f; color: #e9edf5
 #mask .hole { fill: url(#mask-fire); opacity: 0; }
 #mask .crack { fill: none; stroke: #0a0810; stroke-width: 8; stroke-linejoin: round; opacity: 0; }
 #mask .crack .hot { stroke: #ff7a2a; stroke-width: 3; }
+#player-hp-text { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); min-width: 34px; padding: 0 7px; text-align: center;
+  font: 700 12px/17px var(--serif); color: var(--ink); background: var(--pill); border-radius: 9px; box-shadow: 0 0 0 2px var(--ink); }
+#medal.low #player-hp-text { background: linear-gradient(#ffa394, #c8404a); }
+/* siedem gwiazd super ataku */
+#stars { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#stars i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--a)) translateY(-71px) rotate(calc(-1 * var(--a))); }
+#stars svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#stars .off { fill: #1a120c; stroke: var(--g2); stroke-width: 1.4; }
+#stars .on { fill: #74ddff; stroke: #e2f9ff; stroke-width: .8; opacity: 0; filter: drop-shadow(0 0 3px #4bd6ff); }
+#medal.full #stars { animation: gwiazdy 1.1s ease-in-out infinite; }
+@keyframes gwiazdy { 50% { filter: brightness(1.6) drop-shadow(0 0 4px #4bd6ff); } }
+#ult-text { position: absolute; left: 50%; bottom: calc(100% + 30px); transform: translateX(-50%); white-space: nowrap; opacity: 0; transition: opacity .25s;
+  font: italic 15px var(--serif); color: #e2f9ff; text-shadow: 0 0 8px #4bd6ff, 0 1px 3px #000; }
+#ult-text kbd { margin-right: 7px; padding: 0 6px; font: 700 11px/16px var(--serif); font-style: normal; color: var(--ink); background: #e2f9ff; border-radius: 3px; box-shadow: 0 0 8px #4bd6ff; }
+#medal.full #ult-text { opacity: 1; }
+/* medaliony zaklęć */
+.skill { position: relative; width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--g2);
+  background: radial-gradient(circle at 50% 36%, #2a1a13, #0b0605 72%);
+  box-shadow: 0 0 0 2px rgba(11, 6, 5, .9), 0 4px 10px rgba(0, 0, 0, .45); transition: border-color .15s, box-shadow .15s; }
+.skill svg { position: absolute; inset: 11px; width: 28px; height: 28px; fill: none; stroke: var(--c); color: var(--c); stroke-width: 2.3; stroke-linejoin: round; stroke-linecap: round; }
+.skill .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(5, 3, 2, .84) var(--p), transparent 0); }
+.skill .time { position: absolute; inset: 0; display: grid; place-items: center; font: 700 17px var(--serif); color: var(--g3); text-shadow: 0 1px 4px #000; }
+.skill kbd { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); min-width: 20px; padding: 0 6px; text-align: center; white-space: nowrap;
+  font: 700 10px/16px var(--serif); color: var(--ink); background: var(--pill); border-radius: 8px; box-shadow: 0 0 0 2px var(--ink); }
+.skill.ready { border-color: var(--g); box-shadow: 0 0 0 2px rgba(11, 6, 5, .9), 0 0 12px color-mix(in srgb, var(--c) 40%, transparent); }
+.skill.active { border-color: var(--c); box-shadow: 0 0 0 2px rgba(11, 6, 5, .9), 0 0 14px var(--c); }
+.skill.active svg { opacity: .55; }
+.skill.hot { border-color: #ffd24a; box-shadow: 0 0 0 2px rgba(11, 6, 5, .9), 0 0 18px #ff6a3a; background: radial-gradient(circle at 50% 36%, #5a2012, #1a0805 72%); }
+.skill.stolen { border-color: #ff4fd8; background: radial-gradient(circle at 50% 36%, #4a0f44, #1a0418 72%); }
+.skill.stolen svg { opacity: .3; }
+.skill.stolen .time { color: #ff7be2; font-size: 24px; }
+
+/* ============ menu: złoty łuk ============ */
+#overlay { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: auto; padding: 22px 14px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 5, 4, .5), rgba(5, 3, 2, .9)); }
+#menu { position: relative; width: min(780px, 100%); margin: auto; padding: 52px 46px 26px; text-align: center; border: 1px solid var(--g);
+  border-radius: 50% 50% 10px 10px / 96px 96px 10px 10px;
+  background: linear-gradient(180deg, rgba(17, 11, 8, .96), rgba(25, 15, 11, .96));
+  box-shadow: 0 0 0 5px rgba(13, 8, 6, .97), 0 0 0 6px var(--g2), 0 26px 70px rgba(0, 0, 0, .65); }
+#menu::before { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(227, 183, 92, .16); border-radius: 50% 50% 5px 5px / 88px 88px 5px 5px; pointer-events: none; }
+#menu::after { content: ""; position: absolute; left: 50%; top: -12px; width: 15px; height: 15px; margin-left: -7.5px; background: var(--g); transform: rotate(45deg); box-shadow: 0 0 0 4px rgba(13, 8, 6, .97), 0 0 0 5px var(--g2); }
+#menu h1 { padding-left: .2em; font: 400 clamp(28px, 4.4vw, 42px)/1.15 var(--serif); letter-spacing: .2em; text-transform: uppercase; color: var(--g); text-wrap: balance;
+  text-shadow: 0 0 26px rgba(227, 183, 92, .25), 0 2px 4px #000; }
+.ornament { display: flex; align-items: center; justify-content: center; gap: 9px; width: 250px; margin: 10px auto 0; }
+.ornament i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--g2)); }
+.ornament i:last-child { background: linear-gradient(90deg, var(--g2), transparent); }
+.ornament b { width: 6px; height: 6px; background: var(--g2); transform: rotate(45deg); }
+.ornament b:nth-child(3) { width: 8px; height: 8px; background: var(--g); }
+#menu #menu-text { max-width: 580px; margin: 12px auto 20px; font: italic 16px/1.5 var(--serif); color: var(--txt); text-wrap: pretty; }
+
+/* wybór przeciwnika: trzy medaliony */
+#bossowie { display: flex; justify-content: center; gap: 12px; margin: 0 0 20px; }
+#bossowie button { flex: 0 1 200px; display: flex; flex-direction: column; align-items: center; padding: 0; color: var(--dim); background: none; border: 0; cursor: pointer; font-family: var(--serif); }
+#bossowie .herb { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 7px; border-radius: 50%; border: 1px solid var(--g2);
+  background: radial-gradient(circle at 50% 40%, #22140f, #0b0605 75%); box-shadow: 0 0 0 3px rgba(11, 6, 5, .9); transition: border-color .2s, box-shadow .2s, transform .2s; }
+#bossowie .herb svg { width: 36px; height: 36px; color: #6e5d42; transition: color .2s; }
+#bossowie b { font: 400 17px/1.2 var(--serif); color: #b39b72; transition: color .2s; }
+#bossowie small { margin-top: 2px; font: italic 12.5px/1.3 var(--serif); color: #7a6a4e; }
+#bossowie button:hover .herb { border-color: var(--g); transform: translateY(-2px); }
+#bossowie button:hover .herb svg { color: color-mix(in srgb, var(--bc) 70%, #6e5d42); }
+#bossowie button[aria-pressed="true"] .herb { border: 2px solid var(--g); box-shadow: 0 0 0 3px rgba(11, 6, 5, .9), 0 0 24px color-mix(in srgb, var(--bc) 60%, transparent); }
+#bossowie button[aria-pressed="true"] .herb svg { color: var(--bc); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--bc) 70%, transparent)); }
+#bossowie button[aria-pressed="true"] b { color: var(--g3); }
+#bossowie button[aria-pressed="true"] small { color: var(--txt); }
+#bossowie button:focus-visible { outline: none; }
+#bossowie button:focus-visible .herb { outline: 2px solid var(--g3); outline-offset: 4px; }
+
+/* wybór zaklęć: klawisze i medaliony */
+.wybor svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; color: var(--c); }
+#menu .wybor { margin: 0 0 20px; }
+#menu .wybor-tytul { margin: 0 0 10px; padding-left: .24em; font: 400 12px var(--serif); letter-spacing: .24em; text-transform: uppercase; color: var(--g); }
+.miejsca { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+.wybor .miejsce { display: flex; align-items: center; gap: 9px; min-width: 176px; padding: 5px 16px 5px 7px; border-radius: 26px; border: 1px solid var(--g2);
+  background: rgba(11, 6, 5, .85); color: var(--txt); cursor: pointer; font-family: var(--serif); transition: border-color .15s, box-shadow .15s; }
+.wybor .miejsce kbd { flex: none; min-width: 22px; padding: 0 5px; font: 700 11px/20px var(--serif); color: var(--ink); background: var(--pill); border-radius: 10px; }
+.wybor .miejsce svg { flex: none; width: 28px; height: 28px; }
+.wybor .miejsce b { font-size: 14px; font-weight: 400; white-space: nowrap; }
+.wybor .miejsce:hover { border-color: var(--g); }
+.wybor .miejsce[aria-pressed="true"] { color: var(--g3); background: #24160f; border-color: var(--g); box-shadow: 0 0 0 1px var(--g), 0 0 16px rgba(227, 183, 92, .25); }
+.karty { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 4px; }
+.wybor .karta { position: relative; width: 90px; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 4px 0 0; color: var(--dim); background: none; border: 0; cursor: pointer; font-family: var(--serif); }
+.wybor .karta svg { width: 54px; height: 54px; padding: 12px; border-radius: 50%; border: 1.5px solid #5a4424; background: radial-gradient(circle at 50% 36%, #2a1a13, #0b0605 72%);
+  box-shadow: 0 0 0 2px rgba(11, 6, 5, .9); opacity: .72; transition: transform .15s, opacity .15s, border-color .15s, box-shadow .15s; }
+.wybor .karta b { font-size: 12px; font-weight: 400; line-height: 1.2; }
+.wybor .karta span { display: none; }
+.wybor .karta kbd { position: absolute; top: 0; right: 13px; display: none; min-width: 18px; padding: 0 5px; font: 700 10px/16px var(--serif); color: var(--ink); background: var(--pill); border-radius: 8px; box-shadow: 0 0 0 2px var(--ink); }
+.wybor .karta.mam { color: var(--g3); }
+.wybor .karta.mam svg { opacity: 1; border-color: var(--g); box-shadow: 0 0 0 2px rgba(11, 6, 5, .9), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+.wybor .karta.mam kbd { display: block; }
+.wybor .karta:hover svg { opacity: 1; border-color: var(--g); transform: translateY(-3px); }
+.wybor .karta:hover kbd { transform: translateY(-3px); }
+.wybor button:focus-visible { outline: none; }
+.wybor .karta:focus-visible svg, .wybor .miejsce:focus-visible { outline: 2px solid var(--g3); outline-offset: 3px; }
+.wybor .opis { max-width: 620px; min-height: 2.9em; margin: 12px auto 0; font: 14px/1.45 var(--serif); color: var(--txt); text-wrap: balance; }
+.wybor .opis b { margin-right: 8px; font-style: italic; font-weight: 400; color: var(--c); }
+
+/* przyciski i sterowanie */
+#przyciski { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+#przyciski button { padding: 10px 38px 10px calc(38px + .2em); font: 400 17px var(--serif); letter-spacing: .2em; text-transform: uppercase; border-radius: 4px; cursor: pointer; transition: filter .15s, background .15s, border-color .15s; }
+#menu-btn, #opcje-ok { color: var(--ink); background: linear-gradient(#f8dc96, #c99640); border: 1px solid #f8dc96; box-shadow: 0 0 0 3px rgba(11, 6, 5, .95), 0 0 0 4px var(--g2), 0 8px 20px rgba(0, 0, 0, .4); }
+#menu-btn:hover, #opcje-ok:hover { filter: brightness(1.1); }
+#przyciski button:disabled { filter: grayscale(.6) brightness(.55); cursor: default; } /* wybrany boss jeszcze się wczytuje */
+#przyciski button:focus-visible { outline: 2px solid var(--g3); outline-offset: 5px; }
+#menu:has(#wynik:not([hidden])) #przyciski, #menu:has(#bossowie[hidden]):has(#wybor[hidden]) #przyciski { margin-top: 20px; }
+#opcje-btn { color: var(--g); background: rgba(11, 6, 5, .6); border: 1px solid var(--g2); }
+#opcje-btn:hover { border-color: var(--g); background: rgba(227, 183, 92, .1); }
+#wyjscia { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 36px; }
+#wyjscia button { margin: 14px 0 0; padding: 3px 10px 5px; font: italic 15px var(--serif); color: var(--txt); background: none; border: 0; border-bottom: 1px solid var(--g2); cursor: pointer; transition: color .15s, border-color .15s; }
+#wyjscia button:hover, #wyjscia .pewne { color: var(--g3); border-color: var(--g); }
+#wyjscia button:focus-visible { outline: 2px solid var(--g3); outline-offset: 4px; }
+/* ustawienia: zastępują treść menu, zostają tylko klawisze */
+#menu.opcje > :not(#ustawienia, #controls) { display: none; }
+#ustawienia .ornament { margin-bottom: 20px; }
+#ustawienia label { display: grid; grid-template-columns: 130px 1fr 52px; align-items: center; gap: 18px; max-width: 520px; margin: 0 auto; padding: 7px 0; font-size: 16px; text-align: left; color: var(--txt); cursor: pointer; }
+#ustawienia label b { font-weight: 700; font-size: 14px; text-align: right; color: var(--g3); }
+#ustawienia input { appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
+#ustawienia input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--g) var(--v), #3d2c16 var(--v)); }
+#ustawienia input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--g) var(--v), #3d2c16 var(--v)); }
+#ustawienia input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; border: 0; background: var(--pill); box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--g2); }
+#ustawienia input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--pill); box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--g2); }
+#ustawienia input:focus-visible { outline: 2px solid var(--g3); outline-offset: 4px; border-radius: 3px; }
+#opcje-ok { margin-top: 18px; padding: 10px 38px 10px calc(38px + .2em); font: 400 17px var(--serif); letter-spacing: .2em; text-transform: uppercase; border-radius: 4px; cursor: pointer; }
+#opcje-ok:focus-visible { outline: 2px solid var(--g3); outline-offset: 5px; }
+#controls { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 28px; max-width: 660px; margin: 22px auto 0; padding-top: 14px; border-top: 1px solid rgba(227, 183, 92, .16); text-align: left; font: 13px/1.35 var(--serif); }
+#controls div { display: flex; gap: 10px; }
+#controls dt { flex: 0 0 58px; font-weight: 700; color: var(--g); }
+#controls dd { color: #b6a07a; }
+
+/* wynik po walce */
+#wynik { display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: center; max-width: 660px; margin: -4px auto 18px; padding: 14px 24px; text-align: left;
+  background: rgba(11, 6, 5, .7); border: 1px solid rgba(227, 183, 92, .3); border-radius: 4px; }
+#wynik .ocena { --c: #ffd24a; display: grid; justify-items: center; min-width: 96px; }
+#wynik .ocena b { font: 400 86px/1 var(--serif); color: var(--c); text-shadow: 0 0 28px color-mix(in srgb, var(--c) 55%, transparent); }
+#wynik .ocena small { font-size: 13px; color: var(--txt); }
+#wynik .ocena span { margin-top: 4px; font: italic 12px var(--serif); color: var(--dim); text-align: center; }
+#wynik .ocena.rekord span { color: #ffd24a; font-style: normal; font-weight: 700; }
+#wynik .ocena[hidden] + dl { grid-column: 1 / -1; }
+#wynik dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; font-size: 14px; }
+#wynik dl div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 4px; border-bottom: 1px solid rgba(227, 183, 92, .12); }
+#wynik dt { color: var(--txt); white-space: nowrap; }
+#wynik dd { font-weight: 700; color: var(--g3); white-space: nowrap; }
+#wynik dd em { margin-left: 8px; padding: 2px 6px; font: 700 10px/1 var(--serif); font-style: normal; text-transform: uppercase; letter-spacing: 1px; color: var(--ink); background: var(--pill); border-radius: 3px; vertical-align: 2px; }
+
+/* mniejsze okna */
+@media (max-height: 820px) {
+  #menu { padding-top: 44px; padding-bottom: 20px; }
+  #menu h1 { font-size: clamp(26px, 4vw, 36px); }
+  #menu #menu-text { margin: 8px auto 14px; font-size: 15px; }
+  #bossowie { margin-bottom: 14px; } #bossowie .herb { width: 54px; height: 54px; margin-bottom: 5px; } #bossowie .herb svg { width: 30px; height: 30px; }
+  .miejsca { margin-bottom: 10px; } .wybor .karta svg { width: 48px; height: 48px; padding: 10px; } .wybor .opis { margin-top: 8px; }
+  #menu .wybor { margin-bottom: 14px; }
+  #controls { margin-top: 14px; padding-top: 10px; gap: 3px 28px; font-size: 12.5px; }
+}
+@media (max-height: 760px) {
+  #overlay { padding: 16px 14px 10px; }
+  #menu { padding-top: 38px; padding-bottom: 14px; border-radius: 50% 50% 10px 10px / 80px 80px 10px 10px; }
+  #menu::before { border-radius: 50% 50% 5px 5px / 72px 72px 5px 5px; }
+  #menu h1 { font-size: clamp(24px, 3.6vw, 31px); }
+  .ornament { margin-top: 7px; }
+  #menu #menu-text { margin: 6px auto 10px; font-size: 14.5px; line-height: 1.42; }
+  #bossowie { margin-bottom: 10px; } #bossowie .herb { width: 46px; height: 46px; margin-bottom: 4px; } #bossowie .herb svg { width: 26px; height: 26px; }
+  #bossowie b { font-size: 15.5px; }
+  #menu .wybor-tytul { margin-bottom: 7px; }
+  .miejsca { margin-bottom: 8px; } .wybor .miejsce { padding-top: 3px; padding-bottom: 3px; }
+  .wybor .karta { gap: 5px; } .wybor .karta svg { width: 44px; height: 44px; padding: 9px; }
+  .wybor .opis { margin-top: 6px; font-size: 13.5px; }
+  #menu .wybor { margin-bottom: 10px; }
+  #przyciski button { padding-top: 8px; padding-bottom: 8px; }
+  #controls { max-width: 700px; margin-top: 12px; padding-top: 8px; gap: 2px 30px; font-size: 12.5px; }
+}
+@media (max-width: 760px) {
+  #menu { padding-left: 22px; padding-right: 22px; }
+  .wybor .miejsce { min-width: 0; } .wybor .miejsce b { display: none; }
+  #controls { grid-template-columns: 1fr; }
+  #wynik { grid-template-columns: 1fr; } #wynik dl { grid-template-columns: 1fr; }
+}
+
+/* ============ sceny i efekty (bez zmian) ============ */
 #skip { position: absolute; right: 28px; bottom: calc(9vh + 14px); font-size: 14px; color: #ffffffb0; text-shadow: 0 1px 4px #000; }
 
 /* super atak */
-.bar.ult { height: 14px; width: 340px; margin: -6px auto 12px; }
-.bar.ult b { background: #3f8fd0; }
-.bar.ult span { font-size: 11px; line-height: 12px; }
-.bar.ult.full { border-color: #bff1ff; box-shadow: 0 0 14px #58d4ff; }
-.bar.ult.full b { background: #2aa9e6; }
 #hud { transition: opacity .3s; }
 #hud.cine { opacity: 0; }
 #cine { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -112,72 +308,28 @@ html, body { height: 100%; overflow: hidden; background: #07090f; color: #e9edf5
 #impact { position: fixed; inset: 0; pointer-events: none; backdrop-filter: grayscale(1) contrast(4) invert(1); }
 #impact.krach { backdrop-filter: brightness(3.2) saturate(.3) sepia(.4) contrast(1.4); background: rgba(255, 232, 196, .32); } /* upadek żyrandola: biały błysk */
 #impact.demon { backdrop-filter: grayscale(1) contrast(5) brightness(.9) sepia(1) saturate(9) hue-rotate(-45deg); }
-#lesson { margin-top: 6px; font-size: 14px; font-weight: 600; color: #e3b8ff; text-shadow: 0 1px 4px #000; }
-#lesson:empty { display: none; }
-
-/* wybór zaklęć */
-#menu { max-width: 900px; }
-#menu #menu-text { max-width: 620px; margin-left: auto; margin-right: auto; }
-.wybor kbd { font: 700 13px/22px "Segoe UI", sans-serif; min-width: 22px; padding: 0 6px; background: #e9edf5; color: #0a0d15; text-align: center; }
-.wybor svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; color: var(--c); }
-#menu .wybor-tytul { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: #ffcf9a; }
-.miejsca { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-.karty { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
-.wybor .miejsce, .wybor .karta { position: relative; color: #e9edf5; background: #111726; border: 2px solid #ffffff26; cursor: pointer; font-family: "Segoe UI", sans-serif; }
-.wybor .miejsce { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 6px 10px; }
-.wybor .miejsce svg { width: 34px; height: 34px; flex: none; }
-.wybor .miejsce b { font-size: 15px; font-weight: 600; text-align: left; }
-.wybor .miejsce[aria-pressed="true"] { border-color: #ffcf9a; background: #1e2740; }
-.wybor .karta { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 7px 12px; min-height: 178px; transition: transform .12s; }
-.wybor .karta svg { width: 54px; height: 54px; }
-.wybor .karta b { font-size: 14px; line-height: 1.2; font-weight: 600; }
-.wybor .karta span { font-size: 12px; line-height: 1.35; color: #b7c0d1; }
-.wybor .karta kbd { position: absolute; top: -2px; left: -2px; display: none; }
-.wybor .karta.mam { border-color: var(--c); background: #1a2238; }
-.wybor .karta.mam kbd { display: block; background: var(--c); }
-.wybor .karta:hover, .wybor .miejsce:hover { background: #263150; }
-.wybor .karta:hover { transform: translateY(-3px); }
-.wybor button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-#menu .wybor { margin: 0 0 20px; }
-@media (max-width: 820px) { #menu .karty { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } #menu .miejsce b { display: none; } }
-@media (max-height: 820px) { #menu { padding: 12px 24px; } #menu h1 { font-size: 44px; } #menu #menu-text { margin: 6px auto 14px; font-size: 16px; } #controls { margin-top: 16px; } .wybor .karta { min-height: 160px; padding-top: 12px; } }
-
-/* ikona zaklęcia, które właśnie trwa */
-.skill.active { border-color: var(--c); box-shadow: 0 0 10px var(--c); }
-.skill.active svg { opacity: .55; }
-.skill.hot { border-color: #ffd24a; box-shadow: 0 0 18px #ff6a3a; background: #3a1410d9; }
-#crosshair.blood { border-color: #ff3f56; box-shadow: 0 0 12px #ff3f56; }
-.skill svg { color: var(--c); }
 
 /* Cięcie Ciszy */
 #cisza { position: fixed; inset: 0; pointer-events: none; backdrop-filter: grayscale(.95) brightness(.62) contrast(1.35); }
 #cisza.ciecie { backdrop-filter: none; }
 #cisza.bol { backdrop-filter: grayscale(.9) brightness(.6) contrast(1.5); }
 #impact.cisza { backdrop-filter: grayscale(1) brightness(1.7) contrast(5) invert(1); }
+/* Pełne Zaćmienie: dwie rysowane klatki (biel i czerń, potem negatyw w fiolecie i złocie), kreski zbiegają się w czarnym słońcu */
+#zacmienie { position: fixed; inset: 0; pointer-events: none; animation: zacmienie .24s step-end forwards; }
+#zacmienie i { position: absolute; inset: 0; background: conic-gradient(from 7deg at var(--x) var(--y), transparent 6.5deg, #fff 6.5deg 8.6deg, transparent 8.6deg, transparent 16.3deg, #fff 16.3deg 18.8deg, transparent 18.8deg, transparent 26.1deg, #fff 26.1deg 28.5deg, transparent 28.5deg, transparent 31.2deg, #fff 31.2deg 32.7deg, transparent 32.7deg, transparent 41.3deg, #fff 41.3deg 43.2deg, transparent 43.2deg, transparent 51.5deg, #fff 51.5deg 52.3deg, transparent 52.3deg, transparent 57.8deg, #fff 57.8deg 58.8deg, transparent 58.8deg, transparent 64.9deg, #fff 64.9deg 66.6deg, transparent 66.6deg, transparent 69.1deg, #fff 69.1deg 70.1deg, transparent 70.1deg, transparent 74.4deg, #fff 74.4deg 76.8deg, transparent 76.8deg, transparent 84.3deg, #fff 84.3deg 85.2deg, transparent 85.2deg, transparent 92.8deg, #fff 92.8deg 93.6deg, transparent 93.6deg, transparent 100.1deg, #fff 100.1deg 100.9deg, transparent 100.9deg, transparent 103.4deg, #fff 103.4deg 105.7deg, transparent 105.7deg, transparent 109.6deg, #fff 109.6deg 110.6deg, transparent 110.6deg, transparent 119.4deg, #fff 119.4deg 121.8deg, transparent 121.8deg, transparent 126.2deg, #fff 126.2deg 128.7deg, transparent 128.7deg, transparent 134.7deg, #fff 134.7deg 136.6deg, transparent 136.6deg, transparent 140.4deg, #fff 140.4deg 142.9deg, transparent 142.9deg, transparent 149.9deg, #fff 149.9deg 152.4deg, transparent 152.4deg, transparent 160.7deg, #fff 160.7deg 161.9deg, transparent 161.9deg, transparent 166.7deg, #fff 166.7deg 167.6deg, transparent 167.6deg, transparent 171.0deg, #fff 171.0deg 171.7deg, transparent 171.7deg, transparent 176.1deg, #fff 176.1deg 177.9deg, transparent 177.9deg, transparent 180.4deg, #fff 180.4deg 182.3deg, transparent 182.3deg, transparent 187.0deg, #fff 187.0deg 188.2deg, transparent 188.2deg, transparent 196.0deg, #fff 196.0deg 197.5deg, transparent 197.5deg, transparent 202.1deg, #fff 202.1deg 203.6deg, transparent 203.6deg, transparent 210.6deg, #fff 210.6deg 211.3deg, transparent 211.3deg, transparent 220.1deg, #fff 220.1deg 220.6deg, transparent 220.6deg, transparent 228.0deg, #fff 228.0deg 230.3deg, transparent 230.3deg, transparent 232.9deg, #fff 232.9deg 235.1deg, transparent 235.1deg, transparent 239.9deg, #fff 239.9deg 241.7deg, transparent 241.7deg, transparent 244.2deg, #fff 244.2deg 244.8deg, transparent 244.8deg, transparent 248.5deg, #fff 248.5deg 251.0deg, transparent 251.0deg, transparent 254.8deg, #fff 254.8deg 256.9deg, transparent 256.9deg, transparent 265.4deg, #fff 265.4deg 267.9deg, transparent 267.9deg, transparent 272.6deg, #fff 272.6deg 273.9deg, transparent 273.9deg, transparent 279.8deg, #fff 279.8deg 281.9deg, transparent 281.9deg, transparent 285.1deg, #fff 285.1deg 287.2deg, transparent 287.2deg, transparent 294.9deg, #fff 294.9deg 297.2deg, transparent 297.2deg, transparent 299.9deg, #fff 299.9deg 302.4deg, transparent 302.4deg, transparent 305.5deg, #fff 305.5deg 306.7deg, transparent 306.7deg, transparent 313.2deg, #fff 313.2deg 315.6deg, transparent 315.6deg, transparent 320.3deg, #fff 320.3deg 322.8deg, transparent 322.8deg, transparent 328.8deg, #fff 328.8deg 330.0deg, transparent 330.0deg, transparent 334.5deg, #fff 334.5deg 335.4deg, transparent 335.4deg, transparent 338.4deg, #fff 338.4deg 339.2deg, transparent 339.2deg, transparent 346.2deg, #fff 346.2deg 348.8deg, transparent 348.8deg, transparent 352.3deg, #fff 352.3deg 352.9deg, transparent 352.9deg, transparent 360deg); -webkit-mask: radial-gradient(circle at var(--x) var(--y), transparent 34vmin, #000 78vmin); mask: radial-gradient(circle at var(--x) var(--y), transparent 34vmin, #000 78vmin); animation: zacmienie-kreski .24s step-end forwards; }
+@keyframes zacmienie { 0% { backdrop-filter: grayscale(1) brightness(1.25) contrast(6); } 45% { backdrop-filter: grayscale(1) brightness(1.25) contrast(6) invert(1) sepia(1) saturate(5) hue-rotate(215deg); } 100% { backdrop-filter: none; } }
+@keyframes zacmienie-kreski { 0% { transform: none; } 45% { filter: invert(1); transform: rotate(4deg) scale(1.15); } }
 #cisza.ciecie > * { display: none; }
 #cisza-linia { position: absolute; inset: 0; width: 100%; height: 100%; }
 #cisza-opis { position: absolute; left: 0; right: 0; bottom: 22%; text-align: center; font-size: 19px; font-weight: 600; text-shadow: 0 2px 6px #000; }
 
-/* wybór przeciwnika */
-#bossowie { display: flex; justify-content: center; gap: 8px; margin: 0 0 18px; }
-#bossowie[hidden] { display: none; }
-#bossowie button { width: 250px; padding: 10px 14px; color: #e9edf5; background: #111726; border: 2px solid #ffffff26; cursor: pointer; font: 600 17px "Segoe UI", sans-serif; }
-#bossowie small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: #c3cbda; }
-#bossowie button:hover { border-color: #ffcf9a90; }
-#bossowie button[aria-pressed="true"] { border-color: #ffcf9a; background: #2a1f2c; }
-#bossowie button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-
-/* wynik po walce */
-#wynik { display: grid; grid-template-columns: auto 1fr; gap: 6px 30px; align-items: center; margin: -6px auto 26px; padding: 18px 26px; max-width: 520px; background: #0a0d15cc; border: 1px solid #ffffff2a; text-align: left; }
-#wynik .ocena { --c: #ffd24a; display: grid; justify-items: center; min-width: 96px; }
-#wynik .ocena b { font: 400 86px/1 "Palatino Linotype", Georgia, serif; color: var(--c); text-shadow: 0 0 28px color-mix(in srgb, var(--c) 55%, transparent); }
-#wynik .ocena small { font-size: 13px; font-weight: 600; color: #c3cbda; }
-#wynik .ocena span { margin-top: 4px; font-size: 12px; color: #8b93a5; text-align: center; }
-#wynik .ocena.rekord span { color: #ffd24a; font-weight: 700; }
-#wynik .ocena[hidden] + dl { grid-column: 1 / -1; }
-#wynik dl { display: grid; gap: 5px; font-size: 15px; }
-#wynik dl div { display: flex; justify-content: space-between; gap: 18px; border-bottom: 1px solid #ffffff12; padding-bottom: 4px; }
-#wynik dt { color: #c3cbda; }
-#wynik dd { font-weight: 700; color: #e9edf5; white-space: nowrap; }
-#wynik dd em { margin-left: 8px; font: 700 11px/1 "Segoe UI", sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: 1px; color: #0a0d15; background: #ffd24a; padding: 2px 5px; vertical-align: 2px; }
-@media (max-width: 560px) { #wynik { grid-template-columns: 1fr; } }
+/* Rytm walki (walka wręcz w złotej sali): ranga po prawej, im wyżej, tym jaśniej */
+#rytm { position: absolute; right: 5vw; top: 32%; text-align: right; font-family: "Palatino Linotype", Georgia, serif; color: #ffd27a; text-shadow: 0 2px 8px #000, 0 0 16px #ffb84a77; }
+#rytm small { display: block; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: #e8d9b0aa; }
+#rytm b { display: block; font-size: 32px; font-style: italic; transform-origin: right center; }
+#rytm[data-t="1"] b, #rytm[data-t="2"] b { color: #9fe3ff; font-size: 28px; }
+#rytm[data-t="5"] b, #rytm[data-t="6"] b { color: #ffe39a; font-size: 38px; }
+#rytm[data-t="7"] b { color: #fff3cf; font-size: 44px; text-shadow: 0 2px 8px #000, 0 0 26px #ffcf5acc; }
+#rytm i { display: block; width: 190px; height: 4px; margin: 6px 0 0 auto; background: #0009; }
+#rytm u { display: block; height: 100%; background: linear-gradient(90deg, #ff9b3d, #ffe8a0); transform-origin: right; }
+@media (max-height: 670px) { #menu:not(.opcje):has(#bossowie:not([hidden])) #controls { display: none; } } /* w niskim oknie lista klawiszy jest tylko w ustawieniach */

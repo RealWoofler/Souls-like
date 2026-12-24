@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=55cc4fed';
-import { gash } from './demon.js?v=55cc4fed';
-import { toon } from './toon.js?v=55cc4fed';
-import { openRift } from './rift.js?v=55cc4fed';
+import { play } from './audio.js?v=8f37c416';
+import { gash } from './demon.js?v=8f37c416';
+import { toon } from './toon.js?v=8f37c416';
+import { openRift } from './rift.js?v=8f37c416';
+import { perFrame } from './iskry.js?v=8f37c416';
+import { Return, BEGIN, END } from './oddaje.js?v=8f37c416';
 
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep } = THREE.MathUtils, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const BLOOD = [3.2, .22, .12], EMBER = [3, .75, .2];
 // kolejne ujęcia: początek w sekundach
-const BIND = 1.1, WAKE = 3.9, COIL = 5.3, CUT = 6, SWING = 6.2, HIT = 6.52, SKID = 6.86, HOLD = 7.7, SPLIT = 8.6, BURST = 10.2, END = 13.7;
+const BIND = 1.1, WAKE = 3.9, COIL = 5.3, CUT = 6, SWING = 6.2, HIT = 6.52, SKID = 6.86, HOLD = BEGIN;
 /**
  * Pozy cięcia. L, R = nogi [udo, kolano], l = lewa ręka, r = prawa ręka i kostur, turn = obrót całego ciała, twist = skręt tułowia ponad biodrami,
  * edge = w którą stronę patrzy ostrze. Między pozami prowadzą sprężyny, więc najpierw ruszają biodra, potem tułów, ręka i na końcu kosa.
@@ -20,29 +22,40 @@ const POSES = {
   swing: { L: [-.35, .35], R: [.95, 1.1], bend: -.35, tilt: .3, turn: .95, twist: .85, l: [-.9, -.9, .5], r: [1.4, .05, .12, -1.28, .25], k: 26, edge: Math.PI },
   brake: { L: [.1, 1.5], R: [1.15, .75], bend: -.3, tilt: -.1, turn: .25, twist: .55, l: [-.5, -1.3, .4], r: [.95, -.3, .25, -1.75, .9], k: 16, edge: Math.PI },
 };
+const TURNED = 9.3; // cięcie montażowe z klęczącego maga na ujęcie zza jego pleców
 const FALL = 1.1; // ile przed chwilą zero trwa odrzut po ostatnim ciosie
 const SPEARS = 8, BEHIND = 17; // ile łańcuchów przykuwa Malgora i jak daleko za nim staje mag
 
 /**
  * Egzekucja: Malgor dostaje ostatni cios, łańcuchy z areny przykuwają go do ziemi, mag przemienia się i przecina go jednym cięciem.
- * Przez chwilę nic się nie dzieje, potem ciało rozjeżdża się na dwie połowy i wybucha, a mag nawet się nie ogląda.
+ * Od chwili po cięciu scenę prowadzi oddaje.js: Malgor rozpada się na dwie połówki, a siedem zaklęć wyrywa się z przekroju i wraca do maga.
  */
+/** Płynne przejście przez kolejne klatki [sekunda, [liczby]]: bez przeskoków i bez przestrzelenia poza skrajne położenia. */
+export function along(keys, t) {
+  let i = keys.findLastIndex((k) => t >= k[0]); if (i < 0) return [...keys[0][1]]; if (i >= keys.length - 1) return [...keys.at(-1)[1]];
+  const [a, A] = keys[i], [b, B] = keys[i + 1], h = b - a, u = (t - a) / h;
+  return A.map((p, j) => {
+    const q = B[j], d = (q - p) / h, slope = (x, y) => (x * y <= 0 ? 0 : 2 * x * y / (x + y)), P = keys[i - 1], N = keys[i + 2];
+    const m = P ? slope((p - P[1][j]) / (a - P[0]), d) : 0, n = N ? slope(d, (N[1][j] - q) / (N[0] - b)) : 0;
+    return p + (q - p) * u * u * (3 - 2 * u) + h * u * (1 - u) * (m * (1 - u) - n * u);
+  });
+}
+
 export class Finale {
   constructor(G) {
-    this.G = G; this.on = false; this.scale = 1; this.halves = [];
-    G.world.renderer.localClippingEnabled = true;
+    this.G = G; this.on = false; this.scale = 1;
     // gruz i krzepnąca krew: jedna siatka na wszystkie kawałki
     this.rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5), toon({ color: 0xffffff, flatShading: true }), 300);
     this.rubble.frustumCulled = false; this.rubble.castShadow = true; this.rubble.count = 0; this.bits = [];
     this.rubble.setColorAt(0, new THREE.Color()); // kolory muszą istnieć od początku
-    G.scene.add(this.rubble);
+    G.scene.add(this.rubble); if (new.target === Finale) this.back = new Return(this);
   }
 
   start(done) {
     const { player, boss, hud, orbs, shards, arena, ult, fx, world } = this.G;
-    this.on = true; this.done = done; this.ended = false; this.shot = 0;
+    this.on = true; this.done = done; this.ended = this.hushed = false; this.shot = 0;
     orbs.clear(); shards.reset(); this.G.spells.reset(); ult.chains.clear();
-    for (const p of arena.plates) arena.clear(p);
+    for (const p of arena.plates) { arena.clear(p); p.sway = 0; } for (const s of arena.rocks) s.off = true; // super atak, który dobił Malgora, już nie faluje podłogą i nie podnosi z niej skał: mag stoi pewnie
     // staną naprzeciw siebie na środku, z miejscem na kadr: Malgora odrzuca tam cios, a mag zmienia miejsce poza kadrem
     const d = player.pos.clone().sub(boss.pos).setY(0);
     if (d.lengthSq() < .01) d.set(0, 0, 1);
@@ -97,7 +110,7 @@ export class Finale {
   }
 
   stop() {
-    this.clearBodies(); this.bits.length = 0; this.rubble.count = 0;
+    this.back?.stop(); this.bits.length = 0; this.rubble.count = 0;
     if (!this.on) return;
     this.on = false; this.scale = 1; this.rest(); this.flash(0); $('impact').className = '';
     $('cine').hidden = $('skip').hidden = true; $('hud').classList.remove('cine');
@@ -142,7 +155,7 @@ export class Finale {
     // 2. mag się przemienia
     if (at(WAKE)) { play('ultcharge'); this.scale = .7; boss.mouthTo = .25; }
     if (at(WAKE + .85)) { demon.molt(16); demon.beat(1.1); fx.shake(.45); fx.ring(player.pos, BLOOD, 7, .6); play('thud'); player.vel.copy(this.dir).multiplyScalar(6); }
-    if (at(BURST + 1.5)) demon.molt(22); // skrzydła rozsypują się w pióra
+    if (at(HOLD + .95)) demon.molt(22); // skrzydła rozsypują się w pióra
     if (t > WAKE && t < CUT) {
       demon.fly(dt, clamp((t - WAKE - .15) / .8, 0, 1), t > COIL ? { open: 1.05, back: .45, lift: .75, amp: 0, size: 1 } : { amp: t > WAKE + 1 ? .14 : 0, rate: .5, lift: .12, size: 1 }); // powolny oddech
       if (Math.random() < dt * 40) fx.burst({ x: player.pos.x, y: .1, z: player.pos.z }, { n: 2, color: EMBER, speed: .8, up: 6, size: .09, life: 1, spread: 4 });
@@ -178,43 +191,22 @@ export class Finale {
     if (at(SKID)) { player.act = POSES.brake; player.vel.copy(this.dir).multiplyScalar(-16); demon.beat(-1.2); play('skid'); }
     if (t > SKID && t < HOLD) {
       const k = (t - SKID) / (HOLD - SKID), p = player.pos.copy(this.dir).multiplyScalar(-BEHIND + 7 * (1 - k) ** 2.6);
-      if (k < .8 && Math.random() < dt * 90) {
+      for (let i = k < .8 ? perFrame(1, dt) : 0; i--;) {
         fx.burst({ x: p.x, y: .08, z: p.z }, { n: 4, color: EMBER, speed: 4 * (1 - k) + 1, up: 3.5, size: .16, life: .4, gravity: 12, spread: .5 });
         this.bit(p.clone().setY(.1), .05 + Math.random() * .1, 5, 0x241b3a);
       }
     }
     if (t > COIL && t < HOLD + .4) { const b = demon.blade.rotation, e = player.act?.edge ?? Math.PI / 2; b.y += (e - b.y) * (1 - Math.exp(-14 * dt)); }
-    if (at(HOLD + .1)) { player.act = null; player.squash = 1; this.body = .7; }
-    if (at(BURST)) this.body = null;
+    if (at(HOLD + .1)) this.body = .7;
     if (t > CUT) {
       const still = t > HOLD, want = t < HIT ? { open: .3, back: .9, lift: .25 } : t < SKID ? { open: .15, back: .8 } : !still ? { open: 1.1, back: .3, lift: .75 } : { open: .5, back: .62 };
-      demon.fly(dt * (this.body ?? Math.max(.6, this.scale)), 1 - smoothstep(t, BURST + 1.2, BURST + 2.2), { amp: still ? .06 : 0, rate: .45, size: 1, ...want }); // po cięciu składa je za plecami
-      if (still) { player.pos.copy(this.cutTo); if (!player.act) player.squash = Math.max(player.squash, .85 * (1 - smoothstep(t, BURST + .5, BURST + 1.6))); } // przyklęk po cięciu, potem powoli wstaje
+      demon.fly(dt * (this.body ?? Math.max(.6, this.scale)), 1 - smoothstep(t, HOLD + .7, HOLD + 1.6), { amp: still ? .06 : 0, rate: .45, size: 1, ...want }); // po cięciu składa je za plecami
+      if (still) player.pos.copy(this.cutTo); // przyklęk po cięciu i cały dalszy ruch prowadzi oddaje.js
     }
 
-    // 4. cisza: tylko cienka rysa przez całe ciało
-    if (at(HOLD)) {
-      this.scale = .12; boss.tilt.set(0, 0, 0); boss.mouthTo = .15; boss.angle = Math.atan2(this.dir.x, this.dir.z);
-      const s = this.slope, m = gash(s.clone().multiplyScalar(6.4), s.clone().multiplyScalar(-6.4), .34, BLOOD), v = m.material.uniforms;
-      this.scar = fx.mesh(m, 60, () => { v.uTo.value = clamp((this.t - HOLD - .2) / .4, .02, 1); m.position.copy(boss.center).addScaledVector(this.dir, -4); m.userData.face(this.G.camera); });
-    }
-
-    // 5. rozpada się na dwie połowy
-    if (at(SPLIT)) {
-      this.scale = .55; fx.remove(this.scar); chains.burst(); chains.loose = chains.loose.filter((_, i) => i % 4 === 0); this.split();
-      play('rip'); play('boom'); fx.shake(.7); this.flash(.08);
-    }
-    if (t > SPLIT && t < BURST) this.slide(t - SPLIT, dt);
-    if (at(BURST)) this.burst();
-
-    // 6. na ziemię spadają resztki, mag się nie ogląda
-    if (t > BURST && t < END + 4 && Math.random() < dt * 22) {
-      const a = Math.random() * 7, r = 4 + Math.random() * 20;
-      fx.burst({ x: Math.cos(a) * r, y: 11, z: Math.sin(a) * r }, { n: 1, color: Math.random() < .5 ? EMBER : BLOOD, speed: .8, up: -1.6, drag: .1, size: .28, life: 5 });
-    }
-    if (at(BURST + 1.75)) { play('thud'); play('crack'); fx.shake(.35); }
-    player.gold = smoothstep(t, BURST + 2, BURST + 3.4);
-    if (at(END)) world.setDark(.55);
+    // 4. cisza, a po niej wszystko, co pożarł, wraca do maga
+    if (at(HOLD)) { this.scale = .12; boss.tilt.set(0, 0, 0); this.back.begin(this.dir); }
+    if (t > HOLD) { this.scale = lerp(.12, 1, smoothstep(t, HOLD + .35, HOLD + 1)); if (t > HOLD + .1) this.body = lerp(.22, 1, smoothstep(t, HOLD + .25, HOLD + 1)); /* z cięcia wraca w przyklęk powoli */ this.back.update(dt, from, t); }
     this.fly(dt * this.scale);
   }
 
@@ -227,84 +219,6 @@ export class Finale {
       boss.hoverTo = lerp(5, 3.3, (i + 1) / SPEARS); if (i % 3 === 2) play('roar');
       fx.burst(boss.center, { n: 24, color: BLOOD, speed: 13, size: .45, life: .6, gravity: 16 });
       if (i < 6) ult.chains.bind(new THREE.Vector3(Math.cos(i * 2.1), Math.sin(i * 2.1) * .7, Math.sin(i * 1.3) * .5), i % 2 === 0);
-    });
-  }
-
-  /** Dwie kopie Malgora, każda obcięta swoją stroną płaszczyzny. W przekroju widać rozżarzone wnętrze. */
-  split() {
-    const { boss, scene } = this.G, C = boss.center.clone();
-    boss.mesh.updateMatrixWorld();
-    for (const side of [1, -1]) {
-      const g = new THREE.Group(), body = boss.mesh.clone(), plane = new THREE.Plane(), done = new Map();
-      const drop = []; body.traverse((o) => { if (o.isLight) drop.push(o); }); for (const o of drop) o.removeFromParent();
-      body.traverse((o) => {
-        if (!o.isMesh) return;
-        let m = done.get(o.material);
-        if (!m) {
-          m = o.material.clone(); m.side = THREE.DoubleSide; m.clippingPlanes = [plane]; m.clipShadows = true;
-          m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace(/}\s*$/, '  if (!gl_FrontFacing) gl_FragColor = vec4(mix(vec3(.10,.004,.012), vec3(1.5,.10,.04), step(.2, sin(gl_FragCoord.x * .09 + sin(gl_FragCoord.y * .07) * 2.) * sin(gl_FragCoord.y * .11))), 1.);\n}'); };
-          m.customProgramCacheKey = () => 'przekroj';
-          done.set(o.material, m);
-        }
-        o.material = m;
-      });
-      body.position.sub(C); g.add(body); g.position.copy(C); scene.add(g);
-      this.halves.push({ g, side, plane, mats: [...done.values()], C });
-    }
-    this.hide(); this.slide(0, 0);
-  }
-
-  /** Górna połowa zjeżdża po cięciu i wali się na ziemię, dolna osiada. */
-  slide(t, dt) {
-    const { fx } = this.G, q = t / (BURST - SPLIT);
-    for (const h of this.halves) {
-      const up = h.side > 0, g = h.g;
-      const along = up ? 5.2 * Math.min(1, q * 1.12) ** 2.2 : -.7 * q, fall = up ? .9 * q ** 3 : 1.3 * q ** 2;
-      g.position.copy(h.C).addScaledVector(this.slope, -along).addScaledVector(this.normal, h.side * .16 * Math.min(1, q * 8)).addScaledVector(this.dir, up ? -q * .6 : 0); g.position.y -= fall;
-      g.quaternion.setFromAxisAngle(this.dir, (up ? 1 : -.22) * q ** 2 * .75 * (this.slope.dot(this.right) > 0 ? 1 : -1));
-      h.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3().copy(this.normal).multiplyScalar(h.side).applyQuaternion(g.quaternion), g.position);
-    }
-    if (dt) for (let i = 0; i < 2; i++) { // z rozcięcia leje się krew i żar
-      const p = this.halves[1].g.position.clone().addScaledVector(this.slope, (Math.random() - .5) * 7).addScaledVector(this.dir, (Math.random() - .5) * 5);
-      fx.burst(p, { n: 1, color: Math.random() < .3 ? EMBER : BLOOD, speed: 4, up: 4, gravity: 18, size: .4, life: .9 });
-      if (Math.random() < .5) this.bit(p, .12 + Math.random() * .2, 5, 0x5a0712);
-    }
-  }
-
-  /** Wybuch: czarny słup z krwawą obwódką, gruz na całą arenę i fala, która rozrywa podłogę. */
-  burst() {
-    const { fx, world, arena, boss, player, scene } = this.G, p = new THREE.Vector3(0, 2.6, 0);
-    this.scale = .5; this.clearBodies(); this.hide();
-    world.setMood(.001); arena.phase = 1; arena.starfall([2.6, .16, .1], .5, this.dir.clone().multiplyScalar(-BEHIND - 3)); // pod magiem i kamerą podłoga stoi
-    for (const s of arena.rocks) s.off = Math.hypot(s.x + this.dir.x * (BEHIND + 3), s.z + this.dir.z * (BEHIND + 3)) < 9; // skały przy magu zostają na ziemi
-    this.flash(.16); fx.shake(1); play('impact'); play('boom'); play('crumble');
-    fx.light(p, 0xff2a14, 600, 1.2); fx.ring(p, BLOOD, 38, 1.1); fx.ring(p, EMBER, 22, .7);
-    fx.burst(p, { n: 260, color: BLOOD, speed: 32, size: .6, life: 1.8, drag: 1, up: 8, gravity: 12 });
-    fx.burst(p, { n: 120, color: EMBER, speed: 20, size: .4, life: 2.4, drag: 1, up: 12, gravity: 6 });
-    for (let i = 0; i < 210; i++) this.bit(p.clone().add(new THREE.Vector3().randomDirection().multiplyScalar(2.5)), .25 + Math.random() ** 2 * 1.5, 22, [0x4b3565, 0x241b3a, 0x5a0712][i % 3]);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 90, 40, 1, true).translate(0, 44, 0), new THREE.ShaderMaterial({
-      transparent: true, side: THREE.FrontSide, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
-      vertexShader: 'varying vec3 vN, vV; varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-      fragmentShader: `uniform float uK, uT; varying vec3 vN, vV; varying vec2 vUv;
-        void main(){ float f = abs(dot(normalize(vN), normalize(vV))) + .13 * sin(vUv.y * 70. - uT * 30. + sin(vUv.x * 40.) * 2.);
-          if (f < .16) discard;
-          vec3 c = f < .34 ? vec3(3., .24, .1) : f < .42 ? vec3(.5, .02, .03) : vec3(.006, .0, .01);
-          gl_FragColor = vec4(c, 1.); }`,
-    }));
-    fx.mesh(m, 1.15, (k, _, o, e) => { const w = 4.6 * Math.min(1, k * 9) * (1 - k ** 3); o.scale.set(Math.max(.01, w), 1, Math.max(.01, w)); o.material.uniforms.uT.value = e.t; });
-    player.vel.copy(this.dir).multiplyScalar(-8); // podmuch od tyłu szarpie peleryną
-
-    // róg wbija się w ziemię obok maga
-    const bone = []; boss.upper.traverse((o) => { if (o.isMesh && o.geometry && (o.name + (o.parent?.name || '')).includes(boss.lost.has('hornR') ? 'upper_hornL' : 'upper_hornR')) bone.push(o); });
-    const src = bone.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0] || null;
-    if (!src) return;
-    const horn = new THREE.Mesh((boss.grown.get(src) || src.geometry).clone().center(), toon({ color: 0xbfa985, hatch: true })), to = this.dir.clone().multiplyScalar(-BEHIND + 5.5).addScaledVector(this.right, 2.6).setY(1.1);
-    horn.scale.setScalar(.52);
-    horn.castShadow = true;
-    const LAND = 1.75 * .5; // w zwolnionym czasie świata
-    fx.mesh(horn, 400, (_, dt2, o, e) => {
-      const k = Math.min(1, e.t / LAND); o.position.lerpVectors(p, to, k); o.position.y += Math.sin(k * Math.PI) * 11;
-      o.rotation.set(.2 + (1 - k) * 14, .6, .35 + (1 - k) * 5);
     });
   }
 
@@ -329,25 +243,18 @@ export class Finale {
     this.rubble.count = this.bits.length; this.rubble.instanceMatrix.needsUpdate = true;
   }
 
-  /** Siatki połówek są wspólne z Malgorem, więc sprząta się tylko materiały. */
-  clearBodies() { for (const h of this.halves) { h.g.removeFromParent(); for (const m of h.mats) m.dispose(); } this.halves.length = 0; }
-
-  hide() { const { boss } = this.G; boss.mesh.visible = false; for (const h of boss.hands) { h.h.visible = false; h.over = null; } }
-
   skip() {
-    const { ult, world, arena, player } = this.G;
-    if (this.scar) this.G.fx.remove(this.scar);
-    this.place(); this.G.boss.pos.set(0, 0, 0); this.hide(); this.clearBodies(); ult.chains.clear(); ult.demon.show(0); this.flash(0); this.scale = 1; this.rest();
-    world.setMood(.001); world.setDark(.55); arena.phase = 1;
-    this.cutFrom = this.cutTo = this.dir.clone().multiplyScalar(-BEHIND); player.pos.copy(this.cutTo);
-    this.t = END; player.gold = 1;
+    const { ult, boss } = this.G;
+    this.place(); ult.chains.clear(); ult.demon.show(0); this.flash(0); this.scale = 1; this.rest(); boss.pos.set(0, 0, 0); boss.stunned = false;
+    this.cutFrom = this.cutTo = this.dir.clone().multiplyScalar(-BEHIND); this.t = END; this.hushed = true;
+    if (!this.back.on) this.back.begin(this.dir); this.back.settle();
   }
 
-  get part() { const t = this.t; return t < BIND ? 'blow' : t < WAKE ? 'bind' : t < COIL ? 'wake' : t < SPLIT ? 'still' : t < BURST ? 'split' : 'end'; }
+  get part() { const t = this.t; return t < BIND ? 'blow' : t < WAKE ? 'bind' : t < COIL ? 'wake' : t < HOLD ? 'still' : this.hushed ? '' : this.back.part || 'still'; }
 
   camera(cam) {
     const { boss, player, fx, time } = this.G, { dir, right, look } = this, t = Math.max(this.t, BIND), pos = cam.position, B = boss.center, P = player.pos;
-    let fov = 50, roll = 0;
+    let fov = 50, roll = 0; if (player.pos.y < .01) player.plant(t < SKID ? 0 : t < HOLD ? 1 : this.back.knelt); // ciało jest już ułożone: buty nie wchodzą w posadzkę
     if (t > SWING && t < SKID + .5) this.G.ult.demon.trail(this.step, t > SWING + .13 && t < HIT); // ręka i kosa są już na swoich miejscach w tej klatce
     if (t < WAKE) { // nisko, krąży wokół przykuwanego Malgora
       const k = (t - BIND) / (WAKE - BIND), a = .95 - k * 1.25, r = 16.5 - k * 3;
@@ -367,15 +274,13 @@ export class Finale {
     } else if (t < SKID) { // z boku: smuga przecina cały kadr
       const k = (t - HIT) / (SKID - HIT);
       pos.copy(right).multiplyScalar(-25 + k * 1.5).addScaledVector(dir, -2).setY(3.4); look.set(0, 3.6, 0); fov = 60; roll = -.05;
-    } else if (t > SPLIT && t < BURST) { // prosto w pysk: połowy zjeżdżają po cięciu
-      const k = (t - SPLIT) / (BURST - SPLIT);
-      pos.copy(dir).multiplyScalar(15 - k * 1.5).addScaledVector(right, -4.5 + k).setY(5.2 - k * .8); look.copy(B).setY(3 - k * .8).addScaledVector(right, -1.2 * k); fov = 54; roll = .06 - k * .04;
-    } else { // mag na pierwszym planie, tyłem do tego, co zrobił; Malgor obok niego w głębi
-      const z = smoothstep(t, BURST + 1.9, END + 1), H = this.cutTo, d = 5.2 - z * 1.6 - Math.max(0, t - HOLD) * .06;
+    } else if (t > TURNED) fov = this.back.camera(cam, look); // skok, rozdarcie, rozpętane zaklęcia i odjazd
+    else { // mag na pierwszym planie, tyłem do tego, co zrobił; Malgor w głębi obraca się za nim
+      const H = this.cutTo, d = 5.2 - Math.max(0, t - HOLD) * .12;
       player.glow.intensity = 1.4;
-      pos.copy(H).addScaledVector(dir, -d).addScaledVector(right, -4.1 + z * 3.2).setY(1 + z * .4);
+      pos.copy(H).addScaledVector(dir, -d).addScaledVector(right, -4.1).setY(1);
       const a = this.v1.copy(H).sub(pos).setY(0).normalize(), b = this.v2.copy(pos).negate().setY(0).normalize();
-      look.copy(pos).addScaledVector(a, 5 + z * 5).addScaledVector(b, 5 - z * 3).setY(2.7 + z * 1.1 - z * .9); fov = 50 - z * 10;
+      look.copy(pos).addScaledVector(a, 5).addScaledVector(b, 5).setY(2.7);
     }
     if (this.t < BIND) { fov = this.approach(pos, look, fov); roll *= smoothstep(this.t, 0, BIND); }
     const s = fx.trauma ** 2 * .3;

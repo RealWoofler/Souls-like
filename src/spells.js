@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=55cc4fed';
-import { toon } from './toon.js?v=55cc4fed';
-import { play } from './audio.js?v=55cc4fed';
-import { more, PACT } from './nowe.js?v=55cc4fed';
+import { shared } from './fx.js?v=8f37c416';
+import { toon } from './toon.js?v=8f37c416';
+import { play } from './audio.js?v=8f37c416';
+import { more, PACT } from './nowe.js?v=8f37c416';
+import { eclipse } from './zacmienie.js?v=8f37c416';
+import { joins } from './polaczenia.js?v=8f37c416';
+import { perFrame } from './iskry.js?v=8f37c416';
+export { suction } from './zacmienie.js?v=8f37c416';
 
 const CYAN = [.6, 2.8, 3.4], BLUE = [1.6, 2.4, 5], VIOLET = [2.2, 1, 4], FIRE = [4.5, 1.7, .4], GOLD = [4.5, 3, .8];
-const HOLE_R = 10; // zasięg czarnej dziury
 
 const ICONS = {
   chain: '<path d="M23 3 9 22h10l-4 15 16-21H20z"/>',
-  hole: '<circle cx="20" cy="20" r="6"/><path d="M3 23c2-10 14-15 24-11M37 17c-2 10-14 15-24 11"/>',
+  hole: '<circle cx="20" cy="21" r="8" fill="currentColor"/><path d="M20 2l3 8h-6zM35 9l-4 8-4-5zM39 26l-9 1 2-6zM28 38l-4-8 6-2zM12 38l-2-10 6 2zM1 26l7-5 2 6zM5 9l8 3-4 5z"/>',
   meteor: '<circle cx="14" cy="26" r="9"/><path d="M18 14 32 3M24 20 37 9M27 27l9-7"/>',
   cut: '<path d="M3 35C12 29 28 14 37 4 30 17 15 31 3 35z" fill="currentColor"/><path d="M7 17A14 14 0 0 1 18 7M33 23a14 14 0 0 1-11 10"/>',
   spears: '<path d="M8 37 14 13M20 37V11M32 37 26 13"/><path d="M12 14 16 3l1 11zM17 12l3-10 3 10zM23 14l1-11 4 11z" fill="currentColor"/>',
@@ -24,7 +27,7 @@ export const PARRY_ICON = '<path d="M20 4 33 9v10c0 9-6 14-13 17C13 33 7 28 7 19
 /** Na walkę gracz zabiera trzy z nich. Nowy spell = nowy wpis tutaj + metoda o tej samej nazwie w klasie Spells, a u bossa cast_<id> i napis w STOLEN. */
 export const SPELLS = [
   { id: 'chain', name: 'Rozdarte niebo', hint: 'Piorun skacze po kulach. Trzy następne idealne strzały ściągają kolejne pioruny', cd: 5, color: '#8fb4ff', icon: ICONS.chain },
-  { id: 'hole', name: 'Otchłań', hint: 'Wciąga kule. Idealne trafienia ładują jej wybuch. Wrzuć w nią inne zaklęcie', cd: 12, color: '#c39bff', icon: ICONS.hole },
+  { id: 'hole', name: 'Zaćmienie', hint: 'Czarne słońce idzie za bossem. Trafieniami zapal siedem promieni, a spadnie na niego', cd: 12, color: '#c39bff', icon: ICONS.hole },
   { id: 'meteor', name: 'Upadłe słońce', hint: 'Wolny i bardzo ciężki meteor. Jego odłamki same lecą w bossa', cd: 15, color: '#ffad6b', icon: ICONS.meteor },
   { id: 'cut', name: 'Cięcie Ciszy', hint: 'Czas staje. Narysuj linię: utniesz rogi albo uciszysz orkiestrę', cd: 28, color: '#ff6a5a', icon: ICONS.cut },
   { id: 'spears', name: 'Włócznie z kości', hint: 'Wbij, odczekaj i wyrwij drugim wciśnięciem', cd: 12, color: '#efe0b4', icon: ICONS.spears },
@@ -35,34 +38,9 @@ export const SPELLS = [
 /** Ładowany strzał: puść w oknie PERFECT_FROM..PERFECT_TO (sekundy). */
 export const CHARGE = { tap: .2, from: .5, to: .72 };
 
-/** Wspólny wygląd czarnej dziury gracza i bossa. */
-export function vortexMesh(outer = [1.2, .4, 3.2], inner = [4.5, 2.6, 1.6]) {
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
-  const disk = new THREE.Mesh(new THREE.RingGeometry(1.1, 3.4, 72, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uT: { value: 0 }, uO: { value: new THREE.Color(...outer) }, uI: { value: new THREE.Color(...inner) } },
-    vertexShader: 'varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uT; uniform vec3 uO, uI; varying vec2 vP;
-      void main(){
-        float r=length(vP), a=atan(vP.y,vP.x);
-        float k=1.-smoothstep(1.1,3.4,r);
-        float s=.55+.45*sin(a*3.+uT*9.+r*5.)*sin(a*7.-r*8.+uT*13.);
-        gl_FragColor=vec4(mix(uO,uI,k*k)*k*s*1.6, 1.);
-      }`,
-  }));
-  disk.rotation.set(.35, 0, .2);
-  g.add(core, disk);
-  g.userData.disk = disk;
-  return g;
-}
-
-/** Drobinki wciągane spiralą do punktu p. */
-export function suction(fx, p, color, R = 6) {
-  const a = Math.random() * 7, y = p.y + Math.random() * 3 - 1.5;
-  fx.mesh(new THREE.Mesh(shared('drobina', () => new THREE.SphereGeometry(.07, 5, 4)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color) })), .5,
-    (k, _, m) => { const r = a + k * 2.5, q = R * (1 - k * k); m.position.set(p.x + Math.cos(r) * q, y + (p.y - y) * k, p.z + Math.sin(r) * q); });
-}
+/** Jaka część odnowienia zaklęcia przechodzi na technikę ostrza w fazie III (Cięcie Ciszy 28 s daje 19,6 s). */
+const SHARE3 = .7;
+const BUFFER = .14, QUIET = .5; // klawisz zaklęcia wciśnięty odrobinę za wcześnie i tak zadziała; tyle ciszy przed następnym dźwiękiem odmowy
 
 export class Spells {
   constructor(G) {
@@ -71,9 +49,12 @@ export class Spells {
     this.cds = {}; this.used = {}; this.equip(['chain', 'hole', 'meteor']);
     this.boltGeo = new THREE.OctahedronGeometry(.17).scale(1, 1, 3.2);
     const mat = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) });
-    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), pink: mat([5, 1.4, 3]), fire: mat([6, 2, .4]), blood: mat([6, .5, .35]) };
-    this.reset();
+    this.mats = { cyan: mat([1.2, 4, 5]), gold: mat([6, 4, 1]), fire: mat([6, 2, .4]), blood: mat([6, .5, .35]) };
+    this.reset(); G.input.onStop = () => this.drop();
   }
+
+  /** Pauza anuluje ładowany strzał i zaczętą linię Cięcia Ciszy, zamiast wykonać je po powrocie. */
+  drop() { this.charging = false; this.charge = 0; this.wish = {}; this.dropLine(); this.G.melee?.drop(); }
 
   /** Trzy zaklęcia na walkę, w kolejności klawiszy Q, E, R. */
   equip(ids) { this.hand = ids.map((id, i) => ({ ...SPELLS.find((s) => s.id === id), ...SLOTS[i] })); }
@@ -84,28 +65,42 @@ export class Spells {
     this.endHole();
     this.meteors = [];
     this.boltCd = 0;
-    this.charging = false; this.charge = 0; this.streak = 0; this.streakT = 0;
+    this.charging = false; this.charge = 0; this.streak = 0; this.streakT = 0; this.G.melee?.reset();
     for (const s of SPELLS) this.cds[s.id] = this.used[s.id] = 0;
-    this.volts = 0; this.voltT = 0;
+    this.volts = 0; this.voltT = 0; this.wish = {}; this.quiet = {};
     this.resetMore();
     this.G.world.setLens(null);
   }
 
   /** Dobra gra (idealny strzał, odbicie) przyspiesza odnowienie spelli. */
-  refund(sec) { for (const s of this.hand) this.cds[s.id] = Math.max(0, this.cds[s.id] - sec); }
+  refund(sec) { for (const s of this.hand) this.cds[s.id] = Math.max(0, this.cds[s.id] - sec); if (this.shared3()) { const M = this.G.melee; for (let i = 0; i < 3; i++) M.tcd[i] = Math.max(0, M.tcd[i] - sec); } }
+  /** Faza III Króla: zaklęcie i technika ostrza pod tym samym klawiszem mają wspólne odnowienie, skracane tym samym dobrym graniem. */
+  shared3() { const B = this.G.boss; return !!(this.G.melee && B?.twoWorlds && B.phase >= 3); }
+
+  /** Odmowa: jeden dźwięk, a przy szybkim klikaniu dalej cisza. */
+  refuse(id) { if (!(this.quiet[id] > 0)) play('deny'); this.quiet[id] = QUIET; this.wish[id] = 0; }
 
   update(dt, input) {
-    const { boss, hud } = this.G;
+    const { boss, hud, melee } = this.G;
+    this.G.melee?.toggle3?.(input); // faza III Króla: ostrze albo kostur
     this.boltCd -= dt;
     for (const s of this.hand) {
       this.cds[s.id] = Math.max(0, this.cds[s.id] - dt);
-      if (!input.pressed(...s.codes)) continue;
-      if (boss.stolen === s.id) { hud.attack('Ten spell ma Malgor. Ogłusz go, żeby go odzyskać!', 1.5); play('deny'); continue; }
-      if (this.second(s.id) || this.cds[s.id] > 0) continue;
-      this.cds[s.id] = s.cd; this.used[s.id]++;
-      this.G.player.cast(.4);
+      this.quiet[s.id] = Math.max(0, (this.quiet[s.id] || 0) - dt);
+      const press = input.pressed(...s.codes), wish = press ? BUFFER : this.wish[s.id] || 0, i = this.hand.indexOf(s);
+      if (wish <= 0) continue;
+      this.wish[s.id] = press ? wish : wish - dt;
+      if (boss.stolen === s.id) { hud.attack('To zaklęcie ma Malgor. Ogłusz go, żeby je odzyskać!', 1.5); this.refuse(s.id); continue; }
+      const blade = melee?.on(), left = blade ? melee.tcd[i] : this.cds[s.id];
+      if (!blade && melee?.mute?.()) { this.refuse(s.id); continue; } // nurek w taflę i złota sala: bez zaklęć
+      if (!blade && press && this.second(s.id)) { this.wish[s.id] = 0; continue; }
+      if (left > 0) { if (press && left > BUFFER) this.refuse(s.id); continue; } // za wcześnie o włos: klawisz czeka na koniec odnowienia
+      if (blade) { if (melee.tech(i)) { this.wish[s.id] = 0; this.quiet[s.id] = QUIET; } continue; } // w złotej sali zaklęcia milczą, Q/E/R to techniki ostrza
+      this.wish[s.id] = 0; this.quiet[s.id] = QUIET;
+      this.cds[s.id] = s.cd; this.used[s.id]++; if (this.shared3()) melee.tcd[i] = Math.max(melee.tcd[i], s.cd * SHARE3); // faza III Króla: technika ostrza pod tym klawiszem też czeka, ale krócej
+      this.G.player.cast(.4); this.G.player.gesture?.(s.id); // każde zaklęcie ma własny ruch (gesty.js)
       this[s.id]();
-      if (this.silence) return; // czas właśnie stanął
+      if (this.silence) { this.wish = {}; return; } // czas właśnie stanął
     }
     this.updateCharge(dt, input);
     this.updateBolts(dt);
@@ -118,11 +113,13 @@ export class Spells {
   updateCharge(dt, input) {
     const { player, fx, hud } = this.G;
     if ((this.streakT -= dt) <= 0) this.streak = 0;
-    if (this.pactT > 0) { // w pakcie wystarczy trzymać przycisk, każdy strzał jest idealny
+    if (this.pactT > 0 && !this.G.melee?.on() && !this.G.melee?.mute?.()) { // w pakcie wystarczy trzymać przycisk, każdy strzał jest idealny
       this.charging = false; this.charge = 0;
-      if (this.boltCd <= 0 && (input.fire || input.pressed('Mouse0'))) { player.cast(); this.perfectShot(true); this.boltCd = PACT.gap; }
+      if (this.boltCd <= 0 && (input.fire || input.pressed('Mouse0'))) { player.cast(); player.gesture?.('lekki'); this.perfectShot(true); this.twinShot(); this.boltCd = PACT.gap; }
       return;
     }
+    if (!this.charging && this.G.melee?.update(dt, input)) return; // złota sala Zatopionego Króla: blisko niego LPM to kostur
+    if (this.G.melee?.mute?.()) { this.charging = false; this.charge = 0; return; } // nurek w taflę i złota sala: bez kul (ładowanie przepada)
     if (!this.charging) {
       if (this.boltCd > 0 || !(input.fire || input.pressed('Mouse0'))) return;
       this.charging = true; this.charge = 0;
@@ -135,6 +132,7 @@ export class Spells {
 
     const c = this.charge;
     this.charging = false; this.charge = 0;
+    player.gesture?.(c < CHARGE.tap ? 'lekki' : c >= CHARGE.from && c <= CHARGE.to ? 'mocny' : 'strzal'); // wypuszczenie: pchnięcie kosturem całym ciałem
     if (c < CHARGE.tap) { this.boltCd = .16; this.shoot({ dmg: 6, poise: 1 }); play('bolt'); return; }
     this.G.score.add('charged'); // od tego miejsca to strzał ładowany: idealny albo nie
     if (c >= CHARGE.from && c <= CHARGE.to) {
@@ -157,23 +155,22 @@ export class Spells {
     play('perfect'); fx.shake(.1); fx.light(player.center, blood ? 0xff3322 : 0xffcc66, 60, .2);
   }
 
-  shoot({ dmg, poise, mat = 'cyan', size = 1, color = CYAN, side = 0, home = false, from = null, perfect = false, blood = false }) {
+  shoot({ dmg, poise, mat = 'cyan', size = 1, color = CYAN, side = 0, home = false, from = null, perfect = false, blood = false, orb = null }) {
     const { player, aim, scene } = this.G;
     if (!from && !side) player.thrust = perfect ? 1.25 : 1; // pchnięcie kosturem
     const m = new THREE.Mesh(this.boltGeo, this.mats[mat]);
     m.scale.setScalar(size);
-    if (from) m.position.copy(from); else player.staffTip(m.position);
+    if (from) m.position.copy(from); else if (player.gest?.t < .08) { const y = this.G.yaw; m.position.copy(player.center).add(new THREE.Vector3(-Math.sin(y) * 1.3, .55, -Math.cos(y) * 1.3)); } else player.staffTip(m.position); // kula wychodzi tam, dokąd pchnięcie zaraz doniesie kostur
     const v = aim.point.clone().sub(m.position).normalize().multiplyScalar(home ? 34 : 70);
     if (side) { v.x += Math.cos(this.G.yaw) * side; v.z -= Math.sin(this.G.yaw) * side; v.y += 6; }
     m.lookAt(m.position.clone().add(v));
-    scene.add(m);
-    this.bolts.push({ m, v, life: 2, dmg, poise, color, home, perfect, blood });
+    m.visible = !orb; scene.add(m); // orb: odbita kula, rysuje ją orbs.js
+    this.bolts.push({ m, v, life: 2, dmg, poise, color, home, perfect, blood, orb });
   }
 
   /** Kula bossa odbita tarczą wraca do niego. */
   reflect(o) {
-    this.shoot({ dmg: 14, poise: 4, mat: 'pink', size: 1.5, color: [4, .8, 2], home: true, from: o.p });
-    this.G.orbs.kill(o);
+    this.shoot({ dmg: 14, poise: 4, mat: 'cyan', size: 1.5, color: [.5, 1.6, 2.4], home: true, from: o.p, orb: this.G.orbs.turn(o) });
   }
 
   updateBolts(dt) {
@@ -187,10 +184,12 @@ export class Spells {
       }
       p.addScaledVector(b.v, dt);
       b.life -= dt;
-      fx.burst(p, { n: b.perfect ? 3 : 1, color: b.color.map((c) => c * .5), speed: .6, size: b.perfect ? .8 : .4, life: .28 });
-      const hit = boss.hp > 0 && p.distanceTo(boss.center) < boss.radius;
+      // smuga: iskry co 1/60 s drogi, więc tak samo gęsta przy każdej liczbie klatek
+      for (b.trail = (b.trail ?? 1e-6) + dt * 60; b.trail >= 1; b.trail--) fx.burst(tmp.copy(p).addScaledVector(b.v, (1 - b.trail) / 60), { n: b.perfect ? 3 : 1, color: b.color.map((c) => c * .5), speed: .6, size: b.perfect ? .8 : .4, life: .28 });
+      const hit = boss.hp > 0 && boss.hits(p);
       if (hit && b.blood && !boss.guarding && !boss.invuln) this.repay();
       const open = hit && b.perfect && !boss.guarding && !boss.invuln;
+      if (hit && (b.blood || b.twin)) this.twinHit(p);
       if (hit) { boss.hurt(b.dmg, p, { poise: b.poise, big: b.perfect, bolt: true }); play('hit'); }
       if (open && boss.hp > 0) this.follow(p);
       if (hit || (p.y < 0 && p.y > -2)) fx.burst(p, { n: b.perfect ? 40 : 10, color: b.color, speed: b.perfect ? 14 : 8, size: .35, life: .4 });
@@ -198,15 +197,14 @@ export class Spells {
     }
   }
 
-  /** Dogrywka po idealnym trafieniu: naelektryzowany boss ściąga piorun, a Otchłań wciąga okruchy strzału. */
+  /** Dogrywka po idealnym trafieniu: naelektryzowany boss ściąga piorun, każdy na inny strzał. */
   follow(p) {
-    const { boss, fx } = this.G, h = this.vortex;
+    const { boss, fx } = this.G;
     if (this.volts > 0) {
       this.volts--; const at = boss.center.clone(), sky = at.clone(); sky.x += (Math.random() - .5) * 10; sky.y += 26; sky.z += (Math.random() - .5) * 10;
       fx.lightning(sky, at, BLUE, .3, .11); fx.lightning(sky, at, VIOLET, .25, .04); fx.burst(at, { n: 18, color: BLUE, speed: 11, size: .4, life: .4 }); fx.light(at, 0x88aaff, 160, .25); play('zap');
       boss.hurt(9, at, { poise: 3, source: 'combo' });
     }
-    if (h && this.vortex === h && this.holds(boss.pos)) { h.fed = Math.min(8, (h.fed || 0) + 1); for (let i = 0; i < 7; i++) suction(fx, h.g.position, GOLD, 5); fx.lightning(p, h.g.position, GOLD, .2, .04); }
   }
   /** Iskry na bossie pokazują, ile piorunów jeszcze na nim siedzi. */
   updateVolts(dt) {
@@ -231,7 +229,7 @@ export class Spells {
       bossDone = true;
       zap(boss.center);
       boss.hurt(50 + orbHits * 5, boss.center, { big: true, poise: 14 + orbHits });
-      fx.light(boss.center, 0x88aaff, 160, .35); this.volts = 3; this.voltT = 6;
+      fx.light(boss.center, 0x88aaff, 160, .35); this.volts = 3; this.voltT = 6; this.bindBones('storm');
       fx.shake(.25);
     };
     if (aimed) zapBoss();
@@ -244,15 +242,14 @@ export class Spells {
       zap(p);
     }
     if (!bossDone && from.distanceTo(boss.center) < 14) zapBoss();
-    if (this.vortex && !this.vortex.storm) { // piorun wpada w dziurę i zostaje w środku
-      const p = this.vortex.g.position;
-      zap(p); this.vortex.storm = true; this.vortex.zapT = .25; this.combine('Burza w dziurze!', BLUE, '#8fb4ff');
+    if (this.vortex && !this.vortex.storm) { // piorun wpada w czarne słońce i bije z jego promieni
+      zap(this.rayTip(this.vortex, 0)); this.vortex.storm = true; this.vortex.zapT = .25; this.combine('Czarna burza!', BLUE, '#8fb4ff');
     }
   }
 
-  // --- łączenie spelli: czarna dziura łapie to, co do niej wpadnie
-  /** Przytrzymany przez dziurę Malgor nie uskoczy przed meteorem. */
-  holds(p) { const h = this.vortex; return !!h && Math.hypot(h.g.position.x - p.x, h.g.position.z - p.z) < HOLE_R; }
+  // --- łączenie spelli: czarne słońce łapie to, co w nie wpadnie
+  /** Przytrzymany przez słońce Malgor nie uskoczy przed meteorem. */
+  holds(p) { const h = this.vortex; return !!h && Math.hypot(h.g.position.x - p.x, h.g.position.z - p.z) < 10; }
 
   combine(name, color, css) {
     const { fx, hud } = this.G, p = this.vortex.g.position;
@@ -260,11 +257,10 @@ export class Spells {
     fx.sphere(p, color, 6, .35); fx.ring(p, color, 12, .5); fx.light(p, new THREE.Color(...color).multiplyScalar(.2), 400, .5);
   }
 
-  /** Meteor trafił w dziurę: słup ognia wiruje jeszcze chwilę i przypala wszystko w środku. */
+  /** Meteor trafił w czarne słońce: słup ognia wiruje jeszcze chwilę i przypala wszystko w środku. */
   ignite(h) {
     h.fire = 0; h.end = h.t + 2.8; h.tickT = .2;
     this.combine('Ognisty wir!', FIRE, '#ffad6b');
-    const u = h.g.userData.disk.material.uniforms; u.uO.value.setRGB(3.4, .7, .1); u.uI.value.setRGB(5, 3, .8);
     const m = h.tornado = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 1.6, 15, 40, 24, true).translate(0, 7.5, 0), new THREE.ShaderMaterial({
       transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
       vertexShader: 'varying vec2 vUv; uniform float uT; void main(){ vUv=uv; vec3 p=position; float s=uv.y*uv.y; p.x+=sin(uT*5.+uv.y*6.)*s*1.3; p.z+=cos(uT*4.+uv.y*6.)*s*1.3; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
@@ -277,21 +273,14 @@ export class Spells {
     m.position.set(h.g.position.x, 0, h.g.position.z); this.G.scene.add(m);
   }
 
-  endHole() {
-    const h = this.vortex;
-    if (!h) return;
-    this.G.fx.dispose(h.g); if (h.tornado) this.G.fx.dispose(h.tornado);
-    this.vortex = null; this.G.world.setLens(null);
-  }
-
-  /** Co się dzieje w połączonej dziurze; działa na bossa tylko w jej zasięgu. */
+  /** Co się dzieje w słońcu połączonym z innym zaklęciem. */
   updateCombo(h, p, dt) {
     const { fx, boss, orbs } = this.G, near = boss.hp > 0 && this.holds(boss.pos);
     if (h.storm && (h.zapT -= dt) <= 0) {
       h.zapT = .3;
       const o = orbs.nearest(p, 16), far = p.clone().add(new THREE.Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).setLength(6));
       const to = near ? boss.center : o ? o.p.clone() : far;
-      fx.lightning(p, to, BLUE, .28, .09); fx.lightning(p, far, VIOLET, .25, .04); fx.burst(to, { n: 12, color: BLUE, speed: 9, life: .35 });
+      const ray = this.rayTip(h, Math.floor(Math.random() * 7)); fx.lightning(ray, to, BLUE, .28, .09); fx.lightning(ray, far, VIOLET, .25, .04); fx.burst(to, { n: 12, color: BLUE, speed: 9, life: .35 });
       if (o) { orbs.kill(o); h.eaten++; }
       if (near) { boss.hurt(11, boss.center, { poise: 4, source: 'combo' }); play('zap'); }
     }
@@ -300,66 +289,14 @@ export class Spells {
     h.fire += dt;
     const u = h.tornado.material.uniforms, left = h.end - h.t, s = Math.min(1, h.fire / .35) * Math.min(1, Math.max(.01, left / .3));
     u.uT.value = h.fire; u.uA.value = s * .9; h.tornado.scale.set(s, .3 + s * .7, s); h.tornado.rotation.y -= dt * 4;
-    for (let i = 0; i < 3; i++) { const a = h.fire * 9 + i * 2.1, y = Math.random() * 12, r = 1.6 + y * .4; fx.burst({ x: p.x + Math.cos(a) * r, y, z: p.z + Math.sin(a) * r }, { n: 1, color: FIRE, speed: 3, up: 8, size: .8, life: .5 }); }
+    for (let i = 0, i0 = Math.floor(Math.random() * 3), n = perFrame(3, dt); i < n; i++) { const a = h.fire * 9 + (i0 + i) * 2.1, y = Math.random() * 12, r = 1.6 + y * .4; fx.burst({ x: p.x + Math.cos(a) * r, y, z: p.z + Math.sin(a) * r }, { n: 1, color: FIRE, speed: 3, up: 8, size: .8, life: .5 }); }
     if ((h.tickT -= dt) <= 0) { h.tickT = .25; fx.shake(.06); if (near) boss.hurt(14, boss.center, { poise: 3, source: 'combo' }); }
-  }
-
-  // --- czarna dziura
-  hole() {
-    const { scene, aim } = this.G;
-    this.endHole();
-    const g = vortexMesh();
-    // jeśli obok spada już meteor, dziura otwiera się dokładnie pod nim
-    const m = this.meteors.find((q) => Math.hypot(q.to.x - aim.ground.x, q.to.z - aim.ground.z) < HOLE_R);
-    g.position.copy(m ? m.to : aim.ground).setY(2.6);
-    if (m) m.hole = true;
-    scene.add(g);
-    this.vortex = { g, t: 0, eaten: 0, end: 3.4 };
-    play('hole');
-  }
-
-  updateHole(dt) {
-    const h = this.vortex, { fx, boss, orbs, player, world, hud } = this.G;
-    if (!h) return;
-    const DUR = h.end, p = h.g.position, disk = h.g.userData.disk;
-    h.t += dt;
-    disk.material.uniforms.uT.value = h.t;
-    disk.rotation.y += dt * 2;
-    const open = Math.min(1, h.t / .35), close = Math.min(1, Math.max(0, (DUR - h.t) / .25));
-    h.g.scale.setScalar(Math.max(.01, (1 - (1 - open) ** 3) * close * (1 + h.eaten * .012)));
-    world.setLens(p, 1.6 * h.g.scale.x, .65 * close);
-
-    // kule lecą do środka
-    for (const o of [...orbs.list]) {
-      const d = o.p.distanceTo(p);
-      if (d < 15) {
-        o.v.addScaledVector(p.clone().sub(o.p).normalize(), dt * 75);
-        o.v.clampLength(0, 22);
-        o.pulled = true;
-        if (d < 1.7) { orbs.kill(o, false); h.eaten++; if (h.eaten <= 4) player.heal(1); }
-      }
-    }
-    if (Math.random() < dt * 60) suction(fx, p, VIOLET);
-    this.updateCombo(h, p, dt);
-    if (this.vortex !== h) return; // porażenie mogło skończyć fazę albo walkę
-    if (h.t >= DUR) {
-      const C = h.tornado ? FIRE : h.storm ? BLUE : h.blades ? GOLD : VIOLET;
-      fx.sphere(p, C, 9, .45); fx.ring(p, C, 14, .7);
-      fx.burst(p, { n: 160, color: C, speed: 26, size: .5, life: .9 });
-      fx.light(p, 0xaa66ff, 700, .6); fx.shake(.5); play('boom');
-      if (boss.hp > 0 && Math.hypot(p.x - boss.pos.x, p.z - boss.pos.z) < HOLE_R) {
-        const n = Math.min(h.eaten, 20);
-        boss.hurt(70 + n * 5 + (h.fed || 0) * 14, boss.center, { big: true, poise: 22 + n });
-      }
-      if (h.eaten) hud.number(p, `${h.eaten} pożarte`, '#c39bff');
-      this.endHole();
-    }
   }
 
   // --- meteor
   meteor() {
-    const to = this.G.aim.ground.clone(), h = this.vortex, hole = !!h && !h.tornado && this.holds(to);
-    if (hole) { to.copy(h.g.position).setY(0); h.end = Math.max(h.end, h.t + 1.5); } // dziura ściąga meteor i czeka na niego
+    const to = this.G.aim.ground.clone(), h = this.vortex, hole = !!h && !h.tornado && !h.fall;
+    if (hole) { to.copy(h.g.position).setY(0); h.end = Math.max(h.end, h.t + 1.5); } // słońce ściąga meteor i czeka na niego
     this.G.fx.telegraph(to, { r: 6.5, dur: 1.25, color: [.4, 1.8, 2.2] });
     fallingRock(this.G.fx, to, 1.25, 1);
     this.meteors.push({ to, t: 1.25, hole });
@@ -375,7 +312,7 @@ export class Spells {
       if (m.t > 0) continue;
       this.meteors.splice(i, 1);
       meteorImpact(this.G, m.to, 1);
-      if (boss.hp > 0 && Math.hypot(m.to.x - boss.pos.x, m.to.z - boss.pos.z) < 6.5 + 2.5) boss.hurt(170, boss.center, { big: true, poise: 34 });
+      if (boss.hp > 0 && Math.hypot(m.to.x - boss.pos.x, m.to.z - boss.pos.z) < 6.5 + 2.5) { boss.hurt(170, boss.center, { big: true, poise: 34 }); if (!m.hole) this.bindBones('fire'); }
       if (m.hole && this.vortex && !this.vortex.tornado) this.ignite(this.vortex);
       fx.shake(.2);
       // słońce pęka, a odłamki same szukają bossa, więc nawet uniknięty meteor coś daje
@@ -384,7 +321,7 @@ export class Spells {
   }
 }
 
-Object.assign(Spells.prototype, more);
+Object.assign(Spells.prototype, more, eclipse, joins);
 
 export function fallingRock(fx, to, dur, size) {
   const rock = new THREE.Group();
@@ -396,7 +333,7 @@ export function fallingRock(fx, to, dur, size) {
   fx.mesh(rock, dur, (k, dt) => {
     rock.position.lerpVectors(start, to, k * k);
     rock.rotation.x += dt * 6 / size; rock.rotation.y += dt * 4 / size;
-    if (dt) fx.burst(rock.position, { n: 9, color: FIRE, speed: 3, size: 1.1 * size, life: .7, spread: 2 * size });
+    if (dt) fx.burst(rock.position, { n: perFrame(9, dt), color: FIRE, speed: 3, size: 1.1 * size, life: .7, spread: 2 * size });
   });
 }
 

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=55cc4fed';
-import { toon } from './toon.js?v=55cc4fed';
+import { play } from './audio.js?v=8f37c416';
+import { toon } from './toon.js?v=8f37c416';
 
 const HOT = [4.5, .7, .5], HORNS = ['hornL', 'hornR', 'ramL', 'ramR', 'midL', 'midR'];
+
+/** Kopia materiału razem z kreskowaniem tuszem (samo clone() gubi zmiany w shaderze). */
+export function copyInk(m) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
 
 function build(pos, nor) {
   const g = new THREE.BufferGeometry();
@@ -66,9 +69,9 @@ export const cutting = {
           if ((pl.distanceToPoint(o.geometry.boundingSphere.center) >= 0 ? 0 : 1) === keep) continue;
           off = o.geometry.clone(); o.visible = false; this.grown.set(o, o.geometry);
         }
-        for (const [g, mat] of [[off, o.material.clone()], r && [r.cap.clone(), marrow()]].filter(Boolean)) {
+        for (const [g, mat] of [[off], r && [r.cap.clone(), marrow()]].filter(Boolean)) {
           g.applyMatrix4(o.matrixWorld); g.computeBoundingBox(); box.union(g.boundingBox);
-          const m = new THREE.Mesh(g, mat); m.castShadow = true; piece.add(m);
+          const m = mat ? new THREE.Mesh(g, mat) : this.form.piece(g, o.material); m.castShadow = true; piece.add(m);
         }
       }
       const at = box.getCenter(new THREE.Vector3()); for (const m of piece.children) m.geometry.translate(-at.x, -at.y, -at.z);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=55cc4fed';
-import { play } from './audio.js?v=55cc4fed';
-import { gash } from './demon.js?v=55cc4fed';
+import { toon } from './toon.js?v=8f37c416';
+import { play } from './audio.js?v=8f37c416';
+import { gash } from './demon.js?v=8f37c416';
+import { perFrame } from './iskry.js?v=8f37c416';
 
 const $ = (id) => document.getElementById(id), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const BLOOD = [3.6, .3, .2], BONE = [2.6, 2.1, 1.4], SHADE = [.7, .35, 2.6];
@@ -24,14 +25,14 @@ export function boneSpear(mat, glow) {
 }
 
 /** Cień postaci: czarny tusz z rozżarzonym brzegiem. uHeat = ile ciosów już w nim siedzi. */
-const inkMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, side: THREE.DoubleSide, uniforms: { uHeat: { value: 0 }, uA: { value: 0 }, uT: { value: 0 } },
+export const inkMaterial = () => new THREE.ShaderMaterial({
+  transparent: true, side: THREE.DoubleSide, uniforms: { uHeat: { value: 0 }, uRed: { value: 0 }, uA: { value: 0 }, uT: { value: 0 } },
   vertexShader: 'varying vec3 vN, vV; varying float vY; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -p.xyz; vY = (modelMatrix * vec4(position, 1.)).y; gl_Position = projectionMatrix * p; }',
-  fragmentShader: `uniform float uHeat, uA, uT; varying vec3 vN, vV; varying float vY;
+  fragmentShader: `uniform float uHeat, uRed, uA, uT; varying vec3 vN, vV; varying float vY;
     void main(){
       float f = 1. - abs(dot(normalize(vN), normalize(vV))), n = .5 + .5 * sin(vY * 9. - uT * 7. + sin(gl_FragCoord.x * .05) * 2.);
       if (n * .9 + .1 > uA * 1.2) discard;
-      vec3 rim = mix(vec3(.75,.35,2.6), vec3(4.2,1.1,.25), uHeat);
+      vec3 rim = mix(mix(vec3(.75,.35,2.6), vec3(3.2,.16,.2), uRed), vec3(4.2,1.1,.25), uHeat * (1. - uRed * .6)); // uRed: krwawy bliźniak
       gl_FragColor = vec4(f > .72 - uHeat * .12 ? rim : f > .62 - uHeat * .12 ? rim * .16 : vec3(.012,.006,.03), 1.); }`,
 });
 
@@ -40,14 +41,15 @@ const segment = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = clamp((
 /** Cztery zaklęcia maga dołączane do klasy Spells. Wersje Malgora są w kradzione.js. */
 export const more = {
   resetMore() {
-    this.endSilence(); this.endDouble(); for (const l of [...this.lances || []]) this.dropLance(l); // kopia listy: dropLance z niej usuwa, więc bez kopii co druga zostawała w powietrzu
+    this.endSilence(); this.endDouble(); this.endBones(); for (const l of [...this.lances || []]) this.dropLance(l); // kopia listy: dropLance z niej usuwa, więc bez kopii co druga zostawała w powietrzu
     this.lances = []; this.toThrow = 0; this.lanceT = 0; this.pactT = 0; this.owed = 0;
   },
-  updateMore(dt) { this.updateLances(dt); this.updateDouble(dt); this.updatePact(dt); },
+  updateMore(dt) { this.updateLances(dt); this.updateJoins(dt); this.updateDouble(dt); this.updatePact(dt); },
   /** Napis na ikonie: stan zaklęcia, które właśnie trwa. */
   mark(id) {
     if (id === 'spears') { const n = this.stuck().length; return n ? { text: n, hot: this.lanceT >= RIPE } : null; }
     if (id === 'shade' && this.double) return { text: this.double.hits || '', hot: this.double.hits >= FULL - 1 };
+    if (id === 'hole' && this.vortex) return { text: this.vortex.lit || '', hot: this.vortex.lit >= 6 };
     if (id === 'chain' && this.volts > 0) return { text: this.volts, hot: true };
     if (id === 'pact' && this.pactT > 0) return { text: Math.ceil(this.pactT), hot: true };
     return null;
@@ -55,8 +57,9 @@ export const more = {
   /** Malgor zabrał zaklęcie: to, co po nim zostało, rozpada się. */
   lose(id) {
     if (id === 'spears') { for (const l of [...this.lances]) if (l.state !== 'hole') this.crumble(l); this.toThrow = 0; }
-    if (id === 'pact') this.pactT = this.owed = 0;
+    if (id === 'pact') { this.pactT = this.owed = 0; this.splitTwin(); }
     if (id === 'chain') this.volts = 0;
+    if (id === 'spears' || id === 'chain' || id === 'meteor') this.endBones();
   },
 
   // ---------- Cięcie Ciszy: czas staje, gracz rysuje linię, linia tnie świat
@@ -75,6 +78,8 @@ export const more = {
   },
 
   /** Liczy prawdziwy czas; zwraca, jak szybko płynie w tym czasie świat. */
+  /** Zapomina początek linii, jeśli cięcie jeszcze nie padło. */
+  dropLine() { const s = this.silence; if (s && !s.cut && !s.done) s.from = null; },
   updateSilence(dt, input) {
     const s = this.silence; s.t += dt;
     if (s.cut) return this.strike(dt);
@@ -84,7 +89,7 @@ export const more = {
     const long = s.from && Math.hypot(s.x - s.from.x, s.y - s.from.y) > SHORT;
     const again = s.t > dt * 1.5 && input.pressed('Mouse2', 'KeyF', ...(this.hand.find((q) => q.id === 'cut')?.codes || []));
     if (long && (!input.fire || s.t >= DRAW)) this.release();
-    else if (again || s.t >= DRAW) { this.cds.cut = 2; this.endSilence(); } // rezygnacja prawie nic nie kosztuje
+    else if (again || s.t >= DRAW) { this.cds.cut = 2; if (this.shared3?.()) { const i = this.hand.findIndex((q) => q.id === 'cut'); if (i >= 0) this.G.melee.tcd[i] = Math.min(this.G.melee.tcd[i], 2); } this.endSilence(); } // rezygnacja prawie nic nie kosztuje
     else { if (!input.fire) s.from = null; this.drawLine(); }
     return 0;
   },
@@ -187,19 +192,19 @@ export const more = {
         const h = this.vortex, c = boss.copies.find((q) => p.distanceTo(q.center) < 3.6);
         if (h && p.distanceTo(h.g.position) < 5.8) this.swallow(h, l);
         else if (c) { boss.fool(c); this.crumble(l); }
-        else if (boss.hp > 0 && p.distanceTo(boss.center) < boss.radius * 1.22) {
+        else if (boss.hp > 0 && boss.hits(p, 1.22)) {
           // wbite rozchodzą się wachlarzem, żeby było je widać i dało się policzyć
           const { yaw } = this.G; tmp.copy(l.v).normalize().negate(); tmp.x += Math.cos(yaw) * l.side * .27; tmp.z -= Math.sin(yaw) * l.side * .27; tmp.y += .5 - Math.abs(l.side) * .25;
-          p.copy(boss.center).addScaledVector(tmp.normalize(), boss.radius * 1.25); l.m.lookAt(boss.center); l.state = 'boss'; boss.mesh.updateMatrixWorld(); boss.mesh.attach(l.m); play('spearin');
+          const q = boss.nearest(p); p.copy(q).addScaledVector(tmp.normalize(), boss.radius * 1.25); l.m.lookAt(q); l.state = 'boss'; boss.mesh.updateMatrixWorld(); boss.mesh.attach(l.m); play('spearin');
           fx.burst(tmp.copy(p).applyMatrix4(boss.mesh.matrixWorld), { n: 14, color: BLOOD, speed: 8, size: .35, life: .5, gravity: 14 });
-          boss.hurt(8, boss.center, { poise: 2 });
+          boss.hurt(8, boss.center, { poise: 2 }); if (this.volts > 0) this.bindBones('storm'); // kości w naelektryzowanym bossie też łapią burzę
         } else if (p.y < .7) { l.state = 'ground'; p.y = .7; play('spearin'); fx.burst(p, { n: 10, color: BONE, speed: 5, size: .3, life: .4, gravity: 14 }); }
         else if (l.t > 1.6) this.dropLance(l);
       } else if (l.state === 'back') { // wraca do ręki, po drodze może jeszcze trafić
         const k = Math.min(1, l.t / .38); tmp.copy(p);
         p.lerpVectors(l.from, player.center, k * k).addScaledVector(UP, Math.sin(k * Math.PI) * 2.2);
-        if (dt) { l.m.lookAt(tmp.multiplyScalar(2).sub(p)); fx.burst(p, { n: 3, color: l.hot ? BLOOD : BONE, speed: 1.5, size: .5, life: .3 }); }
-        if (l.cuts && boss.hp > 0 && p.distanceTo(boss.center) < 3.8) { l.cuts = false; boss.hurt(16, boss.center, { poise: 4 }); play('hit'); }
+        if (dt) { l.m.lookAt(tmp.multiplyScalar(2).sub(p)); fx.burst(p, { n: perFrame(3, dt), color: l.hot ? BLOOD : BONE, speed: 1.5, size: .5, life: .3 }); }
+        if (l.cuts && boss.hp > 0 && boss.hits(p, 3.8 / boss.radius)) { l.cuts = false; boss.hurt(16, boss.center, { poise: 4 }); play('hit'); }
         if (k >= 1) this.dropLance(l);
       } else if (l.state === 'hole') {
         const h = this.vortex; if (!h) { this.crumble(l); continue; }
@@ -216,13 +221,14 @@ export const more = {
       if (inside.includes(l)) fx.burst(l.from, { n: 20 + k * 26, color: BLOOD, speed: 9 + k * 8, size: .45, life: .8, gravity: 16 });
       if (torn) this.crumble(l);
     }
+    if (inside.length && !torn) this.burstBones(k); else this.endBones();
     this.lanceT = 0; this.cds.spears = this.hand.find((s) => s.id === 'spears')?.cd ?? 12;
     if (!inside.length) return;
     if (torn) hud.number(boss.center, 'Wyrwał je sam!', '#9aa4b8', true); else { this.G.player.cast(.4); fx.shake(.25 + k * .5); play('tear'); if (k === 1) { this.G.hitstop(.1); hud.number(boss.center, 'Dojrzałe!', '#ff7a5c', true); } }
     boss.hurt(Math.round(inside.length * (13 + 27 * k)), boss.center, { big: true, poise: inside.length * (3 + 4 * k) });
   },
 
-  /** Włócznia wpada w Otchłań i krąży w niej jak ostrze. */
+  /** Włócznia wpada w Zaćmienie i krąży wokół bossa jak ostrze. */
   swallow(h, l) {
     l.state = 'hole'; l.i = h.blades = (h.blades || 0) + 1; play('spearin');
     if (h.blades > 1) return;
@@ -249,12 +255,12 @@ export const more = {
     const pos = player.pos.clone().setY(0);
     this.double = { m, mat, pos, vel: new THREE.Vector3(), center: pos.clone().setY(1), t: 0, hits: 0, hot: 0, leap: false };
     player.iframes = Math.max(player.iframes, .35);
-    fx.ring(pos, SHADE, 5, .5); fx.burst(this.double.center, { n: 50, color: SHADE, speed: 6, size: .5, life: .7 }); play('double');
+    fx.ring(pos, SHADE, 5, .5); fx.burst(this.double.center, { n: 50, color: SHADE, speed: 6, size: .5, life: .7 }); play('double'); this.bindTwin();
   },
   /** Cios trafił w cień zamiast w maga. */
   absorb() {
     const d = this.double; if (!d || d.leap || d.hits >= FULL) return;
-    d.hits++; d.hot = 1; play('ready'); if (d.hits >= FULL) { d.t = Math.max(d.t, DOUBLE - WIND); this.G.fx.ring(d.pos, [4.2, 1.1, .3], 6, .3); } // pełny cień nie czeka: błyska i od razu leci w bossa
+    d.hits++; d.hot = 1; play('ready'); if (d.hits >= FULL) { d.go = d.t + (d.t < DOUBLE ? Math.min(WIND, DOUBLE - d.t) : WIND); this.G.fx.ring(d.pos, [4.2, 1.1, .3], 6, .3); } // pełny cień nie czeka: błyska i od razu leci w bossa
     this.G.fx.burst(d.center, { n: 24, color: [4, 1.2, .3], speed: 7, size: .4, life: .5 });
     if (d.hits === 1) this.G.hud.number(d.center, 'Cień zbiera ciosy!', '#c9a6ff', true);
   },
@@ -265,35 +271,36 @@ export const more = {
     d.t += dt; d.hot = Math.max(0, d.hot - dt * 3);
     d.mat.uniforms.uT.value = d.t; d.mat.uniforms.uA.value = Math.min(1, d.t / .25); d.mat.uniforms.uHeat.value = Math.min(1, d.hits / FULL + d.hot * .5);
     d.m.scale.setScalar(1.18 * (1 + d.hot * .12));
-    if (Math.random() < dt * 24) fx.burst(d.center, { n: 1, color: d.hits > 2 ? [4, 1.1, .3] : SHADE, speed: 1, up: 2.5, size: .4, life: .8, spread: 1.2 });
+    if (Math.random() < dt * 24) fx.burst(d.center, { n: 1, color: d.hits > 2 ? [4, 1.1, .3] : d.twin ? BLOOD : SHADE, speed: 1, up: 2.5, size: .4, life: .8, spread: 1.2 });
     if (!d.leap) {
       for (const o of [...orbs.list]) if (o.p.distanceTo(d.center) < 1.35) { orbs.kill(o); this.absorb(); }
-      if (d.t < DOUBLE) return;
+      if (d.hits < FULL ? this.twinWaits(d) || d.t < DOUBLE : d.t < d.go) return; // bliźniak czeka do końca paktu, a pełny cień leci od razu
       if (boss.hp <= 0) { this.endDouble(); return; }
       d.leap = true; d.t0 = d.t; d.from = d.pos.clone(); play('dash'); return;
     }
     const k = (d.t - d.t0) / LEAP;
-    if (k < 1) { d.pos.lerpVectors(d.from, boss.center, k * k); d.m.position.copy(d.pos); d.m.rotation.x = -1.1 * k; d.center.copy(d.pos); fx.burst(d.pos, { n: 8, color: SHADE, speed: 3, size: .7, life: .4, spread: 1 }); return; }
-    const n = d.hits, C = n > 2 ? [4.2, 1.1, .3] : SHADE, p = boss.center.clone();
-    this.endDouble();
+    if (k < 1) { d.pos.lerpVectors(d.from, boss.center, k * k); d.m.position.copy(d.pos); d.m.rotation.x = -1.1 * k; d.center.copy(d.pos); fx.burst(d.pos, { n: perFrame(8, dt), color: d.twin ? BLOOD : SHADE, speed: 3, size: .7, life: .4, spread: 1 }); return; }
+    const n = d.hits, C = n > 2 ? [4.2, 1.1, .3] : d.twin ? BLOOD : SHADE, p = boss.center.clone();
+    const twin = d.twin; this.endDouble();
     fx.sphere(p, C.map((c) => c * .16), 6 + n * .5, .35); fx.ring(boss.pos, C, 10 + n, .6); fx.burst(p, { n: 90 + n * 14, color: C, speed: 20 + n, size: .5, life: .9 });
     fx.light(p, n > 2 ? 0xff6622 : 0x7744ff, 400, .5); fx.shake(.35 + n * .05); play('boom'); play('double');
     if (n) this.G.hud.number(p, `Oddane ciosy: ${n}`, '#c9a6ff', true);
     if (boss.hp > 0) boss.hurt(70 + n * 30, p, { big: true, poise: 12 + n * 6 });
+    if (twin) this.cross();
   },
-  endDouble() { if (this.double) { this.G.fx.dispose(this.double.m); this.double = null; } },
+  endDouble() { if (this.double) { if (this.double.e) this.G.fx.remove(this.double.e); this.G.fx.dispose(this.double.m); this.double = null; } },
 
   // ---------- Krwawy pakt: życie za serię idealnych strzałów
   pact() {
     const { player, fx, hud } = this.G, give = Math.max(0, Math.min(PACT.cost, player.hp - 1));
     player.hp -= give; this.owed = give; this.share = give / PACT.hits; this.pactT = PACT.time; this.boltCd = .25; this.charging = false; this.charge = 0;
     hud.hurt(); hud.number(player.center, `-${Math.round(give)}`, '#ff5a4a', true); play('pact'); fx.shake(.3);
-    fx.ring(player.pos, BLOOD, 6, .5); fx.burst(player.center, { n: 80, color: BLOOD, speed: 9, size: .45, life: .9, gravity: 10, up: 4 });
+    fx.ring(player.pos, BLOOD, 6, .5); fx.burst(player.center, { n: 80, color: BLOOD, speed: 9, size: .45, life: .9, gravity: 10, up: 4 }); this.bindTwin();
   },
   updatePact(dt) {
     if (this.pactT <= 0) return;
     const { player, fx } = this.G; this.pactT -= dt;
-    for (let i = 0; i < 2; i++) { const a = Math.random() * 7; fx.burst({ x: player.pos.x + Math.cos(a) * .9, y: player.pos.y + .1, z: player.pos.z + Math.sin(a) * .9 }, { n: 1, color: [2.6, .1, .06], speed: .5, up: 7, size: .11, life: .55 }); }
+    for (let i = perFrame(2, dt); i--;) { const a = Math.random() * 7; fx.burst({ x: player.pos.x + Math.cos(a) * .9, y: player.pos.y + .1, z: player.pos.z + Math.sin(a) * .9 }, { n: 1, color: [2.6, .1, .06], speed: .5, up: 7, size: .11, life: .55 }); }
     if (this.pactT <= 0) { this.pactT = this.owed = 0; fx.ring(player.pos, [.8, .1, .08], 4, .4); }
   },
   /** Trafienie krwawym strzałem oddaje kawałek życia. */

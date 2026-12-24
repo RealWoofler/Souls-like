@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=55cc4fed';
-import { play } from './audio.js?v=55cc4fed';
-import { Demon, gash } from './demon.js?v=55cc4fed';
-import { Chains } from './chains.js?v=55cc4fed';
+import { shared } from './fx.js?v=8f37c416';
+import { play } from './audio.js?v=8f37c416';
+import { Demon, gash } from './demon.js?v=8f37c416';
+import { Chains } from './chains.js?v=8f37c416';
+import { perFrame } from './iskry.js?v=8f37c416';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];
@@ -54,15 +55,19 @@ export class Ultimate {
     if (this.charge >= 100) { play('ultready'); this.G.hud.attack('Siedem Kaźni gotowe: X', 2); }
   }
 
+  /** Super atak zaczyna się od czystego stanu: mag kończy zryw, nurek, chwyt i cios, a klawisze z tej klatki już niczego nie zaczną. */
+  settle() {
+    const { player, spells, input } = this.G; player.stop(true); player.hurtT = 0; spells.charging = false; spells.charge = 0; spells.wish = {}; input.endFrame();
+  }
+
   tryStart() {
-    const { boss, player, orbs, spells } = this.G;
+    const { boss, player, orbs } = this.G;
     if (this.active || this.charge < 100 || boss.hp <= 0 || player.hp <= 0) return;
     if (boss.invuln) { this.G.hud.attack(`${boss.name} jest teraz odporny`, 1); return; }
-    this.charge = 0;
+    this.charge = 0; this.settle();
     this.direct = boss.stunned; // ogłuszony boss nie oddaje
     if (!this.direct) { boss.clearAttacks(); boss.script = null; }
     orbs.clear();
-    spells.charging = false; spells.charge = 0;
 
     // pod osłoną cięcia kamery ustawia obie postacie naprzeciw siebie
     const d = player.pos.clone().sub(boss.pos).setY(0);
@@ -70,7 +75,7 @@ export class Ultimate {
     d.normalize();
     boss.pos.set(0, 0, 0);
     player.pos.copy(d).multiplyScalar(12); player.vel.set(0, 0, 0);
-    player.held = null; player.dashT = player.hurtT = 0; player.grounded = true;
+    player.grounded = true;
     boss.angle = Math.atan2(d.x, d.z);
     this.G.yaw = Math.atan2(d.x, d.z); this.G.pitch = 0;
     this.fwd = d.clone().negate();
@@ -175,9 +180,9 @@ export class Ultimate {
           (k, _, m) => m.position.set(tip.x + Math.cos(a + k) * r * (1 - k), tip.y + (y - 1.5) * (1 - k), tip.z + Math.sin(a + k) * r * (1 - k)));
       }
       if (t > 1.2) this.go('launch');
-    } else if (this.mode === 'launch') this.launch(t);
+    } else if (this.mode === 'launch') this.launch(t, dt);
     else if (this.mode === 'combo' || this.mode === 'last') this.combo(dt, input);
-    else if (this.mode === 'fall') this.fall(t);
+    else if (this.mode === 'fall') this.fall(t, dt);
     else if (this.mode === 'slam') {
       // odbija się od Malgora, ląduje tam, skąd wystartował, i od razu wraca do walki
       const k = Math.min(1, t / (SLAM * .85));
@@ -227,12 +232,12 @@ export class Ultimate {
 
   lift(y) { const b = this.G.boss; b.hover = b.hoverTo = y; }
 
-  launch(t) {
+  launch(t, dt) {
     const { player, boss, fx } = this.G, C = new THREE.Vector3(0, 0, 0).addScaledVector(this.fwd, -4.4);
     if (t < .2) {
       player.pos.lerpVectors(this.from, C, (t / .2) ** 2);
       player.pose = { x: -.6, z: 0, arm: -.2 };
-      fx.burst(player.center, { n: 4, color: DIM, speed: 2, size: .6, life: .4, spread: 1 });
+      fx.burst(player.center, { n: perFrame(4, dt), color: DIM, speed: 2, size: .6, life: .4, spread: 1 });
       return;
     }
     if (!this.hit) {
@@ -247,7 +252,7 @@ export class Ultimate {
     const to = this.orbit(0, 0); to.y -= 1;
     player.pos.lerpVectors(C, to, ease(k));
     player.pose = { x: 0, z: 0, y: k * Math.PI * 4, arm: 2.6 };
-    fx.burst(new THREE.Vector3(0, boss.hover - 4, 0), { n: 3, color: DIM, speed: 3, size: .6, life: .5, spread: 4 });
+    fx.burst(new THREE.Vector3(0, boss.hover - 4, 0), { n: perFrame(3, dt), color: DIM, speed: 3, size: .6, life: .5, spread: 4 });
     if (k >= 1) { this.demon.molt(8); this.go('combo'); }
   }
 
@@ -262,7 +267,7 @@ export class Ultimate {
       player.pos.lerpVectors(a, b, ease(k)); player.pos.y -= 1;
       this.faceTo(b.clone().sub(a));
       player.pose = { x: -1.25 * (1 - k * .5), z: -this.spin * .5, y: this.spin * k * Math.PI * 2, arm: 1.5 - k * 1.3, twist: .8 };
-      fx.burst(player.center, { n: 7, color: BLOOD, speed: 2.5, size: .7, life: .4, spread: .8 });
+      fx.burst(player.center, { n: perFrame(7, dt), color: BLOOD, speed: 2.5, size: .7, life: .4, spread: .8 });
       if (this.dashT >= .3) {
         this.n++;
         if (this.miss >= MAX_MISS) return this.go('broken');
@@ -275,13 +280,13 @@ export class Ultimate {
         const k = Math.min(1, this.beat / .6), s = k * k * (3 - 2 * k);
         player.pos.lerpVectors(this.from, new THREE.Vector3(0, HEIGHT + 9.5, 0).addScaledVector(this.fwd, -1), s);
         player.pose = { x: .25, z: 0, y: this.spin * s * Math.PI * 2, arm: 2.9 };
-        fx.burst(player.staffTip(), { n: 3, color: EMBER, speed: 4, size: .5, life: .4 });
+        fx.burst(player.staffTip(), { n: perFrame(3, dt), color: EMBER, speed: 4, size: .5, life: .4 });
       } else {
         const p = this.orbit(this.n, this.beat), hang = Math.min(1, this.beat / .85);
         player.pos.copy(p); player.pos.y += this.demon.bob * .28 - 1;
         this.faceTo(boss.center.clone().sub(p));
         player.pose = { x: -.35 * (1 - hang), z: this.spin * .75 * (1 - hang), y: 0, arm: .6 + hang * 1.7, twist: -.75 * hang * hang }; // w locie kładzie się na bok, potem bierze zamach
-        fx.burst(player.center, { n: 2, color: BLOOD, speed: 1, size: .5, life: .6, spread: .6 });
+        fx.burst(player.center, { n: perFrame(2, dt), color: BLOOD, speed: 1, size: .5, life: .6, spread: .6 });
       }
       const q = this.judge(input);
       if (q !== null) { if (last) { this.power = q; this.mark(6, q); this.go('fall'); return; } this.cut(q); }
@@ -323,7 +328,7 @@ export class Ultimate {
   }
 
   /** Siódma gwiazda: mag i cały gwiazdozbiór spadają na Malgora i wbijają go w arenę. */
-  fall(t) {
+  fall(t, dt) {
     const { player, boss, fx } = this.G, D = .55, k = Math.min(1, t / D);
     const hit = .3, drop = Math.max(0, (k - hit) / (1 - hit));
     this.chains.pull = k * 1.6; // łańcuchy wbijają się w arenę trochę przed nim
@@ -335,7 +340,7 @@ export class Ultimate {
     player.pose = { x: -.5, z: 0, y: 0, arm: -.4 };
     for (const s of this.stars) s.m.position.lerpVectors(s.p, boss.center, Math.max(0, k * 1.3 - .3) ** 2);
     for (const g of this.gashes) g.position.copy(boss.center).add(g.userData.at);
-    fx.burst(player.center, { n: 10, color: this.power === 2 ? EMBER : DIM, speed: 4, up: 10, size: .9, life: .5, spread: 2.5 });
+    fx.burst(player.center, { n: perFrame(10, dt), color: this.power === 2 ? EMBER : DIM, speed: 4, up: 10, size: .9, life: .5, spread: 2.5 });
     if (k >= 1) this.go('slam');
   }
 
@@ -432,7 +437,7 @@ export class Ultimate {
       look.copy(boss.center).lerp(player.center, .25); fov = 62;
     } else if (this.mode === 'combo' || this.mode === 'last') {
       const last = this.mode === 'last', k = last ? ease(Math.min(1, t / .8)) : 0;
-      const D = 15.5 + k * 5, s = Math.sin(this.camA), c = Math.cos(this.camA);
+      const D = 18 + k * 5, s = Math.sin(this.camA), c = Math.cos(this.camA);
       pos.set(s * D, HEIGHT + 2.6 - k * 7 + Math.sin(time * .8) * .6, c * D);
       look.set(0, HEIGHT - .4 + k * 5.5, 0).lerp(player.center, last ? .12 : .26);
       roll = this.swing * .16 + this.spin * .04; fov = 60 + k * 8 - Math.abs(this.swing) * 7;

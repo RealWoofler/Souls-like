@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { malgorFloor } from './podloga.js?v=55cc4fed';
-import { Surroundings } from './otoczenie.js?v=55cc4fed';
-import { Opera, stageTextures } from './opera.js?v=55cc4fed';
+import { malgorFloor } from './podloga.js?v=8f37c416';
+import { Surroundings } from './otoczenie.js?v=8f37c416';
+import { Opera, stageTextures } from './opera.js?v=8f37c416';
+import { Sala, salaTextures } from './sala.js?v=8f37c416';
+import { Tafla } from './tafla.js?v=8f37c416';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -14,6 +16,12 @@ export const ARENA_R = 30;
 const THEMES = {
   otchlan: { light: [0xcfe0ff, 0xff9a80], fog: [0x141a2b, 0x2c1018], hemi: [0x9db8ee, 0x35223a], abyss: [[.10, .05, .28], [.55, .05, .06]], opera: 0 },
   opera: { light: [0xffe6cc, 0xffc4a8], fog: [0x170b10, 0x1f080c], hemi: [0xb79aa6, 0x3a1a1c], abyss: [[.10, .025, .03], [.26, .02, .025]], opera: 1 },
+  /** paszcza lewiatana: dens = gęstość mgły, power = moc światła [słońce, niebo], tones = woda za salą [dół, środek, góra] */
+  sala: { light: [0xc8f4f0, 0xc8f4f0], fog: [0x07282c, 0x07282c], dens: .0026, hemi: [0x7ab4b8, 0x123436], power: [2.2, 1.15], tones: [[.006, .03, .036], [.012, .085, .1], [.05, .26, .29]], opera: 0, sala: 1 },
+  /** ta sama sala w fazie III: złote światło z pęknięć */
+  pekla: { light: [0xffdca0, 0xffdca0], fog: [0x1a2a22, 0x1a2a22], dens: .0026, hemi: [0x9cb49c, 0x22342a], power: [2.3, 1.15], tones: [[.006, .03, .036], [.05, .085, .07], [.26, .2, .09]], opera: 0, sala: 1 },
+  /** ta sama sala przed zatonięciem (świat po drugiej stronie tafli): ciepłe słońce przez okna */
+  zloto: { light: [0xfff0c8, 0xfff0c8], fog: [0x2f8f8c, 0x2f8f8c], dens: .0013, hemi: [0xf0e2c0, 0x4a7a70], power: [1.95, 1.0], tones: [[.02, .17, .22], [.03, .33, .37], [.2, .62, .55]], opera: 0, sala: 1 },
 };
 
 // Zakrzywia obraz wokol czarnej dziury
@@ -130,7 +138,9 @@ export function createWorld(canvas) {
   const darkLight = new THREE.Color(0xff8a78), darkFog = new THREE.Color(0x12040a);
   const calmLight = new THREE.Color(0xcfe0ff), rageLight = new THREE.Color(0xff9a80), calmFog = new THREE.Color(0x141a2b), rageFog = new THREE.Color(0x2c1018);
 
-  let opera = null, stage = null, theme = 'otchlan'; let around = null; // posągi, wieże i ruiny poza areną
+  const FOG = .0085, POWER = [2.6, 1.5], power = [...POWER]; let aim = null, pace = 0; // aim: motyw, do którego światło płynnie dochodzi
+  const shine = (T, k) => { const c = (a, b) => a.lerp(tint.set(b), k); c(calmLight, T.light[0]); c(rageLight, T.light[1]); c(calmFog, T.fog[0]); c(rageFog, T.fog[1]); c(hemi.color, T.hemi[0]); c(hemi.groundColor, T.hemi[1]); scene.fog.density += ((T.dens ?? FOG) - scene.fog.density) * k; (T.power ?? POWER).forEach((p, i) => { power[i] += (p - power[i]) * k; }); }, tint = new THREE.Color();
+  let opera = null, stage = null, sala = null, tafla = null, floorS = null, theme = 'otchlan'; let around = null; // posągi, wieże i ruiny poza areną
 
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
   const composer = new EffectComposer(renderer, target);
@@ -178,10 +188,18 @@ export function createWorld(canvas) {
     surround(model) { around = new Surroundings(scene, model); },
     /** Zmienia całe otoczenie razem z przeciwnikiem. Opera powstaje dopiero przy pierwszym użyciu. */
     get opera() { return opera; },
+    get sala() { return sala; },
+    get tafla() { return tafla; },
+    /** Samo światło, mgła i niebo motywu (bez wymiany dekoracji): np. po przejściu na drugą stronę tafli. */
+    look(name, time = 0) {
+      const T = THEMES[name]; aim = time ? T : null; pace = time; if (!time) shine(T, 1); if (T.abyss) { abyss.material.uniforms.uA.value.setRGB(...T.abyss[0]); abyss.material.uniforms.uB.value.setRGB(...T.abyss[1]); }
+      if (T.tones) (tafla?.here === 'gold' ? tafla.gold : sala).tint(T.tones, time);
+    },
     setTheme(name, models) {
-      const T = THEMES[name]; theme = name; if (T.opera) { opera ??= new Opera(scene, models.opera); stage ??= stageTextures(); }
-      around?.set(!T.opera); opera?.set(!!T.opera); sky.material.uniforms.uOpera.value = T.opera; abyss.material.uniforms.uA.value.setRGB(...T.abyss[0]); abyss.material.uniforms.uB.value.setRGB(...T.abyss[1]);
-      calmLight.set(T.light[0]); rageLight.set(T.light[1]); calmFog.set(T.fog[0]); rageFog.set(T.fog[1]); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); return T.opera ? stage : this.floorTextures;
+      const T = THEMES[name]; theme = name; if (T.opera) { opera ??= new Opera(scene, models.opera); stage ??= stageTextures(); } if (T.sala) { sala ??= new Sala(scene, models.sala); floorS ??= salaTextures(); if (!tafla) { tafla = new Tafla(renderer, models, sala, scene); tafla.floor(sala.floor.material); tafla.floor(tafla.gold.floor.material); } }
+      tafla?.close();
+      around?.set(name === 'otchlan'); opera?.set(!!T.opera); sala?.set(!!T.sala); sky.material.uniforms.uOpera.value = T.opera; sky.visible = abyss.visible = !T.sala; // sala ma własne tło
+      this.look(name); return T.opera ? stage : T.sala ? floorS : this.floorTextures;
     },
     /** 0 = spokój, 1 = pełny gniew: niebo, światło i otchłań czerwienieją */
     setMood(k) { moodTo = k; if (!k) mood = 0; },
@@ -202,6 +220,7 @@ export function createWorld(canvas) {
     update(dt, t, boss) {
       sky.material.uniforms.uTime.value = t;
       sky.position.copy(camera.position);
+      if (aim) shine(aim, 1 - Math.exp(-3 / pace * dt));
       mood += (moodTo - mood) * (1 - Math.exp(-1.2 * dt));
       abyss.material.uniforms.uTime.value = t;
       abyss.material.uniforms.uRage.value = sky.material.uniforms.uRage.value = mood;
@@ -209,9 +228,9 @@ export function createWorld(canvas) {
       scene.fog.color.lerpColors(calmFog, rageFog, mood);
       dark += (darkTo - dark) * (1 - Math.exp(-3 * dt));
       const house = theme === 'opera' ? (boss?.house ?? 0) * .55 : 0, dim = Math.max(dark, house); sky.material.uniforms.uDark.value = dark; // w solo gasną światła na widowni
-      moon.color.lerp(darkLight, dark * .6); moon.intensity = 2.6 - dim * 1.1; hemi.intensity = 1.5 - dim * .85; scene.fog.color.lerp(darkFog, dark);
-      around?.update(dt, t, mood, dark); opera?.update(dt, t, mood, dark, theme === 'opera' ? boss : null, camera.position);
+      moon.color.lerp(darkLight, dark * .6); moon.intensity = power[0] - dim * 1.1; hemi.intensity = power[1] - dim * .85; scene.fog.color.lerp(darkFog, dark);
+      around?.update(dt, t, mood, dark); opera?.update(dt, t, mood, dark, theme === 'opera' ? boss : null, camera.position); sala?.update(dt, t, dark, boss?.G); tafla?.gold.update(dt, t, dark, boss?.G); tafla?.update(dt, t);
     },
-    render() { resize(); composer.render(); keepPrograms(); },
+    render() { resize(); tafla?.render(camera); composer.render(); keepPrograms(); },
   };
 }

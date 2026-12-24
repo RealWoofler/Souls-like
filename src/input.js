@@ -4,15 +4,16 @@ export class Input {
     this.canvas = canvas;
     this.held = new Set(); this.fresh = new Set();
     this.fire = false; this.active = false;
-    this.onLook = this.onPause = this.onPress = () => {};
+    this.onLook = this.onPause = this.onResume = this.onPress = this.onStop = () => {}; // onStop: koniec sterowania (pauza, menu), pora anulować to, co było trzymane
 
     addEventListener('keydown', (e) => {
-      if (!this.active) return;
+      this.held.add(e.code); // także w pauzie: klawisz trzymany do powrotu działa od razu
+      const pause = e.code === 'Escape' || e.code === 'KeyP';
+      if (!this.active) { if (pause && !e.repeat) this.onResume(); return; }
       if (['Space', 'Tab'].includes(e.code)) e.preventDefault();
       // bez blokady kursora przeglądarka nie zrobi pauzy za nas
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.onPause(); return; }
-      if (!e.repeat) this.fresh.add(e.code);
-      this.held.add(e.code);
+      if (pause) { if (!e.repeat) this.onPause(); return; }
+      if (!e.repeat) { this.fresh.add(e.code); if (!document.pointerLockElement) this.lock(); } // po powrocie klawiszem Esc przeglądarka nie daje blokady kursora od razu, więc bierze ją pierwszy klawisz ruchu
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
     addEventListener('mousedown', (e) => {
@@ -24,8 +25,8 @@ export class Input {
     addEventListener('mouseup', (e) => { if (e.button !== 0) return; this.fire = false; if (this.active) this.onPress(false); });
     addEventListener('mousemove', (e) => { if (this.active) this.onLook(e.movementX, e.movementY); });
     addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('blur', () => { if (this.active) this.onPause(); });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.active) this.onPause(); });
+    addEventListener('blur', () => { this.held.clear(); if (this.active) this.onPause(); });
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !this.active) this.unlock(); /* spóźniona zgoda: gra jest już w menu */ if (!document.pointerLockElement && this.active) this.onPause(); });
   }
 
   lock() {
@@ -33,7 +34,7 @@ export class Input {
     try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* jw. */ }
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
-  setActive(on) { this.active = on; this.held.clear(); this.fresh.clear(); this.fire = false; }
+  setActive(on) { this.active = on; this.fresh.clear(); this.fire = false; if (!on) this.onStop(); }
   down(code) { return this.held.has(code); }
   pressed(...codes) { return codes.some((c) => this.fresh.has(c)); }
   endFrame() { this.fresh.clear(); }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=55cc4fed';
+import { shared } from './fx.js?v=8f37c416';
+import { splash } from './fale.js?v=8f37c416';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 
@@ -8,7 +9,7 @@ const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
  * Początek rozpada się na pojedyncze włosie, a czerwony jest tylko sam czubek, który właśnie tnie.
  */
 const VERT = 'varying vec2 vUv; varying float vD; void main(){ vUv=uv; vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }';
-const FRAG = `uniform float uFrom, uTo, uS, uTip; varying vec2 vUv; varying float vD;
+const FRAG = `uniform float uFrom, uTo, uS, uTip, uPale; varying vec2 vUv; varying float vD;
   float h(float n){ return fract(sin(n * 91.7 + uS) * 4375.5); }
   void main(){
     float u = (vUv.x - uFrom) / max(.001, uTo - uFrom);
@@ -22,9 +23,14 @@ const FRAG = `uniform float uFrom, uTo, uS, uTip; varying vec2 vUv; varying floa
     vec3 paper = mix(vec3(.46, .36, .32), vec3(.94, .85, .68), smoothstep(.1, .8, u));
     vec3 c = line < .13 ? vec3(.015, .006, .02) : paper;
     if (abs(y) > .9) c = vec3(.015, .006, .02);
-    c = mix(c, vec3(3., .16, .14), smoothstep(.86, .95, u));
+    if (uPale > .5 && c.r > .1) c = vec3(.42, .6, 1.35) * smoothstep(-.3, .5, u);   // ten sam pędzel w kolorze cienia
+    c = mix(c, uPale > .5 ? vec3(.5, .9, 3.) : vec3(3., .16, .14), smoothstep(.86, .95, u));
     gl_FragColor = vec4(c, 1.);
   }`;
+
+let tint = 0;
+/** Cięcia narysowane w środku `fn` są bladoniebieskie: wymierza je cień. */
+export function inPale(fn) { tint = 1; try { fn(); } finally { tint = 0; } }
 
 /** Wstęga przez punkty P, w każdym szeroka o wektor W (w obie strony). */
 function ribbon(P, W, tip) {
@@ -35,7 +41,7 @@ function ribbon(P, W, tip) {
     if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uFrom: { value: 0 }, uTo: { value: 0 }, uS: { value: Math.random() * 9 }, uTip: { value: tip } }, vertexShader: VERT, fragmentShader: FRAG }));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uFrom: { value: 0 }, uTo: { value: 0 }, uS: { value: Math.random() * 9 }, uTip: { value: tip }, uPale: { value: tint } }, vertexShader: VERT, fragmentShader: FRAG }));
   m.frustumCulled = false; m.renderOrder = 4; return m;
 }
 /** Pędzel przelatuje po wstędze w ułamku sekundy, a potem ślad znika od początku. */
@@ -69,12 +75,10 @@ export function whirl({ fx }, at, R, a0) {
   paint(fx, ribbon(P, W, 7), .5, .16);
 }
 
-/** Wbicie z góry: pionowa wstęga i pociągnięcia rozchodzące się po ziemi do brzegu koła. */
-export function plunge({ fx, camera }, at, R) {
-  const w = UP.clone().cross(camera.position.clone().sub(at).setY(0)).normalize(), P = [], W = [];
-  for (let i = 0; i < 12; i++) { P.push(at.clone().setY(13 - 12.8 * i / 11)); W.push(w.clone().multiplyScalar(.9)); } paint(fx, ribbon(P, W, 3), .4, .05);
-  const a0 = Math.random() * 6;
-  for (let j = 0; j < 9; j++) { const a = a0 + j / 9 * Math.PI * 2, d = V(Math.sin(a), 0, Math.cos(a)), s = V(d.z, 0, -d.x), L = R * (.75 + Math.random() * .25), Q = [], X = []; for (let i = 0; i < 7; i++) { Q.push(at.clone().setY(.14).addScaledVector(d, .6 + (L - .6) * i / 6)); X.push(s.clone().multiplyScalar(.42)); } paint(fx, ribbon(Q, X, 2), .55, .1); }
+/** Wbicie z góry: pionowa wstęga, a na ziemi rozbryzg papieru do brzegu koła. */
+export function plunge(G, at, R) {
+  const { fx, camera } = G, w = UP.clone().cross(camera.position.clone().sub(at).setY(0)).normalize(), P = [], W = [];
+  for (let i = 0; i < 12; i++) { P.push(at.clone().setY(13 - 12.8 * i / 11)); W.push(w.clone().multiplyScalar(.9)); } paint(fx, ribbon(P, W, 3), .4, .05); splash(G, at, R, tint);
 }
 
 /** Napięta struna między dwoma punktami: drży, dopóki trwa, i pęka, gdy wywoła się snap(). */
@@ -89,24 +93,6 @@ export function string(G, a, b, dur) {
     geo.attributes.position.needsUpdate = true;
   });
   e.snap = () => { cut = 1; }; return e;
-}
-
-/** Płaski krąg na ziemi rysowany własnym wzorem; p to odległość od środka 0..1, k to czas 0..1. */
-function disc(fx, at, r, dur, body) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, uniforms: { uK: { value: 0 }, uR: { value: r } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uK, uR; varying vec2 vUv; void main(){ vec2 q = vUv * 2. - 1.; float p = length(q), a = atan(q.y, q.x), al = 0.; vec3 c = vec3(0.); if (p > 1.) discard; ${body} if (al < .02) discard; gl_FragColor = vec4(c, al); }` }));
-  m.position.copy(at).setY(.13); m.renderOrder = 3; fx.mesh(m, dur, (k) => { m.material.uniforms.uK.value = k; });
-}
-/** Naciąg bębna błyska pod lądującym: papierowa skóra, czarna obręcz ze sznurowaniem i fale od uderzenia. */
-export function drum({ fx }, at, r) {
-  disc(fx, at, r, .55, `float wave = sin(p * 26. - uK * 34.) * (1. - uK); c = mix(vec3(.78,.68,.52), vec3(.96,.88,.72), step(.15, wave)); if (wave < -.62) c = vec3(.02,.01,.02);
-    if (p > .86) c = fract(a * 4.5) < .22 ? vec3(.75,.1,.12) : vec3(.03,.012,.03); al = (1. - uK * uK) * .95;`);
-}
-/** Drganie membrany: pięć cienkich kręgów biegnących od brzegu koła na zewnątrz. */
-export function ripple({ fx }, at, from, to) {
-  disc(fx, at, to, .42, `float i = ${(from / to).toFixed(3)}; if (p < i) discard; float w = (p - i) / (1. - i), head = min(1., uK * 2.6), l = abs(fract(w * 5.) - .5);
-    if (w > head) discard; c = w > head - .12 ? vec3(1.5,.16,.14) : l < .2 ? vec3(.96,.88,.72) : vec3(.03,.012,.03); al = (l < .2 || w > head - .12 ? 1. : .45) * (1. - uK * uK);`);
 }
 
 /** Smuga ciągnąca się za batutą przy każdym ruchu. */

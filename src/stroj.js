@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OUTLINE, EYE } from './mask.js?v=55cc4fed';
+import { OUTLINE, EYE } from './mask.js?v=8f37c416';
 
 /**
  * Rysunek na stroju maga: hafty, szwy, fałdy i przetarcia malowane raz przy starcie.
