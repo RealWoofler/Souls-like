@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bryla, layers, free, drzazgi, noise, SHARD, ZAR_W, ZAR_C } from './plomien.js?v=a45a8ec4';
+import { bryla, layers, free, drzazgi, noise, SHARD, ZAR_W, ZAR_C } from './plomien.js?v=9235cfbd';
 
 /**
  * Ogień zamiast głowy maga: gęsty płomień z pustego karku. Z czego jest zrobiony, mówi plomien.js, a tu jest jego życie:

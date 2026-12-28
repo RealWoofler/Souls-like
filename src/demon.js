@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=a45a8ec4';
-import { toon } from './toon.js?v=a45a8ec4';
+import { shared } from './fx.js?v=9235cfbd';
+import { toon } from './toon.js?v=9235cfbd';
 
 /**
  * Ruch skrzydła liczony na karcie graficznej. W uv modelu jest zapisane, do którego palca należy punkt (x) i jak daleko

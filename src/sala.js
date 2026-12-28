@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=a45a8ec4';
-import { play } from './audio.js?v=a45a8ec4';
-import { Leviathan } from './lewiatan.js?v=a45a8ec4';
+import { toon } from './toon.js?v=9235cfbd';
+import { play } from './audio.js?v=9235cfbd';
+import { Leviathan } from './lewiatan.js?v=9235cfbd';
 
 /**
  * Paszcza lewiatana: arena Zatopionego Króla (części z modele/sala.py, concept A z modele/koncepty/krol_arena.png).

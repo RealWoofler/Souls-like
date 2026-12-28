@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VEIL } from './toon.js?v=a45a8ec4';
+import { VEIL } from './toon.js?v=9235cfbd';
 
 /**
  * Kulki Malgora: odłamki czarnej kości. Ciasny pęk grotów wiruje wokół osi lotu, w szparach tli się żar, a jasny brzeg oddziela każdą kulkę od podłogi i od sąsiadek.

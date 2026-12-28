@@ -1,21 +1,21 @@
 import * as THREE from 'three';
-import { Fx } from './fx.js?v=a45a8ec4';
-import { Boss, clawMarks } from './boss.js?v=a45a8ec4';
-import { stolen } from './kradzione.js?v=a45a8ec4';
-import { suction } from './spells.js?v=a45a8ec4';
-import { NIEBO } from './czar_niebo.js?v=a45a8ec4';
-import { SLONCE } from './czar_slonce.js?v=a45a8ec4';
-import { CISZA } from './czar_cisza.js?v=a45a8ec4';
-import { KOSCI } from './czar_kosci.js?v=a45a8ec4';
-import { SOBOWTOR } from './czar_sobowtor.js?v=a45a8ec4';
-import { LACZONE } from './czar_laczone.js?v=a45a8ec4';
-import { sunMesh, darkPillar } from './zacmienie.js?v=a45a8ec4';
-import { geyser } from './zywa_arena.js?v=a45a8ec4';
-import { gash } from './demon.js?v=a45a8ec4';
-import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=a45a8ec4';
-import { drum, ripple, poglos } from './fale.js?v=a45a8ec4';
-import { openRift } from './rift.js?v=a45a8ec4';
-import * as bite from './nadgryzione.js?v=a45a8ec4';
+import { Fx } from './fx.js?v=9235cfbd';
+import { Boss, clawMarks } from './boss.js?v=9235cfbd';
+import { stolen } from './kradzione.js?v=9235cfbd';
+import { suction } from './spells.js?v=9235cfbd';
+import { NIEBO } from './czar_niebo.js?v=9235cfbd';
+import { SLONCE } from './czar_slonce.js?v=9235cfbd';
+import { CISZA } from './czar_cisza.js?v=9235cfbd';
+import { KOSCI } from './czar_kosci.js?v=9235cfbd';
+import { SOBOWTOR } from './czar_sobowtor.js?v=9235cfbd';
+import { LACZONE } from './czar_laczone.js?v=9235cfbd';
+import { sunMesh, darkPillar } from './zacmienie.js?v=9235cfbd';
+import { geyser } from './zywa_arena.js?v=9235cfbd';
+import { gash } from './demon.js?v=9235cfbd';
+import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=9235cfbd';
+import { drum, ripple, poglos } from './fale.js?v=9235cfbd';
+import { openRift } from './rift.js?v=9235cfbd';
+import * as bite from './nadgryzione.js?v=9235cfbd';
 
 /**
  * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.

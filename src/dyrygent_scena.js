@@ -3,8 +3,8 @@
  * W finale dłonie ciągną go od ciosu do ciosu, a on walczy z nićmi. W super ataku za nici pociąga mag. W zakończeniu nici już nie ma: zostaje sam ciężar.
  * Super atak i zakończenie mają własny zegar (`zegar`), bo licznik uderzeń w tych scenach staje albo się cofa.
  */
-import { Taniec, P, N, KROK, NIC, CIOS, SIDES, CH, mixPose, lot, V, smooth, clamp, lerp } from './dyrygent_taniec.js?v=a45a8ec4';
-import { KORONA, DLON, LOKIEC, BARK, KOLANO } from './dyrygent_nici.js?v=a45a8ec4';
+import { Taniec, P, N, KROK, NIC, CIOS, SIDES, CH, mixPose, lot, V, smooth, clamp, lerp } from './dyrygent_taniec.js?v=9235cfbd';
+import { KORONA, DLON, LOKIEC, BARK, KOLANO } from './dyrygent_nici.js?v=9235cfbd';
 
 Object.assign(P, {
   // finał: nić porywa jedną dłoń, a on wisi za nią i wolną ręką szuka oparcia

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=a45a8ec4';
+import { toon } from './toon.js?v=9235cfbd';
 
 const V = (...a) => new THREE.Vector3(...a), { clamp, lerp, smoothstep } = THREE.MathUtils, TAU = Math.PI * 2, UP = V(0, 1, 0);
 const A = V(), B = V(), C = V(), D = V();

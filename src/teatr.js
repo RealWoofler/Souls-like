@@ -4,8 +4,8 @@
  * Sala niczego nie liczy: czyta takt, akt i miejsce Dyrygenta. Modele: modele/teatr.py i modele/rece.py. Wszystko powstaje przed walką.
  */
 import * as THREE from 'three';
-import { toon } from './toon.js?v=a45a8ec4';
-import { Rece, Threads } from './rece.js?v=a45a8ec4';
+import { toon } from './toon.js?v=9235cfbd';
+import { Rece, Threads } from './rece.js?v=9235cfbd';
 
 const TAU = Math.PI * 2, { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a);
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, frac = (x) => ((x % 1) + 1) % 1;

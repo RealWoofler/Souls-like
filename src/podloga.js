@@ -1,5 +1,5 @@
 ﻿import * as THREE from 'three';
-import { paintFloor } from './malowanie.js?v=a45a8ec4';
+import { paintFloor } from './malowanie.js?v=9235cfbd';
 
 const TAU = Math.PI * 2;
 
@@ -13,7 +13,7 @@ export function malgorFloor() {
     let w, late, over = false;
     const end = (images) => { if (over) return; over = true; clearTimeout(late); w?.terminate(); if (images) fill(images, true); else here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
     try {
-      w = new Worker(new URL('./podloga_watek.js?v=a45a8ec4', import.meta.url), { type: 'module' });
+      w = new Worker(new URL('./podloga_watek.js?v=9235cfbd', import.meta.url), { type: 'module' });
       w.onmessage = (e) => end(e.data); // null = wątek nie umie malować
       w.onerror = (e) => { e.preventDefault?.(); end(); };
       late = setTimeout(end, 15000); // wątek zamilkł: gra nie może czekać na niego w nieskończoność

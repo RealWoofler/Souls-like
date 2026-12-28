@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=a45a8ec4';
-import { splash } from './fale.js?v=a45a8ec4';
+import { shared } from './fx.js?v=9235cfbd';
+import { splash } from './fale.js?v=9235cfbd';
 
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 

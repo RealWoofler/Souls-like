@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=a45a8ec4';
-import { Odlamki } from './kulki.js?v=a45a8ec4';
+import { ARENA_R } from './world.js?v=9235cfbd';
+import { Odlamki } from './kulki.js?v=9235cfbd';
 
 const MAX = 400, BOOM = .3, DIE = .35; // sekundy: rozprysk po trafieniu i rozpad za krawędzią areny
 const still = new THREE.Vector3(0, 0, 1);

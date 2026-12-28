@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sala, salaTextures, FALE, FALE_GL } from './sala.js?v=a45a8ec4';
+import { Sala, salaTextures, FALE, FALE_GL } from './sala.js?v=9235cfbd';
 
 /**
  * Tafla: posadzka sali, w której od fazy II widać drugi świat. Pod wodą odbija się nie zatopiona sala, tylko ta sama sala

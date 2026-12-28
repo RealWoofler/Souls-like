@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=a45a8ec4';
-import { perFrame } from './iskry.js?v=a45a8ec4';
-import { CHARGE } from './spells.js?v=a45a8ec4';
-import { ZAR, Wstega, Pasmo, Pochodnia, luk, jezyki, wyrwa, rozbryzg, iskry, pas, ognie, dym, pekniecie, grot } from './rysy.js?v=a45a8ec4';
-import { fala, wstrzas } from './sala.js?v=a45a8ec4';
-import { ruchy, RUCHY, ZLOTO, trap } from './popis_ruchy.js?v=a45a8ec4';
+import { play } from './audio.js?v=9235cfbd';
+import { perFrame } from './iskry.js?v=9235cfbd';
+import { CHARGE } from './spells.js?v=9235cfbd';
+import { ZAR, Wstega, Pasmo, Pochodnia, luk, jezyki, wyrwa, rozbryzg, iskry, pas, ognie, dym, pekniecie, grot } from './rysy.js?v=9235cfbd';
+import { fala, wstrzas } from './sala.js?v=9235cfbd';
+import { ruchy, RUCHY, ZLOTO, trap } from './popis_ruchy.js?v=9235cfbd';
 
 /**
  * Choreografia efektów combo ostrzem (ruchy: modele/mag_ruchy.py, zasady: wrecz.js, same efekty: rysy.js).

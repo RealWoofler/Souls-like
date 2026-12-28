@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=a45a8ec4';
-import { play } from './audio.js?v=a45a8ec4';
-import { Demon, gash } from './demon.js?v=a45a8ec4';
-import { Chains } from './chains.js?v=a45a8ec4';
-import { perFrame } from './iskry.js?v=a45a8ec4';
+import { shared } from './fx.js?v=9235cfbd';
+import { play } from './audio.js?v=9235cfbd';
+import { Demon, gash } from './demon.js?v=9235cfbd';
+import { Chains } from './chains.js?v=9235cfbd';
+import { perFrame } from './iskry.js?v=9235cfbd';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];

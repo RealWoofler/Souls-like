@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=a45a8ec4';
-import { Ultimate } from './ultimate.js?v=a45a8ec4';
-import { gash } from './demon.js?v=a45a8ec4';
-import { string } from './batuta.js?v=a45a8ec4';
-import { poglos } from './fale.js?v=a45a8ec4';
-import { toon } from './toon.js?v=a45a8ec4';
-import { Threads } from './rece.js?v=a45a8ec4';
+import { play } from './audio.js?v=9235cfbd';
+import { Ultimate } from './ultimate.js?v=9235cfbd';
+import { gash } from './demon.js?v=9235cfbd';
+import { string } from './batuta.js?v=9235cfbd';
+import { poglos } from './fale.js?v=9235cfbd';
+import { toon } from './toon.js?v=9235cfbd';
+import { Threads } from './rece.js?v=9235cfbd';
 
 const $ = (id) => document.getElementById(id);
 const BLOOD = [3.6, .3, .22], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];

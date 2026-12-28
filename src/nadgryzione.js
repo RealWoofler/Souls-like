@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { band, chips, crown, FACE, ground, ink, jaws, quad, scar, show, spear, star, thorn, thorns } from './nadgryziony_tusz.js?v=a45a8ec4';
+import { band, chips, crown, FACE, ground, ink, jaws, quad, scar, show, spear, star, thorn, thorns } from './nadgryziony_tusz.js?v=9235cfbd';
 
 /** Skradzione zaklęcia Malgora w stylu z nadgryziony_tusz.js. Tu jest tylko wygląd: miejsca, czasy i trafienia liczą boss.js i kradzione.js. */
 const TAU = Math.PI * 2, { clamp, smoothstep: sm } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

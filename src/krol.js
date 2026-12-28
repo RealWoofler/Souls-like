@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=a45a8ec4';
-import { ARENA_R } from './world.js?v=a45a8ec4';
-import { Boss } from './boss.js?v=a45a8ec4';
+import { toon } from './toon.js?v=9235cfbd';
+import { ARENA_R } from './world.js?v=9235cfbd';
+import { Boss } from './boss.js?v=9235cfbd';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { play } from './audio.js?v=a45a8ec4';
-import { bladeTrail } from './smuga.js?v=a45a8ec4';
-import { shared } from './fx.js?v=a45a8ec4';
-import { Ruch } from './krol_ruch.js?v=a45a8ec4';
+import { play } from './audio.js?v=9235cfbd';
+import { bladeTrail } from './smuga.js?v=9235cfbd';
+import { shared } from './fx.js?v=9235cfbd';
+import { Ruch } from './krol_ruch.js?v=9235cfbd';
 
 /**
  * Trzeci boss: Zatopiony Król. Dwie postacie na jednym szkielecie (modele/krol.py):

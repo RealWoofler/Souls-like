@@ -6,7 +6,7 @@
  * metronom, powidoki, widma i cień działają bez zmian.
  */
 import * as THREE from 'three';
-import { avoid } from './dyrygent_ruch.js?v=a45a8ec4';
+import { avoid } from './dyrygent_ruch.js?v=9235cfbd';
 const { clamp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4();
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const DOWN = V(0, -1, 0), FRONT = V(0, 0, 1), ONE = V(1, 1, 1);

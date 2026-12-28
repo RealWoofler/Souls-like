@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=a45a8ec4';
-import { cloth, stroke, folds, damask, painted, ROUND } from './stroj.js?v=a45a8ec4';
-import { Ogien, CALM, GOLD, flames } from './ogien.js?v=a45a8ec4';
-import { Aura, MAG, ZAR_W, ZAR_C } from './plomien.js?v=a45a8ec4';
+import { toon } from './toon.js?v=9235cfbd';
+import { cloth, stroke, folds, damask, painted, ROUND } from './stroj.js?v=9235cfbd';
+import { Ogien, CALM, GOLD, flames } from './ogien.js?v=9235cfbd';
+import { Aura, MAG, ZAR_W, ZAR_C } from './plomien.js?v=9235cfbd';
 
 /**
  * Wygląd maga „Ścięty” (model: modele/mag.py). Z pustego karku bucha ogień (ogien.js), a w dłoni jest smukły kostur „Grot” z kamieniem w kolorze zaklęcia.

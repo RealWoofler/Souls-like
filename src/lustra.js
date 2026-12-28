@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=a45a8ec4';
-import { Ultimate } from './ultimate.js?v=a45a8ec4';
-import { gash } from './demon.js?v=a45a8ec4';
-import { perFrame } from './iskry.js?v=a45a8ec4';
+import { play } from './audio.js?v=9235cfbd';
+import { Ultimate } from './ultimate.js?v=9235cfbd';
+import { gash } from './demon.js?v=9235cfbd';
+import { perFrame } from './iskry.js?v=9235cfbd';
 
 /**
  * Siedem Kaźni przeciw Zatopionemu Królowi: Siedem luster. Mag stawia siedem szklanych tafli w kręgu wokół Króla

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=a45a8ec4';
-import { shared } from './fx.js?v=a45a8ec4';
-import { PAL } from './czar_baza.js?v=a45a8ec4';
-import { ZARK } from './czar_kosci.js?v=a45a8ec4';
-import { LACZONE } from './czar_laczone.js?v=a45a8ec4';
+import { play } from './audio.js?v=9235cfbd';
+import { shared } from './fx.js?v=9235cfbd';
+import { PAL } from './czar_baza.js?v=9235cfbd';
+import { ZARK } from './czar_kosci.js?v=9235cfbd';
+import { LACZONE } from './czar_laczone.js?v=9235cfbd';
 
 /**
  * Zaćmienie (id `hole`): za bossem wschodzi czarne słońce i idzie za nim. Trafienia gracza zapalają siedem promieni,

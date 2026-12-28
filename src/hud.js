@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=a45a8ec4';
-import { PARRY_CD } from './player.js?v=a45a8ec4';
-import { znak } from './znak.js?v=a45a8ec4';
-import { TECH } from './wrecz.js?v=a45a8ec4';
+import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=9235cfbd';
+import { PARRY_CD } from './player.js?v=9235cfbd';
+import { znak } from './znak.js?v=9235cfbd';
+import { TECH } from './wrecz.js?v=9235cfbd';
 
 const $ = (id) => document.getElementById(id);
 const v = new THREE.Vector3();
