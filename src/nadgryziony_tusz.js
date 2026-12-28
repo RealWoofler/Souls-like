@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { shared } from './fx.js?v=8f37c416';
-import { VEIL } from './toon.js?v=8f37c416';
+import { shared } from './fx.js?v=a45a8ec4';
+import { VEIL } from './toon.js?v=a45a8ec4';
 
 /**
  * Nadgryziony tusz: wspólny wygląd wszystkiego, co Malgor pożarł. Płaska czerń, złota nitka maga, karminowy brzeg ze śladami zębów.

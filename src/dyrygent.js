@@ -1,18 +1,21 @@
 import * as THREE from 'three';
-import { Orchestra } from './orkiestra.js?v=8f37c416';
-import { toon } from './toon.js?v=8f37c416';
-import { ARENA_R } from './world.js?v=8f37c416';
-import { Boss } from './boss.js?v=8f37c416';
-import { thrust, arc, whirl, plunge, string, beam, Footpath, Trail } from './batuta.js?v=8f37c416';
-import { drum, ripple, poglos } from './fale.js?v=8f37c416';
-import { play } from './audio.js?v=8f37c416';
-import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=8f37c416';
-import { Pendulum } from './wahadlo.js?v=8f37c416';
-import { Battalion, bake } from './batalion.js?v=8f37c416';
-import { dress } from './frak.js?v=8f37c416';
-import { Metronome } from './metronom.js?v=8f37c416';
-import { Cien } from './cien.js?v=8f37c416';
-import { WielkiFinal } from './wielki_final.js?v=8f37c416';
+import { Orchestra } from './orkiestra.js?v=a45a8ec4';
+import { toon } from './toon.js?v=a45a8ec4';
+import { ARENA_R } from './world.js?v=a45a8ec4';
+import { Boss } from './boss.js?v=a45a8ec4';
+import { thrust, arc, whirl, plunge, string, beam, Footpath, Trail } from './batuta.js?v=a45a8ec4';
+import { drum, ripple, poglos } from './fale.js?v=a45a8ec4';
+import { play } from './audio.js?v=a45a8ec4';
+import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=a45a8ec4';
+import { Pendulum } from './wahadlo.js?v=a45a8ec4';
+import { Battalion, bake } from './batalion.js?v=a45a8ec4';
+import { dress } from './frak.js?v=a45a8ec4';
+import { Metronome } from './metronom.js?v=a45a8ec4';
+import { Cien } from './cien.js?v=a45a8ec4';
+import { WielkiFinal } from './wielki_final.js?v=a45a8ec4';
+import * as ruch from './dyrygent_ruch.js?v=a45a8ec4';
+import { Taniec } from './dyrygent_taniec.js?v=a45a8ec4';
+import './dyrygent_scena.js?v=a45a8ec4';
 
 const S = .42;                                   // model jest w jednostkach szkicu, w grze ma około 6 wysokości
 const UARM = 3, FARM = 3, THIGH = 4.2, SHIN = 4.3; // długości kości modelu
@@ -72,10 +75,11 @@ const POSE = {
   oslona: { p: [0, 4.0, 0], r: [0, -.30, 0], hr: [-2.2, 12.2, 3.6], hl: [2.4, 12.8, 3.0], b: [-.35, -.35, 1], fr: [-1.0, .6, 2.8, 0, 0], fl: [1.1, .9, -3.8, 0, 1.2], h: [-.62, 0, .1] },
   zwis: { p: [0, 8.0, 0], r: [0, -.45, .1], hr: [-5.4, 13.0, -1.4], hl: [5.4, 12.4, -1.6], b: [-.6, -.8, .2], fr: [-1.0, .4, -1.2, 0, 1.1], fl: [1.1, .9, -.6, 0, 1.1], h: [.45, 0, -.2] },
 };
+POSE.bieg = { ...POSE.pchniecie }; POSE.jazda = { ...POSE.garda }; // same nazwy: jak wyglądają w ruchu, liczy dyrygent_ruch.js
 const KEYS = Object.keys(POSE.garda), BODY = ['p', 'r', 'hr', 'hl', 'b'];
 /** Zamach nie zastyga, tylko wolno napina się dalej od ciosu [poza ciosu, o ile], a po ciosie ręka dolatuje jeszcze kawałek i ciało się rozluźnia [poza zamachu, o ile]. */
 const COIL = { zamach: ['pchniecie', .24], ciecieA: ['ciecieB', .22], bekhendA: ['bekhendB', .22], goraA: ['goraB', .16], wybicie: ['lot', .16] };
-const FOLLOW = { pchniecie: ['zamach', .12], ciecieB: ['ciecieA', .14], bekhendB: ['bekhendA', .14], goraB: ['goraA', .1], wbicie: ['lot', .12], werbel: ['lot', .1] };
+const FOLLOW = { pchniecie: ['zamach', .17], ciecieB: ['ciecieA', .19], bekhendB: ['bekhendA', .19], goraB: ['goraA', .15], wbicie: ['lot', .12], werbel: ['lot', .1] };
 /** Kolejność w ruchu: miednica i głowa zaczynają, tułów idzie za nimi, a dłonie i batuta dolatują na końcu. */
 const PACE = { p: 1.12, h: 1.2, r: 1.05, fr: 1, fl: 1, hl: .62, hr: .94, b: .9 };
 const STREAK = 8, FADE = 4; // seria odbić: do którego odbicia rośnie nagroda i po ilu sekundach bez odbicia wygasa
@@ -135,19 +139,20 @@ export class Dyrygent extends Boss {
     this.shards = []; this.ghosts = [];
 
     // powidoki: gotowe kopie sylwetki, które zostają w miejscu i gasną
-    const none = new THREE.BufferGeometry(), deep = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }), unit = new THREE.Group(), thin = {}, slim = []; none.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+    const none = new THREE.BufferGeometry(), unit = new THREE.Group(), thin = {}, slim = []; none.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
     const body = (k) => { const geos = this.low[k] ?? this.low[k.slice(0, -1)]; return geos ? thin[k] ??= bake(unit, [[unit, geos]], V()) : none; }; // lekka bryła całej części
     for (const k in this.J) { const meshes = this.J[k].children.filter((o) => o.isMesh); meshes.forEach((o, i) => slim.push([o, i ? none : body(k === 'batonL' ? 'baton' : k)])); }
+    const cofnij = (m, u) => { m.onBeforeCompile = (s) => { s.uniforms.uBlisko = u; s.fragmentShader = 'uniform float uBlisko;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragDepth = 1. - (1. - gl_FragCoord.z) * uBlisko;'); }; m.customProgramCacheKey = () => 'cofnij'; return m; }; // przy kamerze kopia cofa się w głąb: jej obrys gaśnie razem z nią, a on i tor ciosu zostają przed nią
     const copy = (color) => {
-      const r = rig.clone(true), m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }); r.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
-      const e = new THREE.Group(); e.add(r); e.visible = false; scene.add(e); return { e, m, t: 0, from: [], to: [] };
+      const r = rig.clone(true), u = { value: 1 }, m = cofnij(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }), u), deep = cofnij(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }), u); r.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } });
+      const e = new THREE.Group(); e.add(r); e.visible = false; scene.add(e); return { e, m, u, deep, t: 0, from: [], to: [] };
     };
     this.echoes = Array.from({ length: 5 }, () => copy(0x9c1226)); this.ghostsB = Array.from({ length: 3 }, () => copy(0x8f6ad0)); // widma chóru są fioletowe, żeby odróżnić je od niego
     this.twin = copy(0xcfdcff); // akt III: lustrzany cień, blady jak reflektor
     const copies = [...this.echoes, ...this.ghostsB, this.twin];
     this.rig.traverse((o) => { for (const q of copies) q.from.push(o); }); for (const q of copies) q.e.children[0].traverse((o) => q.to.push(o));
     for (const q of copies) for (const [o, geo] of slim) { // najpierw sama głębia, potem kolor: prześwitująca sylwetka ma jedną warstwę, a nie dziesiątki
-      const m = q.to[q.from.indexOf(o)]; m.geometry = geo; m.renderOrder = 2; m.frustumCulled = false; if (geo === none) { m.layers.disableAll(); continue; } const d = new THREE.Mesh(geo, deep); d.renderOrder = 1; d.frustumCulled = false; d.castShadow = false; m.add(d);
+      const m = q.to[q.from.indexOf(o)]; m.geometry = geo; m.renderOrder = 2; m.frustumCulled = false; if (geo === none) { m.layers.disableAll(); continue; } const d = new THREE.Mesh(geo, q.deep); d.renderOrder = 1; d.frustumCulled = false; d.castShadow = false; m.add(d);
     }
 
     // orkiestra unosi się za krawędzią areny
@@ -166,12 +171,12 @@ export class Dyrygent extends Boss {
     this.path = new Footpath(scene);
     this.now = Object.fromEntries(KEYS.map((k) => [k, [...POSE.garda[k]]])); this.aim = Object.fromEntries(KEYS.map((k) => [k, [...POSE.garda[k]]])); this.want = POSE.garda; this.pose = 'garda'; this.poseT = 0; this.snap = 12; this.yaw = this.yawV = this.jolt = this.nod = this.reel = 0; this.shove = []; this.slip = V(); this.slipV = V(); this.sag = this.sagV = 0;
     this.rate = Object.fromEntries(KEYS.map((k) => [k, POSE.garda[k].map(() => 0)])); this.move = V(); this.was = V(); this.lean = V(); this.bound = 0; this.leadR = true;
-    this.feet = [-1, 1].map((sx) => ({ sx, at: V(), from: V(), t: 1, dur: .2, y: 0, yaw: 0, free: true }));
-    this.duo = new Cien(this); this.fin = new WielkiFinal(this);
+    Object.assign(this, ruch.fresh()); this.feet = [-1, 1].map((sx) => ({ sx, at: V(), from: V(), t: 1, dur: .2, y: 0, yaw: 0, free: true }));
+    this.duo = new Cien(this); this.fin = new WielkiFinal(this); this.taniec = new Taniec(this); this.taniec.set(true); // stare ruchy zostały do porównania w treningu
   }
 
   hide(on = true) { for (const o of [this.mesh, this.trail.m, ...this.players.map((p) => p.m)]) o.visible = !on; if (on) { this.giant.hide(); this.silenceVoices(); for (const q of [...this.echoes, ...this.ghostsB]) q.e.visible = false; this.twin.e.visible = false; this.twinDie = null; this.twinA = 0; this.duo.stop(); this.duo.lustro.hide(); } } /* schowany boss chowa też cień, nawet w połowie rozwiewania (np. wyjście z treningu albo zmiana bossa) */
-  regrow() { this.fin.stop(); this.duo.stop(); } /* sprzątanie w treningu */ shed() {} tryEvade() {} volley() {} readDash() {} updateStolen() {}
+  regrow() { this.fin.stop(); this.fin.done = this.fin.broken = false; this.duo.stop(); this.duo.count = this.duo.wait = 0; this.duo.seen = false; } /* sprzątanie w treningu: cień i finał mogą wyjść jeszcze raz */ shed() {} tryEvade() {} volley() {} readDash() {} updateStolen() {}
   /** Cięcie Ciszy dosłownie ucisza orkiestrę. */
   sever() {
     if (this.fin.on) { this.fin.shrug(this.center); return 0; }
@@ -183,8 +188,8 @@ export class Dyrygent extends Boss {
     super.clearAttacks(); for (const g of this.ghostsB) g.e.visible = false; Object.assign(this, { hp: this.maxHp, phase: 1, poise: 0, maxPoise: POISE, poiseT: 0, toughT: 0, stunned: false, invuln: false, stolen: null, castCd: 99, stealCd: 99, harassT: 1e9, duet: null, cueT: 0, feints: 0, lesson: null, evadeCd: 0, guardCd: 99, readCd: 0, rage: 0, angle: 0, mouth: 0, mouthTo: 0, flash: 0, spread: 0, spreadTo: 0, recoil: 0, script: null, last: null, prev: null, bag: [], combo: 4, idle: .9, hover: 5.2, hoverTo: 5.2 });
     this.evade = null; this.roam = { x: 0, z: 0 }; this.pos.set(0, 0, 0); this.tilt.set(0, 0, 0); this.forgetHabits(); this.G.hud.lesson(''); this.G.hud.attack(''); this.G.world.setMood(.5);
     if (!this.army) this.recruit();
-    this.hide(false); this.go('garda', 99); for (const k of KEYS) { this.now[k] = [...POSE.garda[k]]; this.rate[k].fill(0); } this.yaw = this.angle; this.yawV = this.jolt = this.nod = this.reel = 0; this.shove = []; this.slip.set(0, 0, 0); this.slipV.set(0, 0, 0); this.sag = this.sagV = 0; this.bound = 0; this.move.set(0, 0, 0); this.lean.set(0, 0, 0); this.was.copy(this.pos); for (const f of this.feet) f.free = true;
-    this.animate(.001); this.animate(0);
+    this.hide(false); this.go('garda', 99); for (const k of KEYS) { this.now[k] = [...POSE.garda[k]]; this.rate[k].fill(0); } this.yaw = this.angle; this.yawV = this.jolt = this.nod = this.reel = 0; this.shove = []; this.slip.set(0, 0, 0); this.slipV.set(0, 0, 0); this.sag = this.sagV = 0; this.bound = 0; Object.assign(this, ruch.fresh()); this.move.set(0, 0, 0); this.lean.set(0, 0, 0); this.was.copy(this.pos); for (const f of this.feet) f.free = true;
+    this.taniec.clear(); this.animate(.001); this.animate(0);
   }
   /** Odlewa z siebie żołnierzy: każda poza to jedna gotowa bryła. */
   recruit() {
@@ -212,7 +217,9 @@ export class Dyrygent extends Boss {
     e.step = () => { u.uC.value.copy(e.full).multiplyScalar(this.beat < from ? .22 : 1); // przygaszony, dopóki nie przyjdzie jego kolej
       u.uK.value = clamp((this.beat - from) / (end - from), 0, 1); if (this.beat >= end) { this.cutShadow(e, o); this.G.fx.remove(e); } }; this.marksB.push(e); if (this.marksB.length > 40) this.marksB.splice(0, 20); return e;
   }
-  go(name, snap = 13) { if (this.want !== POSE[name]) this.poseT = 0; this.want = POSE[name]; this.pose = name; this.snap = snap; }
+  go(name, snap = 13) { if (this.want !== POSE[name]) this.poseT = 0; this.want = POSE[name]; this.pose = name; this.snap = snap; this.windL = null; }
+  /** Bieg przez arenę zamiast sunięcia w wykroku: k = który to już sus (rośnie płynnie). */
+  sprint(k, snap = 22) { this.go('bieg', snap); this.run = { k }; }
   /** Dokąd dąży poza q w tej chwili: poza z tabeli plus napinanie przed ciosem, dolot po ciosie albo oddech. */
   drift(q, i) {
     const w = this.want, t = this.poseT, at = w[q][i]; if (this.held || !BODY.includes(q)) return at; const c = COIL[this.pose], f = FOLLOW[this.pose];
@@ -221,7 +228,7 @@ export class Dyrygent extends Boss {
     return at;
   }
   /** Zamach, który dojrzewa dokładnie na czas: im bliżej ciosu (za `beats` uderzeń), tym szybciej, więc nie czeka w gotowej pozie jak posąg. */
-  ready(name, beats, most = 28) { this.go(name, clamp(1.9 / Math.max(.02, beats * this.q), 5, most)); }
+  ready(name, beats, most = 28, least = 8) { const secs = Math.max(0, beats * this.q), first = this.want !== POSE[name], from = first ? this.now : null, was = this.windL; this.go(name, clamp(1.9 / Math.max(.02, secs), least, most)); this.windL = was; if (from) this.windFrom = Object.fromEntries(KEYS.map((k) => [k, [...from[k]]])); ruch.wind(this, secs, first); }
   /** Przerwany w biegu (ogłuszenie, nowy akt, koniec): ciało leci jeszcze kawałek siłą rozpędu. */
   tumble() { const v = Math.min(26, this.move.length()); if (v > 3) this.carry(this.move.clone().normalize(), v); }
   /** Lądowanie: nogi uginają się pod ciężarem i prostują. */
@@ -235,6 +242,9 @@ export class Dyrygent extends Boss {
   }
   /** 0 tuż przy kamerze, 1 w normalnej odległości. */
   near(p) { return clamp((p.distanceTo(this.G.camera.position) - 4) / 4, 0, 1); }
+  /** Krycie kopii: z daleka a, a przy kamerze płynnie blednie razem z obrysem. min: ile zostaje z kopii, która sama atakuje. */
+  blask(q, a, min = 0) { const o = this.G.camera.position, p = q.e.position, m = this.pos, d = p.distanceTo(o), k = clamp((d - 5) / 8, 0, 1), X = m.x - o.x, Z = m.z - o.z, D = Math.hypot(X, Z) || 1, przed = D - ((p.x - o.x) * X + (p.z - o.z) * Z) / D, bok = Math.abs((p.x - o.x) * Z - (p.z - o.z) * X) / D;
+    const zas = clamp((przed - 1.5) / 3, 0, 1) * clamp((4.5 - bok) / 2.5, 0, 1) * clamp((18 - d) / 4, 0, 1), w = Math.max(k * k * (3 - 2 * k) * (1 - .85 * zas), min * this.near(p)); /* zas: kopia stoi między graczem a nim */ q.m.opacity = a * w; q.u.value = Math.max(.02, w); }
   /** Kopia przyjmuje tę samą pozę co on. */
   mirror(q) { q.from.forEach((o, i) => { q.to[i].position.copy(o.position); q.to[i].quaternion.copy(o.quaternion); q.to[i].visible = o.visible; }); }
   face(a, dt, rate = 14) { this.angle += wrap(a - this.angle) * (1 - Math.exp(-rate * dt)); }
@@ -280,9 +290,10 @@ export class Dyrygent extends Boss {
   *hop(to) {
     const p = this.prey.pos, a = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + pick([-1, 1]) * (.5 + Math.random() * .7), r = 9 + Math.random() * 3, from = this.pos.clone();
     to ??= this.inside(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r); const b = this.beat; let n = 0;
-    this.go('slizg', 22); play('dash'); this.rushing = true;
+    this.go('slizg', 22); play('dash'); this.rushing = true; this.taniec.hop(from, to);
     yield* this.until(b + .85, (dt) => {
-      const k = clamp((this.beat - b) / .8, 0, 1), e = k * k * (3 - 2 * k); this.pos.lerpVectors(from, to, e); this.face(this.toPlayer(), dt, 9);
+      this.taniec.skacze = true;
+      const k = clamp((this.beat - b) / .8, 0, 1), e = k * k * (3 - 2 * k); this.pos.lerpVectors(from, to, e); ruch.dart(this, from, to, k); this.face(this.toPlayer(), dt, 9);
       if (k * 4 > n) { n++; this.echo(.4); }
     });
     this.rushing = false; this.go('garda');
@@ -314,8 +325,9 @@ export class Dyrygent extends Boss {
     const T = [Math.ceil(this.beat) + 2]; for (const g of gaps) T.push(T.at(-1) + g);
     const L = []; let done = 0, end = this.pos.clone(), woke = 0;
     const kind = (i) => (i === T.length - 1 ? 'pch' : order[i % 4]);
+    this.taniec.seria(T, kind, short);
     while (done < T.length) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'seria';
       if (L.length < T.length && (!L.length || this.beat >= T[L.length] - 2)) {
         const i = L.length, p = this.prey, at = p.pos.clone().setY(0).addScaledVector(p.vel, this.lead()).setY(0), was = end, last = i === T.length - 1; let from = end;
         if (i) { // gdzie odskoczy przed tym ciosem: raz w lewo, raz w prawo, byle w granicach areny
@@ -324,7 +336,7 @@ export class Dyrygent extends Boss {
         }
         const aim = at.clone().sub(from); if (aim.length() < .5) aim.set(Math.sin(this.angle), 0, Math.cos(this.angle));
         const dir = aim.clone().normalize(), R = ARENA_R - 2.5, b = from.dot(dir), edge = -b + Math.sqrt(Math.max(0, b * b - from.lengthSq() + R * R)), len = Math.max(1, Math.min(edge, aim.length() + (last ? 6.5 : -2.8)));
-        const l = { was, from, dir, len, cut: this.blade(from, dir, aim.length() + (last ? 7.5 : 2.2)), a: Math.atan2(dir.x, dir.z), born: this.beat, slip: last ? short ? 0 : Math.min(5, len * .35) : Math.min(1.8, len * .25) }; L.push(l); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: l.a }, T[i], i ? Math.max(this.beat, T[i - 1]) : this.beat); end = from.clone().addScaledVector(dir, len);
+        const l = { was, from, dir, len, cut: this.blade(from, dir, aim.length() + (last ? 7.5 : 2.2)), a: Math.atan2(dir.x, dir.z), born: this.beat, slip: last ? short ? 0 : Math.min(5, len * .35) : Math.min(1.8, len * .25) }; this.taniec.tor(L.length, l); L.push(l); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: l.a }, T[i], i ? Math.max(this.beat, T[i - 1]) : this.beat); end = from.clone().addScaledVector(dir, len);
       }
       const l = L[done], left = T[done] - this.beat, past = L[done - 1], slide = past ? past.slip * (1 - clamp((this.beat - T[done - 1]) / .4, 0, 1)) ** 2 : 0; // po ciosie dojeżdża jeszcze kawałek, zamiast stanąć w miejscu
       if (!l) { if (past) this.pos.copy(end).addScaledVector(past.dir, -slide); continue; }
@@ -332,7 +344,7 @@ export class Dyrygent extends Boss {
       if (left > .28) { // odskok na nowe miejsce, a potem zamach
         const gap = T[done] - (T[done - 1] ?? 0), rest = gap > 1 ? .45 : .2, k = done ? clamp((this.beat - Math.max(T[done - 1] + rest, l.born)) / (gap > 1 ? .6 : .5), 0, 1) : 1; this.rushing = k < 1; // po ciosie na chwilę zastyga, żeby było widać, jak ciął
         if (k > 0) if (k < .5) this.go('slizg', 20); else this.ready(c.a, left - .28); if (final) this.spin = k < 1 ? TAU * k * k * (3 - 2 * k) : 0; // przed ostatnim pchnięciem obraca się wokół siebie
-        this.pos.lerpVectors(l.was, l.from, k * k * (3 - 2 * k)); { const w = clamp(1 - (left - .28), 0, 1) * k; this.pos.addScaledVector(l.dir, -.8 * w * w); } if (past) this.pos.addScaledVector(past.dir, -slide); if (done && k > .4 && !woke) { woke = 1; this.echo(.3); }
+        this.pos.lerpVectors(l.was, l.from, k * k * (3 - 2 * k)); if (done && k > 0 && k < 1) ruch.dart(this, l.was, l.from, k); { const w = clamp(1 - (left - .28), 0, 1) * k; this.pos.addScaledVector(l.dir, -.8 * w * w); } if (past) this.pos.addScaledVector(past.dir, -slide); if (done && k > .4 && !woke) { woke = 1; this.echo(.3); }
       }
       else { // start tuż przed uderzeniem, tak żeby minąć gracza dokładnie na nie
         if (woke < 2) { woke = 2; this.echo(.5); play('whoosh'); }
@@ -342,7 +354,7 @@ export class Dyrygent extends Boss {
       this.pos.copy(l.from).addScaledVector(l.dir, l.len - l.slip); woke = 0; this.echo(.5); this.strike(l.cut, l.cut.reach, W, done, kind(done), final); if (this.phase > 1 && !short && !final) this.repeat(l, W, T[done], done); done++;
     }
     this.rushing = false; if (this.spent() || short) return; const b = this.beat; this.go('garda', 8);
-    const f = L.at(-1); yield* this.until(b + 1.6, (dt) => { this.face(this.toPlayer(), dt, 5); if (this.beat < b + 1) this.pos.copy(end).addScaledVector(f.dir, -f.slip * (1 - clamp((this.beat - b) / .9, 0, 1)) ** 3); }); // wyhamowanie: okazja na kontrę
+    const f = L.at(-1); yield* this.until(b + 1.6, (dt) => { this.taniec.trwa = 'seria'; this.face(this.toPlayer(), dt, 5); if (this.beat < b + 1) this.pos.copy(end).addScaledVector(f.dir, -f.slip * (1 - clamp((this.beat - b) / .9, 0, 1)) ** 3); }); // wyhamowanie: okazja na kontrę
   }
   /** Sam cios na torze l: rysunek cięcia, nuta smyczków i sprawdzenie, czy trafił. */
   strike(l, reach, W, i, kind, final, quiet = false) {
@@ -358,7 +370,7 @@ export class Dyrygent extends Boss {
   }
   updateRepeats() {
     for (const r of this.repeats) {
-      const left = r.T - this.beat, k = clamp(1 - left / .3, 0, 1); r.g.e.visible = true; r.g.e.position.copy(r.l.from).addScaledVector(r.l.dir, r.l.len * k * k).setY(this.mesh.position.y); r.g.m.opacity = .62 * (left > 0 ? 1 : Math.max(0, 1 + left * 2.5)) * this.near(r.g.e.position);
+      const left = r.T - this.beat, k = clamp(1 - left / .3, 0, 1); r.g.e.visible = true; r.g.e.position.copy(r.l.from).addScaledVector(r.l.dir, r.l.len * k * k).setY(this.mesh.position.y); this.blask(r.g, .62 * (left > 0 ? 1 : Math.max(0, 1 + left * 2.5)), .35);
       if (left <= 0 && !r.hit) { r.hit = true; this.strike(r.l.cut, r.l.cut.reach, r.W, r.i, 'pch', false, true); play('whoosh'); } if (left < -.4) { r.g.e.visible = false; r.done = true; }
     }
     this.repeats = this.repeats.filter((r) => !r.done);
@@ -389,7 +401,7 @@ export class Dyrygent extends Boss {
   }
   /** Jedna klatka wirowania po łuku l: ruch, trafienie i dźwięk na uderzenie. Zwraca, jaka część łuku jest już za nim. */
   swirl(l, D, W, i, dt) {
-    const { player, fx } = this.G, k = clamp((this.beat - l.T) / D + l.f, 0, 1); l.was ??= 0; l.woke ??= 0; this.go('piruet', 14); this.spin += dt * (k > 0 ? 24 : 11); this.rushing = k > 0 && k < 1; this.pos.copy(l.at(k)); if (k > 0 && !l.off || k >= 1 && l.off === 1) { const go = !l.off, P = l.P, u = go ? P[1].clone().sub(P[0]) : P.at(-1).clone().sub(P.at(-2)); l.off = go ? 1 : 2; this.carry(u, (go ? -1 : 1) * (P.length - 1) / D / this.q, go ? k * D : (this.beat - l.T) - (1 - l.f) * D); } if (k * 5 > l.woke) { l.woke++; this.echo(.3); if (l.woke === 1) play('whoosh'); }
+    const { player, fx } = this.G, k = clamp((this.beat - l.T) / D + l.f, 0, 1); l.was ??= 0; l.woke ??= 0; this.go('piruet', 14); { const d = Math.abs(this.beat - l.T); this.twirl = k > 0 ? 1 - smooth((d - .12) / .4) : .55 + .45 * Math.sin(this.beat * Math.PI); } /* ręce otwiera na cios, a między ciosami zbiera, żeby kręcić się szybciej */ this.spin += dt * (k > 0 ? 24 : 11); this.rushing = k > 0 && k < 1; this.pos.copy(l.at(k)); if (k > 0 && !l.off || k >= 1 && l.off === 1) { const go = !l.off, P = l.P, u = go ? P[1].clone().sub(P[0]) : P.at(-1).clone().sub(P.at(-2)); l.off = go ? 1 : 2; this.carry(u, (go ? -1 : 1) * (P.length - 1) / D / this.q, go ? k * D : (this.beat - l.T) - (1 - l.f) * D); } if (k * 5 > l.woke) { l.woke++; this.echo(.3); if (l.woke === 1) play('whoosh'); }
     for (let q = l.was; q <= k && !l.hit && k > 0; q += .02) { const c = l.at(q); for (const [P, F] of this.foes()) if (!l.hit && Math.hypot(P.x - c.x, P.z - c.z) < W / 2 - .15 && P.y < 1.25) { l.hit = true; this.hit(13, F(c), 46); } } l.was = k;
     if (this.beat >= l.T && !l.rang) { l.rang = true; play('baton'); stab(i, 1.2); fx.shake(.2); whirl(this.G, l.at(l.f), 2.9, this.angle + this.spin); } return k;
   }
@@ -399,9 +411,9 @@ export class Dyrygent extends Boss {
    */
   *piruet() {
     const W = 4.4, D = 1.45, n = this.hot ? 7 : 5, T = [Math.ceil(this.beat) + 3], L = []; for (let i = 1; i < n; i++) T.push(T.at(-1) + 2);
-    let end = this.pos.clone().setY(0), done = 0; play('draw');
+    let end = this.pos.clone().setY(0), done = 0; play('draw'); this.taniec.piruet(T);
     while (done < n) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'piruet';
       while (L.length < n && this.beat >= T[L.length] - 2.4) {
         const i = L.length, l = this.bow(end, this.foresee(T[i], pick([.5, .8, 1])), this.prey.vel, 7); l.T = T[i]; L.push(l); end = l.P.at(-1).clone(); this.mark(V(), { w: W, path: l.P, low: true }, l.T + (1 - l.f) * D, i ? Math.max(this.beat, T[i - 1] + .5) : this.beat);
       }
@@ -409,7 +421,8 @@ export class Dyrygent extends Boss {
       if (this.swirl(l, D, W, done, dt) >= 1) done++;
     }
     this.rushing = false; if (this.spent()) return;
-    const b = this.beat; yield* this.until(b + 1, (dt) => { this.spin += dt * 9 * Math.max(0, 1 - (this.beat - b)); });
+    const b = this.beat, s0 = this.spin, v0 = clamp(this.spinV, 5, 16) * this.q; let d = Math.ceil(s0 / TAU) * TAU - s0; while (d < v0 * .4) d += TAU; // hamuje jednym ruchem i staje twarzą do gracza, zamiast stanąć i dokręcać się jeszcze raz
+    yield* this.until(b + 1, (dt) => { this.taniec.trwa = 'piruet'; const k = clamp(this.beat - b, 0, 1); if (this.taniec.on) this.spin = s0 + v0 * k * (1 - k) ** 2 + d * k * k * (3 - 2 * k); else this.spin += dt * 9 * Math.max(0, 1 - (this.beat - b)); });
     this.spin = 0; yield* this.encore();
   }
 
@@ -420,11 +433,11 @@ export class Dyrygent extends Boss {
   *skok() {
     const { fx, player } = this.G, R = 4, LOCK = 2.4, rounds = this.hot ? [2, 3, 4] : [2, 3];
     for (const [w, N] of rounds.entries()) {
-      const b = Math.ceil(this.beat), T0 = b + 5; this.go('wybicie', 16); play('charge'); yield* this.until(b + 1, (dt) => this.face(this.toPlayer(), dt));
+      const b = Math.ceil(this.beat), T0 = b + 5; this.ready('wybicie', b + 1 - this.beat, 20, 12); this.taniec.skok(b, T0, N); play('charge'); yield* this.until(b + 1, (dt) => { this.taniec.trwa = 'skok'; this.face(this.toPlayer(), dt); this.ready('wybicie', b + 1 - this.beat, 20, 12); });
       play('jump'); this.echo(.5); this.rushing = true; let from = this.pos.clone(), done = 0, dived = false; const a0 = Math.random() * TAU, side = pick([-1, 1]);
       const L = Array.from({ length: N }, (_, j) => { const at = this.inside(this.prey.pos.x + Math.sin(a0 + j / N * TAU) * 12, this.prey.pos.z + Math.cos(a0 + j / N * TAU) * 12, 1.6), T = T0 + j, e = this.mark(at, { r: R }, T, T - LOCK), ray = beam(this.G, at, R, 30); this.marksB.push(ray); return { at, T, e, ray }; });
       while (done < N) {
-        const dt = yield;
+        const dt = yield; this.taniec.trwa = 'skok'; this.taniec.cel = L[done].set ? this.stand(L[done].at) : null;
         for (const [j, l] of L.entries()) {
           if (l.gone || l.set) continue;
           if (this.beat >= l.T - LOCK) { l.set = true; l.ray.lock(); play('snap'); continue; }
@@ -439,7 +452,7 @@ export class Dyrygent extends Boss {
         this.air = 0; from = this.stand(l.at); this.pos.copy(from); done++; l.gone = true; fx.remove(l.ray); this.go('wbicie', 40); this.thump(); play('thud'); play('baton'); stab(w + done, 1.2); plunge(this.G, l.at, R); fx.shake(.45);
         if (Math.hypot(player.pos.x - l.at.x, player.pos.z - l.at.z) < R - .2 && player.pos.y < 3) this.hit(14, l.at, 46);
       }
-      this.rushing = false; if (w === rounds.length - 1 && this.spent()) return; { const b = this.beat; yield* this.until(b + 1.1, (dt) => { if (this.beat < b + .35) return; this.go('garda', 7); this.face(this.toPlayer(), dt, 6); }); } // wstaje po wbiciu, zamiast w nim zastygnąć
+      this.rushing = false; if (w === rounds.length - 1 && this.spent()) return; { const b = this.beat; yield* this.until(b + 1.1, (dt) => { this.taniec.trwa = 'skok'; if (this.beat < b + .35) return; this.go('garda', 7); this.face(this.toPlayer(), dt, 6); }); } // wstaje po wbiciu, zamiast w nim zastygnąć
     }
     yield* this.encore();
   }
@@ -459,9 +472,9 @@ export class Dyrygent extends Boss {
     const T0 = Math.ceil(this.beat) + 2; let rim = null;
     for (let i = 0; i < n; i++) {
       const T = T0 + i * 2, p = this.prey, lead = this.lead() * .7, from = this.pos.clone(), to = this.inside(p.pos.x + p.vel.x * lead, p.pos.z + p.vel.z * lead, 1.6), foot = this.stand(to), b = this.beat, way = from.distanceTo(foot); let up = false, down = false;
-      this.mark(to, { r: R }, T); this.mark(to, { r: OUT, inner: R / OUT, low: true, color: [1.1, .35, 1.5] }, T + 1, T); this.go('wybicie', 24);
+      this.mark(to, { r: R }, T); this.mark(to, { r: OUT, inner: R / OUT, low: true, color: [1.1, .35, 1.5] }, T + 1, T); this.go('wybicie', 24); this.taniec.bebny(T, i, i === n - 1); this.taniec.cel = foot;
       yield* this.until(T, (dt) => {
-        if (rim && this.beat >= rim.T) { this.rebound(rim, R, OUT); rim = null; }
+        this.taniec.trwa = 'bebny'; if (rim && this.beat >= rim.T) { this.rebound(rim, R, OUT); rim = null; }
         const k = clamp((this.beat - b - .3) / (T - b - .3), 0, 1); this.face(this.toPlayer(), dt, 8); if (!k) return;
         if (!up) { up = true; play('jump'); this.echo(.45); }
         this.rushing = true; this.air = (5 + way * .25) * 4 * k * (1 - k) * (1 + .35 * k); this.pos.lerpVectors(from, foot, k); this.spin = way > 9 ? TAU * k : 0; this.go(k > .8 ? 'werbel' : 'lot', k > .8 ? 28 : 15); if (k > .8 && !down) { down = true; this.echo(.3); }
@@ -471,7 +484,7 @@ export class Dyrygent extends Boss {
       drum(this.G, to, R); play('boom'); play('thud'); stab(i % 2 ? 2 : 0, 1.2); fx.shake(.45);
       if (Math.hypot(player.pos.x - to.x, player.pos.z - to.z) < R - .2 && player.pos.y < 3) this.hit(14, to, 46);
     }
-    yield* this.until(rim.T, (dt) => this.face(this.toPlayer(), dt, 6)); this.rebound(rim, R, OUT); this.section = null; if (this.spent()) return; yield* this.encore();
+    yield* this.until(rim.T, (dt) => { this.taniec.trwa = 'bebny'; this.face(this.toPlayer(), dt, 6); }); this.rebound(rim, R, OUT); this.section = null; if (this.spent()) return; yield* this.encore();
   }
   /** Membrana oddaje uderzenie dookoła koła; nisko, więc wystarczy podskoczyć. */
   rebound({ at }, R, OUT) {
@@ -486,9 +499,9 @@ export class Dyrygent extends Boss {
   *smyczki() {
     const n = this.hot ? 11 : 8, W = 2.6, R = ARENA_R - 1.5, RUN = .8, L = []; this.section = 'cello';
     const out = this.pos.lengthSq() > 1 ? this.pos.clone().setY(0) : V(Math.sin(this.angle), 0, Math.cos(this.angle)); let at = out.setLength(R); yield* this.hop(at);
-    const T0 = Math.ceil(this.beat) + 3; let done = 0, woke = 0, way = null; const meet = (l) => l.from.clone().addScaledVector(l.dir, l.len * l.f);
+    const T0 = Math.ceil(this.beat) + 3; this.taniec.smyczki(T0, n, RUN); let done = 0, woke = 0, way = null; const meet = (l) => l.from.clone().addScaledVector(l.dir, l.len * l.f);
     while (done < n || this.beat < T0 + n - 1 + RUN) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'smyczki';
       while (L.length < n && this.beat >= T0 + L.length - 2.6) {
         const i = L.length, p = this.prey, aim = p.pos.clone().setY(0).addScaledVector(p.vel, this.lead()), d = aim.clone().sub(at); if (d.length() < 3) d.copy(at).negate(); d.normalize();
         const len = Math.max(6, -2 * at.dot(d)), f = clamp(aim.distanceTo(at) / len, .15, .85), l = { from: at, dir: d, len, a: Math.atan2(d.x, d.z), T: T0 + i, f, cut: this.blade(at, d, len + 9) }; L.push(l); at = at.clone().addScaledVector(d, len); // cięciwa koła: zawsze kończy się na krawędzi
@@ -502,7 +515,7 @@ export class Dyrygent extends Boss {
       }
       this.rushing = true; const first = L[0], t = this.beat - (done ? L[done - 1].T : first.T - RUN), last = done === n, e = done ? last ? 1 - (1 - clamp(t / RUN, 0, 1)) ** 2 : clamp(t, 0, 1) : clamp(t / RUN, 0, 1) ** 2;
       if (!done) { this.pos.copy(first.from).lerp(meet(first), e); this.face(first.a, dt, 14); } else { const q = way(e); this.pos.copy(q.p).clampLength(0, ARENA_R - 1); this.face(q.a, dt, 30); }
-      if (e <= 0 || !last && done && this.pos.length() > R - 5) this.go(done % 2 ? 'bekhendA' : 'zamach', 20); else this.go('pchniecie', 28); // na łuku bierze zamach
+      if (e <= 0) this.ready('zamach', first.T - RUN - this.beat, 20); else if (!last && done && this.pos.length() > R - 5) this.go(done % 2 ? 'bekhendA' : 'zamach', 20); else if (done ? e < .3 || e > .8 || last : t > RUN - .3) this.go('pchniecie', 28); else this.sprint((done || first.T % 2) + e * (done ? 1 : 1.5)); // na łuku bierze zamach, w wykrok wchodzi przy ciosie, a między nimi biegnie
       if (e * 4 >= woke && e > 0) { woke++; this.echo(.45); if (woke === 3 || !done && woke === 1) play('whoosh'); }
     }
     this.rushing = false; this.section = null; if (this.spent()) return; yield* this.hop(); const b = this.beat; yield* this.until(b + 1.2, (dt) => this.face(this.toPlayer(), dt, 6));
@@ -514,22 +527,22 @@ export class Dyrygent extends Boss {
    * wyskakuje ze śladu i szarżuje na wprost (później dwa). Odbity głos milknie na chwilę.
    */
   *chor() {
-    this.section = 'chor'; yield* this.hop(); const W = 3.2, EVERY = 3, n = this.hot ? 8 : 6, T0 = Math.ceil(this.beat) + 3, L = []; let done = 0, was = this.pos.clone();
+    this.section = 'chor'; yield* this.hop(); const W = 3.2, EVERY = 3, n = this.hot ? 8 : 6, T0 = Math.ceil(this.beat) + 3, L = []; let done = 0, was = this.pos.clone(); this.taniec.chor(T0, n, EVERY);
     const { x, z } = this.G.player.pos; this.voices = { b0: this.beat, path: [{ b: this.beat, x, z }], list: [3, 5, 7].map((d, j) => ({ d, g: this.ghostsB[j], off: 0, a: 0 })) };
     while (done < n) {
-      const dt = yield; this.followers();
+      const dt = yield; this.taniec.trwa = 'seria'; this.followers();
       if (L.length < n && this.beat >= T0 + L.length * EVERY - 2.2) {
         const i = L.length, T = T0 + i * EVERY, v = this.prey.vel, at = this.foresee(T, pick([.6, .85, 1])), h = Math.hypot(v.x, v.z) > 3 ? Math.atan2(v.x, v.z) : Math.random() * TAU, a = h + pick([-1, 1]) * (.2 + Math.random() * .7);
         let from = this.inside(at.x + Math.sin(a) * 9.5, at.z + Math.cos(a) * 9.5); if (from.distanceTo(at) < 5) from = this.inside(at.x - Math.sin(a) * 9.5, at.z - Math.cos(a) * 9.5); const d = at.clone().sub(from), far = d.length(); d.normalize();
-        const q = from.dot(d), edge = -q + Math.sqrt(Math.max(0, q * q - from.lengthSq() + (ARENA_R - 2.5) ** 2)), l = { from, dir: d, len: Math.max(.5, Math.min(edge, far + 5)), a: Math.atan2(d.x, d.z), T, b: this.beat, cut: this.blade(from, d, far + 5.8) }; L.push(l); was = this.pos.clone(); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: l.a }, T); sing(i, 1 + Math.min(3, i)); play('draw'); for (const q of this.players) if (q.kind === 'chor') q.hit = 1;
+        const q = from.dot(d), edge = -q + Math.sqrt(Math.max(0, q * q - from.lengthSq() + (ARENA_R - 2.5) ** 2)), l = { from, dir: d, len: Math.max(.5, Math.min(edge, far + 5)), a: Math.atan2(d.x, d.z), T, b: this.beat, cut: this.blade(from, d, far + 5.8) }; L.push(l); was = this.pos.clone(); this.taniec.tor(i, { ...l, was, born: this.beat }, 'chor'); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: l.a }, T); sing(i, 1 + Math.min(3, i)); play('draw'); for (const q of this.players) if (q.kind === 'chor') q.hit = 1;
       }
       const q = L.at(-1); if (q && L.length > 1 && L.length < n && this.beat >= q.T - 1) { const most = L.length > 3 ? 2 : 1; q.calls ??= 0; if (q.calls < most && this.beat >= q.T - 1 + q.calls * .5) this.leap(q.T + 1 + q.calls++ * .5); }
       const l = L[done]; if (!l) { this.face(this.toPlayer(), dt, 8); continue; }
       const s = clamp((this.beat - l.b) / 1, 0, 1), k = clamp(1 - (l.T - this.beat) / .3, 0, 1), c = CUTS[['pch', 'sko', 'bek'][done % 3]]; this.face(l.a, dt, 24); this.rushing = s < 1 || k > 0; if (k > 0) this.go(c.b, 25); else if (s < .5) this.go('slizg', 20); else this.ready(c.a, l.T - .3 - this.beat);
-      if (k > 0) this.pos.copy(l.from).addScaledVector(l.dir, l.len * k * k); else this.pos.lerpVectors(was, l.from, s * s * (3 - 2 * s));
+      if (k > 0) this.pos.copy(l.from).addScaledVector(l.dir, l.len * k * k); else { this.pos.lerpVectors(was, l.from, s * s * (3 - 2 * s)); if (s < 1) ruch.dart(this, was, l.from, s); }
       if (this.beat >= l.T) { this.echo(.4); this.strike(l.cut, l.cut.reach, W, done, ['pch', 'sko', 'bek'][done % 3], done === n - 1); this.carry(l.dir, 24, this.beat - l.T); done++; this.rushing = false; }
     }
-    this.silenceVoices(); this.section = null; if (this.spent()) return; const b = this.beat; this.go('garda', 8); yield* this.until(b + 1.8, (dt) => this.face(this.toPlayer(), dt, 6));
+    this.silenceVoices(); this.section = null; if (this.spent()) return; const b = this.beat; this.go('garda', 8); yield* this.until(b + 1.8, (dt) => { if (this.beat < b + 1.6) this.taniec.trwa = 'seria'; this.face(this.toPlayer(), dt, 6); });
   }
   /** Gdzie gracz był w chwili b. */
   wasAt(b) { const P = this.voices.path; if (b <= P[0].b) return P[0]; let lo = 0, hi = P.length - 1; if (b >= P[hi].b) return P[hi]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].b <= b) lo = m; else hi = m; } const p = P[lo], q = P[hi], k = (b - p.b) / (q.b - p.b || 1); return { x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k) }; }
@@ -548,10 +561,10 @@ export class Dyrygent extends Boss {
       const wait = this.beat - A.b0 - v.d, g = v.g.e, b = this.voiceBeat(v), at = this.wasAt(b), to = this.wasAt(b + .4); if (wait < -2) { g.visible = false; continue; } old = Math.min(old, b);
       if (Math.hypot(to.x - at.x, to.z - at.z) > .2) v.a += wrap(Math.atan2(to.x - at.x, to.z - at.z) - v.a) * .35;
       if (v.leap) { // szarża poza śladem
-        const l = v.leap, left = l.T - this.beat, k = clamp(1 - left / .35, 0, 1); g.visible = true; this.mirror(v.g); g.position.copy(l.from).addScaledVector(l.dir, l.len * k * k).setY(this.mesh.position.y); v.a = l.a; g.rotation.set(0, l.a, 0); v.g.m.opacity = .85 * this.near(g.position);
+        const l = v.leap, left = l.T - this.beat, k = clamp(1 - left / .35, 0, 1); g.visible = true; this.mirror(v.g); g.position.copy(l.from).addScaledVector(l.dir, l.len * k * k).setY(this.mesh.position.y); v.a = l.a; g.rotation.set(0, l.a, 0); this.blask(v.g, .85, .35);
         if (left <= 0) { this.strike(l.cut, l.cut.reach, 2.6, 1, 'pch', false, true); play('whoosh'); v.leap = null; v.off = this.beat + 1.5; } continue;
       }
-      const on = this.beat > v.off; g.visible = true; this.mirror(v.g); g.position.set(at.x, this.mesh.position.y, at.z); g.rotation.set(0, v.a, 0); v.g.m.opacity = (on ? .66 : .16) * clamp((wait + 2) / 1.2, 0, 1) * this.near(g.position);
+      const on = this.beat > v.off; g.visible = true; this.mirror(v.g); g.position.set(at.x, this.mesh.position.y, at.z); g.rotation.set(0, v.a, 0); this.blask(v.g, (on ? .66 : .16) * clamp((wait + 2) / 1.2, 0, 1), .35);
       if (wait < 0 || !on || Math.hypot(p.x - at.x, p.z - at.z) > 1.35 || p.y > 3) continue;
       const r = player.hurt(10, V(at.x, 0, at.z), 30); if (!r) continue; v.off = this.beat + (r === 'parry' ? 4 : 2); this.duel(r);
     }
@@ -566,13 +579,13 @@ export class Dyrygent extends Boss {
    */
   *natarcie() {
     const n = this.hot ? 12 : 9, W = 3.8, STEP = [1, 1, .5, .5, 1], order = ['sko', 'bek', 'sko', 'gora', 'bek'], T = [Math.ceil(this.beat) + 2], L = []; for (let i = 1; i < n; i++) T.push(T.at(-1) + (i === n - 1 ? 2 : STEP[(i - 1) % 5]));
-    let done = 0, end = this.pos.clone(), woke = 0; play('draw');
+    let done = 0, end = this.pos.clone(), woke = 0; play('draw'); this.taniec.seria(T, (i) => (i === n - 1 ? 'pch' : order[i % 5]));
     while (done < n) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'seria';
       while (L.length < n && (!L.length || this.beat >= T[L.length] - 2)) {
         const i = L.length, last = i === n - 1, p = this.prey, aim = (Math.hypot(p.vel.x, p.vel.z) > 5 ? this.foresee(T[i], pick([.8, 1, 1])) : p.pos.clone().setY(0).addScaledVector(p.vel, this.lead())).sub(end), prev = L[i - 1]; let a = aim.lengthSq() > .3 ? Math.atan2(aim.x, aim.z) : this.angle; if (prev) a = prev.a + clamp(wrap(a - prev.a), -1.7, 1.7);
         const dir = V(Math.sin(a), 0, Math.cos(a)), R = ARENA_R - 2.5, q = end.dot(dir), edge = -q + Math.sqrt(Math.max(0, q * q - end.lengthSq() + R * R)), len = clamp(aim.length() + (last ? 8 : -2.6), 1, Math.max(1, Math.min(edge, last ? 22 : 10))), l = { from: end.clone(), dir, len, a, cut: this.blade(end, dir, last ? Math.min(aim.length() + 9, 23) : Math.max(len, Math.min(aim.length() - 2.6, 10)) + 4.2) };
-        L.push(l); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: a }, T[i], i ? Math.max(this.beat, T[i - 1]) : this.beat); end = this.inside(end.x + dir.x * len, end.z + dir.z * len, 2.4);
+        this.taniec.tor(i, l, 'natarcie'); L.push(l); this.mark(l.cut.from, { w: W, len: l.cut.reach, angle: a }, T[i], i ? Math.max(this.beat, T[i - 1]) : this.beat); end = this.inside(end.x + dir.x * len, end.z + dir.z * len, 2.4);
       }
       const l = L[done], left = T[done] - this.beat, last = done === n - 1, c = last ? CUTS.pch : CUTS[order[done % 5]], go = last ? .3 : .34; this.face(l.a, dt, 22);
       if (left > go) { if (left < .85 || !done) this.ready(c.a, left - go); if (last) this.spin = TAU * clamp((2 - left) / 1.4, 0, 1) ** 2; this.rushing = false; }
@@ -580,7 +593,7 @@ export class Dyrygent extends Boss {
       if (left > 0) continue;
       this.pos.copy(l.from).addScaledVector(l.dir, l.len); woke = 0; this.strike(l.cut, l.cut.reach, W, done, last ? 'pch' : order[done % 5], last); this.carry(l.dir, last ? 40 : 24, this.beat - T[done]); play('thud'); for (const q of this.players) if (q.kind === 'beben') q.hit = 1; done++;
     }
-    this.rushing = false; if (this.spent()) return; const b = this.beat; this.go('garda', 8); yield* this.until(b + 2.2, (dt) => this.face(this.toPlayer(), dt, 5));
+    this.rushing = false; if (this.spent()) return; const b = this.beat; this.go('garda', 8); yield* this.until(b + 2.2, (dt) => { if (this.beat < b + 1.6) this.taniec.trwa = 'seria'; this.face(this.toPlayer(), dt, 5); });
   }
 
   /**
@@ -590,10 +603,10 @@ export class Dyrygent extends Boss {
   *szereg() {
     const n = this.hot ? 5 : 4, STEPS = 5, EVERY = 6, HALF = 3.7, GAP = 4.4, LANE = 4, RUN = 2.2, R = ARENA_R, rows = []; this.section = 'beben';
     const out = this.pos.lengthSq() > 1 ? this.pos.clone().setY(0) : V(Math.sin(this.angle), 0, Math.cos(this.angle)); let dir = out.clone().normalize().negate(); yield* this.hop(out.setLength(R - 3));
-    const T0 = Math.ceil(this.beat) + 4; let led = 0, from = this.pos.clone(), since = this.beat;
+    const T0 = Math.ceil(this.beat) + 4; let led = 0, from = this.pos.clone(), since = this.beat; this.taniec.szereg(T0, n, EVERY, RUN);
     const front = (r) => { const u = clamp(this.beat - r.T + 1, 0, STEPS), k = clamp((u % 1 - .5) / .5, 0, 1); return Math.min(1, (Math.floor(u) + k * k * (3 - 2 * k)) / STEPS); };
     while (led < n) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'szereg';
       if (rows.length < n && this.beat >= T0 + rows.length * EVERY - 4) {
         const i = rows.length; if (i) dir = dir.clone().negate().applyAxisAngle(UP, (Math.random() - .5) * .9);
         const side = V(dir.z, 0, -dir.x), at = this.prey.pos.dot(side), off = 5 + Math.random() * 4.5; let s = pick([-1, 1]); if (Math.abs(at + s * off) > R - 9) s = -Math.sign(at); // luka jest zawsze trochę obok gracza
@@ -616,12 +629,12 @@ export class Dyrygent extends Boss {
       this.army.show();
       const r = rows[led]; if (!r) continue; // on: staje za luką, a potem wpada w nią za szeregiem
       this.face(r.a, dt, 16); const k = clamp((this.beat - r.T - RUN) / 3.2, 0, 1), s = clamp((this.beat - Math.max(since, r.born)) / 1.6, 0, 1); this.rushing = s < 1 || k > 0;
-      if (k <= 0) { this.pos.lerpVectors(from, r.from, s * s * (3 - 2 * s)); if (s < .8) this.go('slizg', 16); else this.ready('zamach', r.T + RUN - this.beat, 20); continue; }
-      if (!r.gone) { r.gone = true; play('lunge'); thrust(this.G, r.from, r.dir, r.len, 1.7); } this.go('pchniecie', 28); this.pos.copy(r.from).addScaledVector(r.dir, r.len * k); if (k * 6 > (r.eb ?? 0)) { r.eb = (r.eb ?? 0) + 1; this.echo(.35); }
+      if (k <= 0) { this.pos.lerpVectors(from, r.from, s * s * (3 - 2 * s)); if (s < 1) ruch.dart(this, from, r.from, s); if (s < .8) this.go('slizg', 16); else this.ready('zamach', r.T + RUN - this.beat, 20); continue; }
+      if (!r.gone) { r.gone = true; play('lunge'); thrust(this.G, r.from, r.dir, r.len, 1.7); } this.pos.copy(r.from).addScaledVector(r.dir, r.len * k); { const near = p.pos.clone().sub(this.pos).dot(r.dir); if (near > -5 && near < 11 || k > .93) this.go('pchniecie', 28); else this.sprint(led + k * 3); } /* biegnie trzema susami, a w wykrok wchodzi, gdy mija gracza */ if (k * 6 > (r.eb ?? 0)) { r.eb = (r.eb ?? 0) + 1; this.echo(.35); }
       const along = p.pos.clone().sub(r.edge).dot(r.dir), off = Math.abs(p.pos.dot(r.side) - r.c); if (!r.stung && along > r.run * r.all - 1 && along < k * r.all + 1 && off < LANE / 2 - .15 && p.pos.y < 3) { r.stung = true; play('baton'); this.hit(14, p.pos.clone().addScaledVector(r.dir, -2), 46); }
       if (!r.off) { r.off = true; this.carry(r.dir, -r.len / 3.2 / this.q, k * 3.2); } r.run = k; if (k >= 1) { this.carry(r.dir, r.len / 3.2 / this.q, this.beat - r.T - RUN - 3.2); led++; from = this.pos.clone(); since = this.beat; }
     }
-    this.army.clear(); this.air = 0; this.rushing = false; this.section = null; if (this.spent()) return; this.go('garda', 9); const b = this.beat; yield* this.until(b + 1.8, (dt) => this.face(this.toPlayer(), dt, 6));
+    this.army.clear(); this.air = 0; this.rushing = false; this.section = null; if (this.spent()) return; this.go('garda', 9); const b = this.beat; yield* this.until(b + 1.8, (dt) => { if (this.beat < b + 1.4) this.taniec.trwa = 'szereg'; this.face(this.toPlayer(), dt, 6); });
   }
 
   // ---------- akt trzeci: solo
@@ -636,13 +649,13 @@ export class Dyrygent extends Boss {
    */
   *szal(score = null) { // score: gotowe uderzenia z wielkiego finału, bez wstępu i zadyszki
     const W = 3.2, V0 = .42, LONG = .68, AHEAD = 2.4, gaps = this.duo.on ? [1, 1, 2, .75, .75, .75, 1.75, .75, .75, .75] : this.hot ? [1.5, 1.5, 1, 1, 1, .75, .75, .75, .75, .75, .75, 2] : [2, 1.5, 1.5, 1, 1, 1, .75, .75, .75, 2], T = score ?? [Math.ceil(this.beat) + 3], L = []; if (!score) for (const g of gaps) T.push(T.at(-1) + g);
-    let end = this.pos.clone().setY(0), done = 0, woke = 0, swapped = false, turn = null; play('draw'); if (!score) this.duo.book(T[0] + 3, T[0] + 7, T[0] + 11); // z cieniem jest krótsze i zostawia mu ostatnie uderzenie każdego taktu
+    let end = this.pos.clone().setY(0), done = 0, woke = 0, swapped = false, turn = null; play('draw'); this.taniec.presto(T); if (!score) this.duo.book(T[0] + 3, T[0] + 7, T[0] + 11); // z cieniem jest krótsze i zostawia mu ostatnie uderzenie każdego taktu
     // Każdy przelot rozpędza się i hamuje, a gracza mija dokładnie na uderzenie, z tą samą prędkością co zawsze. Przy szybkich zwrotach skraca się tak, żeby dwa przeloty na siebie nie zaszły.
     const fit = (i) => (i < 0 || !L[i + 1] ? 1 : Math.min(1, (T[i + 1] - T[i] - .06) / ((1 - L[i].f + L[i + 1].f) * LONG))), span = (i) => LONG * Math.min(fit(i - 1), fit(i)), begins = (i) => T[i] - L[i].f * span(i);
     const glide = (i) => { const D = span(i), f = L[i].f, u = (this.beat - T[i]) / D, p = Math.max(1, D / V0); return u <= -f ? 0 : u >= 1 - f ? 1 : u < 0 ? f * (1 + u / f) ** p : 1 - (1 - f) * (1 - u / (1 - f)) ** p; };
     const pivot = (i, from) => { if (turn?.i !== i) turn = { i, a: this.angle, b: from, e: Math.max(from + .3, begins(i) + L[i].f * span(i) * .5) }; const k = clamp((this.beat - turn.b) / (turn.e - turn.b), 0, 1); this.angle = turn.a + wrap(L[i].a - turn.a) * k * k * (3 - 2 * k); }; // obraca się już w poślizgu, na końcu poprzedniego przelotu
     while (done < T.length) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'presto';
       if (this.swapDue()) { for (const q of L.slice(done)) this.flipLane(q); end = M(end); if (turn) turn.a += Math.PI; } // w połowie serii zamienia się z cieniem
       while (L.length < T.length && this.beat >= T[L.length] - AHEAD) {
         const i = L.length, aim = this.tw(this.ahead(T[i], this.duo.on ? i % 2 : i % 3 === 1), i % 2).setY(0), d = aim.clone().sub(end); if (d.length() < 2.5) d.copy(end).negate(); if (d.lengthSq() < .1) d.set(0, 0, 1); d.normalize();
@@ -656,7 +669,7 @@ export class Dyrygent extends Boss {
       if (!l.hit && this.beat >= T[done]) { l.hit = true; this.strike(l.cut, l.cut.reach, W, done, last ? 'pch' : ['sko', 'bek', 'gora'][done % 3], last); }
       if (k >= 1 && l.hit) { woke = 0; done++; if (!swapped && done >= 2 && done < T.length - 1 && Math.random() < .4 && this.planSwap((T[done - 1] + T[done]) / 2)) swapped = true; }
     }
-    this.rushing = false; if (score || this.spent()) return; this.go('garda', 7); const b = this.beat; yield* this.until(this.duo.on ? Math.max(b + .6, T[0] + 11.1) : b + 1.4, (dt) => this.face(this.toPlayer(), dt, 4)); // krótka zadyszka; z cieniem czeka na jego ostatni cios
+    this.rushing = false; if (score || this.spent()) return; this.go('garda', 7); const b = this.beat; yield* this.until(this.duo.on ? Math.max(b + .6, T[0] + 11.1) : b + 1.4, (dt) => { if (this.beat < T.at(-1) + 1.5) this.taniec.trwa = 'presto'; this.face(this.toPlayer(), dt, 4); }); // krótka zadyszka; z cieniem czeka na jego ostatni cios
   }
 
   /** Figura z cięć przez całą arenę. Losuje tak długo, aż niedaleko gracza zostanie wolne pole. */
@@ -694,26 +707,26 @@ export class Dyrygent extends Boss {
     yield* this.hop(this.aside());
     let T = Math.ceil(this.beat) + 4, L = this.figure(this.hot ? 7 : 6, W); for (const l of L) this.mark(l.from, { w: W, len: l.len, angle: l.a }, T); play('draw'); play('charge'); this.duo.book(T + 1, T + 5, T + 9);
     for (let r = 0; r < n; r++) { // figury idą łańcuchem: w chwili cięcia na podłodze leży już następna, więc trzeba od razu biec do nowego wolnego pola
-      this.held = true; this.go('goraA', 9); yield* this.until(T - .5, (dt) => this.face(this.toPlayer(), dt, 3)); this.held = false;
-      const swap = r < n - 1 && Math.random() < .5, LAST = swap ? 1.25 : 1.75, way = this.route(L, swap), from = this.pos.clone().setY(0), { p: gate, a: aim } = way(0); this.rushing = true; this.echo(.4); // na przedtakcie wpada na początek pierwszego toru
-      yield* this.until(T, (dt) => { const k = clamp(1 - (T - this.beat) / .5, 0, 1); this.pos.lerpVectors(from, gate, k * k * (3 - 2 * k)); this.face(aim, dt, 14); });
+      this.taniec.fermata(T, !r); this.ready('goraA', T - .5 - this.beat, 24, 9); yield* this.until(T - .5, (dt) => { this.taniec.trwa = 'fermata'; this.face(this.toPlayer(), dt, 3); this.ready('goraA', T - .5 - this.beat, 24, 9); });
+      const swap = r < n - 1 && Math.random() < .5, LAST = swap ? 1.25 : 1.75, way = this.route(L, swap), from = this.pos.clone().setY(0), { p: gate, a: aim } = way(0); this.taniec.pusc(T, LAST, r < n - 1 ? T + GAP : null); this.rushing = true; this.echo(.4); // na przedtakcie wpada na początek pierwszego toru
+      yield* this.until(T, (dt) => { this.taniec.trwa = 'fermata'; const k = clamp(1 - (T - this.beat) / .5, 0, 1); this.pos.lerpVectors(from, gate, k * k * (3 - 2 * k)); this.face(aim, dt, 14); });
       play('baton'); play('sever'); play('lunge'); fx.shake(.8); this.G.hitstop(.06); for (const [i, l] of L.entries()) { thrust(this.G, l.from, l.dir, l.len, 1.2 + i * .35); if (i < 3) stab(i * 2, 1.2); }
       for (const [P, F] of this.foes()) { const hit = L.find((l) => this.within(l, P.x, P.z, W / 2 - .15)); if (hit && P.y < 3.4) { this.hit(16, F(P.clone().addScaledVector(hit.dir, -2)), 46); break; } }
       const T0 = T; if (r < n - 1) { T = T0 + GAP; L = this.figure(this.hot ? 7 : 6, W); for (const l of L) this.mark(l.from, { w: W, len: l.len, angle: l.a }, T); play('draw'); }
-      let seen = -1; yield* this.until(T0 + LAST, (dt) => { const q = clamp((this.beat - T0) / LAST, 0, 1), e = 1 - Math.max(0, 1 - 1.1 * q * q / (q + .1)) ** 1.5, t = way(e); this.pos.copy(t.p).clampLength(0, ARENA_R - 1.5); this.face(t.a, dt, 26); this.go(q < .75 ? 'pchniecie' : 'garda', q < .75 ? 34 : 10); if (Math.floor(e * 9) !== seen) { seen = Math.floor(e * 9); this.echo(.5); } }); // jeden ciągły przelot przez figurę
+      let seen = -1; yield* this.until(T0 + LAST, (dt) => { this.taniec.trwa = 'fermata'; const q = clamp((this.beat - T0) / LAST, 0, 1), e = 1 - Math.max(0, 1 - 1.1 * q * q / (q + .1)) ** 1.5, t = way(e); this.pos.copy(t.p).clampLength(0, ARENA_R - 1.5); this.face(t.a, dt, 26); if (q < .28) this.go('pchniecie', 34); else if (q < .8) this.sprint(q * LAST * 2.2); else this.go('garda', 10); if (Math.floor(e * 9) !== seen) { seen = Math.floor(e * 9); this.echo(.5); } }); // jeden ciągły przelot przez figurę
       this.rushing = false; this.pos.clampLength(0, ARENA_R - 3); this.go('garda', 12);
-      if (swap && this.planSwap(this.beat + .7)) { yield* this.until(this.beat + .7, (dt) => this.face(this.toPlayer(), dt, 6)); if (this.swapDue()) for (const l of L) this.flipLane(l); } // między figurami zamienia się z cieniem
+      if (swap && this.planSwap(this.beat + .7)) { yield* this.until(this.beat + .7, (dt) => { this.taniec.trwa = 'fermata'; this.face(this.toPlayer(), dt, 6); }); if (this.swapDue()) for (const l of L) this.flipLane(l); } // między figurami zamienia się z cieniem
     }
-    if (this.spent()) return; const b = this.beat; this.go('garda', 7); yield* this.until(b + (duet ? .6 : 1.4), (dt) => this.face(this.toPlayer(), dt, 4));
+    if (this.spent()) return; const b = this.beat; this.go('garda', 7); yield* this.until(b + (duet ? .6 : 1.4), (dt) => { if (this.beat < b + 1) this.taniec.trwa = 'fermata'; this.face(this.toPlayer(), dt, 4); });
   }
 
   /** Wahadło: spod stropu spada waga wielkiego metronomu, a on na niej jeździ. Buja się od krawędzi do krawędzi i za każdym razem celuje w gracza. */
   *wahadlo() {
     const { fx, player } = this.G, duet = this.duo.on, W = Pendulum.W, EVERY = this.hot ? 1.5 : 2, n = duet ? 4 : this.hot ? 9 : 6, R = ARENA_R + 3, G = this.giant, L = []; let at = (this.pos.lengthSq() > 4 ? this.pos.clone().setY(0) : V(Math.sin(this.angle), 0, Math.cos(this.angle))).setLength(R);
-    yield* this.hop(at.clone().setLength(ARENA_R - 3)); this.go('wybicie', 18); const T0 = Math.ceil(this.beat) + (duet ? 4 : 3), b0 = this.beat, start = this.pos.clone(); play('charge'); this.duo.book(T0 - 1, T0 + 3, T0 + 7); let done = 0; // cień bije, gdy waga jest przy krawędzi
+    yield* this.hop(at.clone().setLength(ARENA_R - 3)); this.go('wybicie', 18); const T0 = Math.ceil(this.beat) + (duet ? 4 : 3), b0 = this.beat, start = this.pos.clone(); this.taniec.wahadlo(b0 + .45 * (T0 - b0), T0, n, EVERY); play('charge'); this.duo.book(T0 - 1, T0 + 3, T0 + 7); let done = 0; // cień bije, gdy waga jest przy krawędzi
     const perch = (p, y) => { this.pos.set(p.x, 0, p.z); this.air = y + Pendulum.TOP; };
     while (done < n) {
-      const dt = yield;
+      const dt = yield; this.taniec.trwa = 'wahadlo';
       if (this.swapDue()) { for (const q of L.slice(done)) this.flipLane(q); at = M(at); } // na końcu wahnięcia zamienia się z cieniem i obie wagi lecą dalej z odwrotnych stron
       while (L.length < n && this.beat >= T0 + L.length * EVERY + EVERY / 2 - 3) {
         const i = L.length, t0 = T0 + i * EVERY, on = i % 4 === 1 || i % 4 === 2, lane = (t) => { const d = this.tw(this.ahead(t, on), i % 2).setY(0).sub(at), l = this.chord(at, Math.atan2(d.x, d.z), R); l.near = clamp(d.dot(l.dir) / l.len, 0, 1); return l; };
@@ -723,17 +736,17 @@ export class Dyrygent extends Boss {
       }
       if (this.beat < T0) { // waga zjeżdża z góry, a on na nią wskakuje
         const k = clamp((this.beat - b0) / (T0 - b0), 0, 1), a = L[0]?.from ?? at, y = 40 * (1 - Math.min(1, k * 1.5)) ** 2 + 4; G.put(a, y, L[0]?.a ?? this.angle, this.G.camera); this.face(this.toPlayer(), dt, 8);
-        const j = clamp((k - .45) / .5, 0, 1); if (j > 0) { this.rushing = true; this.go('lot', 16); perch(start.clone().lerp(a, j), 0); this.air = (y + Pendulum.TOP) * j + Math.sin(j * Math.PI) * 4; } continue;
+        const j = clamp((k - .45) / .5, 0, 1); if (j > 0) { this.rushing = true; this.go('lot', 16); perch(start.clone().lerp(a, j), 0); this.air = (y + Pendulum.TOP) * j + Math.sin(j * Math.PI) * 4; if (j > .8) this.go('jazda', 12); if (j > .35) ruch.hang(this, G, L[0]?.dir ?? a.clone().normalize().negate(), 0); } continue;
       }
       const l = L[done], u = (this.beat - l.t0) / EVERY, k = l.k = (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2, p = l.from.clone().addScaledVector(l.dir, l.len * k), y = Math.max(0, p.length() - ARENA_R + 1.5) * .9;
-      G.put(p, y, l.a, this.G.camera); perch(p, y); this.rushing = true; this.face(this.toPlayer(), dt, 10); this.go('garda', 12);
+      G.put(p, y, l.a, this.G.camera); perch(p, y); this.rushing = true; this.face(this.toPlayer(), dt, 10); this.go('jazda', 11); ruch.hang(this, G, l.dir, u);
       if (u > .5 && !l.mid) { l.mid = true; play('whoosh'); play('thud'); stab(done % 2 ? 1 : 4, 1.2); fx.shake(.3); }
       for (const [q, F] of this.foes()) { const along = (q.x - l.from.x) * l.dir.x + (q.z - l.from.z) * l.dir.z; if (!l.hit && along > l.was * l.len - 1 && along < k * l.len + 1 && this.within(l, q.x, q.z, W / 2 - .15) && q.y < 4.5 && u < 1) { l.hit = true; this.hit(16, F(q.clone().addScaledVector(l.dir, -2)), 46); } } l.was = k;
       if (Math.floor(u * 6) !== l.e) { l.e = Math.floor(u * 6); this.echo(.3); } if (!l.plan && u > 0) { l.plan = true; if (done && done < n - 1 && Math.random() < .3) this.planSwap(l.t0 + EVERY); } if (u >= 1) done++;
     }
-    const from = this.pos.clone(), to = from.clone().setLength(ARENA_R - 9), h = this.air, b = this.beat; this.go('wybicie', 20); // zeskakuje, a waga wraca pod strop
-    yield* this.until(b + 1.5, (dt) => { const k = clamp((this.beat - b) / 1.2, 0, 1); G.put(from, 3 + 45 * k * k, this.angle, this.G.camera); this.pos.lerpVectors(from, to, k); this.air = h * (1 - k * k) + Math.sin(k * Math.PI) * 2; this.face(this.toPlayer(), dt, 8); this.go(k > .85 ? 'wbicie' : 'lot', 20); });
-    G.hide(); this.air = 0; this.rushing = false; play('thud'); fx.shake(.3); if (this.spent()) return; const c = this.beat; yield* this.until(c + (duet ? 1 : 1.6), (dt) => { if (this.beat > c + .6) this.go('garda', 8); this.face(this.toPlayer(), dt, 4); });
+    const from = this.pos.clone(), to = from.clone().setLength(ARENA_R - 9), h = this.air, b = this.beat; this.go('wybicie', 20); this.taniec.zeskok(b + 1.2); // zeskakuje, a waga wraca pod strop
+    yield* this.until(b + 1.5, (dt) => { this.taniec.trwa = 'wahadlo'; const k = clamp((this.beat - b) / 1.2, 0, 1); G.put(from, 3 + 45 * k * k, this.angle, this.G.camera); this.pos.lerpVectors(from, to, k); this.air = h * (1 - k * k) + Math.sin(k * Math.PI) * 2; this.face(this.toPlayer(), dt, 8); this.go(k > .85 ? 'wbicie' : 'lot', 20); });
+    G.hide(); this.air = 0; this.rushing = false; play('thud'); fx.shake(.3); if (this.spent()) return; const c = this.beat; yield* this.until(c + (duet ? 1 : 1.6), (dt) => { if (this.beat < c + .95) this.taniec.trwa = 'wahadlo'; if (this.beat > c + .6) this.go('garda', 8); this.face(this.toPlayer(), dt, 4); });
   }
 
   /** Reflektor l sunie do punktu g; razem ze znacznikiem i snopem światła. */
@@ -754,24 +767,25 @@ export class Dyrygent extends Boss {
       if (kind !== 'luk') this.duo.slot(kind === 'beben' ? T + 1 : T);
       if (kind === 'pch') {
         const d = to.clone().sub(from); if (d.length() < 2) d.copy(from).negate(); if (d.lengthSq() < .1) d.set(0, 0, 1); const dist = d.length(); d.normalize(); const q = from.dot(d), edge = -q + Math.sqrt(Math.max(0, q * q - from.lengthSq() + (ARENA_R - 2) ** 2)), l = { from, dir: d, len: Math.max(.5, Math.min(edge, dist + 6)), a: Math.atan2(d.x, d.z) };
-        l.cut = this.blade(from, d, Math.max(3, dist + 6) + .6); const slip = Math.min(3, l.len * .3); this.mark(l.cut.from, { w: 3.6, len: l.cut.reach, angle: l.a, ...this.tc(mine) }, T);
-        yield* this.until(T, (dt) => { const k = clamp(1 - (T - this.beat) / .5, 0, 1); this.face(l.a, dt, 14); if (k > .2) this.go('pchniecie', 28); else this.ready('zamach', T - .5 - this.beat, 22); this.rushing = k > 0; this.pos.copy(from).addScaledVector(d, (l.len - slip) * k * k); coast(); if (k && !woke) { woke = 1; this.echo(.4); } });
+        l.cut = this.blade(from, d, Math.max(3, dist + 6) + .6); const slip = Math.min(3, l.len * .3); this.mark(l.cut.from, { w: 3.6, len: l.cut.reach, angle: l.a, ...this.tc(mine) }, T); this.taniec.seria([T], () => 'pch', true, true); this.taniec.tor(0, { ...l, was: from, born: b, slip }, 'wiazanka');
+        yield* this.until(T, (dt) => { this.taniec.trwa = 'seria'; const k = clamp(1 - (T - this.beat) / .5, 0, 1); this.face(l.a, dt, 14); if (k > .2) this.go('pchniecie', 28); else this.ready('zamach', T - .5 - this.beat, 22); this.rushing = k > 0; this.pos.copy(from).addScaledVector(d, (l.len - slip) * k * k); coast(); if (k && !woke) { woke = 1; this.echo(.4); } });
         this.rushing = false; this.pos.copy(from).addScaledVector(d, l.len - slip); this.strike(l.cut, l.cut.reach, 3.6, i, 'pch', false); tail = { d: d.clone(), slip, b: T }; continue;
       } else if (kind === 'luk') {
         const W = 4.2, D = 1.5, l = this.bow(from, aim, this.tw(this.prey.vel, mine), 7), end = T + (1 - l.f) * D; l.T = T; this.duo.slot(Math.ceil(end)); if (swap) this.planSwap(end); this.mark(V(), { w: W, path: l.P, low: true, ...this.tc(mine) }, end);
-        yield* this.until(end, (dt) => { this.swirl(l, D, W, i, dt); coast(); }); this.pos.copy(l.at(1)); this.spin = 0; this.rushing = false; T = Math.ceil(end);
+        this.taniec.piruet([T], true); yield* this.until(end, (dt) => { this.taniec.trwa = 'piruet'; this.swirl(l, D, W, i, dt); coast(); }); this.pos.copy(l.at(1)); this.spin = 0; this.rushing = false; T = Math.ceil(end);
       } else if (kind === 'reflektor') {
-        const pp = this.tw(this.prey.pos, mine), at = this.inside(pp.x + (Math.random() - .5) * 18, pp.z + (Math.random() - .5) * 18, 1.6), l = { at, e: this.mark(at, { r: LR, ...this.tc(mine) }, T, T - LOCK), ray: beam(this.G, at, LR, 30) }, k1 = pick([0, 1, 1]); this.marksB.push(l.ray); play('jump'); this.echo(.4);
+        const pp = this.tw(this.prey.pos, mine), at = this.inside(pp.x + (Math.random() - .5) * 18, pp.z + (Math.random() - .5) * 18, 1.6), l = { at, e: this.mark(at, { r: LR, ...this.tc(mine) }, T, T - LOCK), ray: beam(this.G, at, LR, 30) }, k1 = pick([0, 1, 1]); this.marksB.push(l.ray); play('jump'); this.echo(.4); this.taniec.wzlot(T);
         yield* this.until(T, (dt) => {
+          this.taniec.trwa = 'skok'; this.taniec.cel = l.set ? this.stand(l.at) : null;
           if (this.beat < T - LOCK) this.hunt(l, this.tw(this.foresee(this.beat + LOCK, k1), mine), dt); else if (!l.set) { l.set = true; l.ray.lock(); play('snap'); }
           const up = clamp(this.beat - b, 0, 1), k = clamp((this.beat - T + .6) / .6, 0, 1); this.rushing = true; this.air = 30 * up * up * (1 - k * k); this.face(this.toPlayer(), dt, 8); if (k > 0) { this.pos.copy(this.stand(l.at)); this.go('wbicie', 24); if (!woke) { woke = 1; play('whoosh'); } } else { this.pos.copy(from); coast(); if (l.set) this.pos.lerp(this.stand(l.at), smooth((this.beat - T + LOCK) / 1.4)); this.go('lot', 14); }
         });
         fx.remove(l.ray); this.go('wbicie', 40); this.thump(); stab(i, 1.2); plunge(this.G, l.at, LR); land(l.at, LR, 14);
       } else {
-        this.mark(to, { r: DR, ...this.tc(mine) }, T); this.mark(to, { r: OUT, inner: DR / OUT, low: true, color: [1.1, .35, 1.5] }, T + 1, T); play('jump');
-        yield* this.until(T, (dt) => { const k = clamp((this.beat - b - .3) / (T - b - .3), 0, 1); this.face(this.toPlayer(), dt, 8); this.rushing = k > 0; this.air = 34 * k * (1 - k) * (1 + .35 * k); this.pos.lerpVectors(from, this.stand(to), k); coast(); this.go(k > .8 ? 'werbel' : k > .02 ? 'lot' : 'wybicie', k > .8 ? 28 : 16); if (k > .8 && !woke) { woke = 1; this.echo(.35); } });
+        this.mark(to, { r: DR, ...this.tc(mine) }, T); this.mark(to, { r: OUT, inner: DR / OUT, low: true, color: [1.1, .35, 1.5] }, T + 1, T); play('jump'); this.taniec.beben(T); this.taniec.cel = this.stand(to);
+        yield* this.until(T, (dt) => { this.taniec.trwa = 'beben'; const k = clamp((this.beat - b - .3) / (T - b - .3), 0, 1); this.face(this.toPlayer(), dt, 8); this.rushing = k > 0; this.air = 34 * k * (1 - k) * (1 + .35 * k); this.pos.lerpVectors(from, this.stand(to), k); coast(); this.go(k > .8 ? 'werbel' : k > .02 ? 'lot' : 'wybicie', k > .8 ? 28 : 16); if (k > .8 && !woke) { woke = 1; this.echo(.35); } });
         this.go('werbel', 40); this.thump(34); drum(this.G, to, DR); play('boom'); stab(i, 1.2); land(to, DR, 14);
-        T++; yield* this.until(T, (dt) => this.face(this.toPlayer(), dt, 6)); this.rebound({ at: to }, DR, OUT);
+        T++; yield* this.until(T, (dt) => { this.taniec.trwa = 'beben'; this.face(this.toPlayer(), dt, 6); }); this.rebound({ at: to }, DR, OUT);
       }
       tail = null;
     }
@@ -785,16 +799,16 @@ export class Dyrygent extends Boss {
   /** Orkiestra go zawiodła, więc ucisza ją sam: trzy cięcia, po każdym milknie część składu i gasną światła. Zostaje reflektor, tykanie i on z dwiema batutami. */
   *cadenza() {
     const { fx, hud, orbs, player, world, arena } = this.G; this.tumble(); this.clearAttacks(); orbs.clear(); this.stunned = false; this.invuln = true; this.poise = this.hush = this.streak = this.muted = this.dim = 0; this.maxPoise = POISE; this.bag = []; this.beat = 0; this.go('kleka', 14);
-    play('stagger'); fx.shake(.8); player.heal(5); yield* this.until(2.2); yield* this.hop(V(0, 0, 0));
+    this.taniec.uklek(2.2); play('stagger'); fx.shake(.8); player.heal(5); yield* this.until(2.2, () => { this.taniec.trwa = 'klek'; }); yield* this.hop(V(0, 0, 0));
     for (let i = 0; i < 3; i++) {
-      yield* this.until(4 + i, (dt) => { this.angle += dt * 4; const left = 4 + i - this.beat; if (left > .25) this.ready(['ciecieA', 'bekhendA', 'goraA'][i], left - .25); else this.go(['ciecieB', 'bekhendB', 'goraB'][i], 25); }); this.carry(V(Math.sin(this.angle), 0, Math.cos(this.angle)), 12); this.muted = [2, 4, 7][i]; this.dim = (i + 1) / 3;
+      this.taniec.tnij(4 + i, ['sko', 'bek', 'gor'][i], i > 0); yield* this.until(4 + i, (dt) => { this.taniec.trwa = 'scena'; this.angle += dt * 4; const left = 4 + i - this.beat; if (left > .25) this.ready(['ciecieA', 'bekhendA', 'goraA'][i], left - .25); else this.go(['ciecieB', 'bekhendB', 'goraB'][i], 25); }); this.carry(V(Math.sin(this.angle), 0, Math.cos(this.angle)), 12); this.muted = [2, 4, 7][i]; this.dim = (i + 1) / 3;
       const a = this.angle, d = V(Math.sin(a), 0, Math.cos(a)); arc(this.G, this.pos.clone().addScaledVector(d, 1), d, { roll: [1, .95, Math.PI / 2][i], flip: i % 2 ? 1 : -1, r: 5 }); play('baton'); play('sever'); fx.shake(.35); poglos(this.G, this.pos, ECHO, 34, .5); for (const q of this.players) if ((q.n * 7) % 20 < this.muted * 3.4) q.hit = 0;
     }
-    arena.phase = 3; world.setMood(.12); yield* this.until(8, (dt) => { if (this.beat > 6.8) this.go('uklon', 6); this.face(this.toPlayer(), dt, 4); }); hud.attack('Akt trzeci: Solo', 2.6, true); play('charge'); let n = 0;
-    yield* this.until(15.4, (dt) => { const k = clamp((this.beat - 8) / 7, 0, 1); this.go('piruet', 8); this.spin += dt * (2 + 26 * k * k); this.air = 3.2 * k * k; if (this.beat > 8 + n) { n++; this.echo(.4); poglos(this.G, this.pos, ECHO, 6 + n * 2, .5); } });
-    yield* this.until(16, () => { const k = clamp((this.beat - 15.4) / .6, 0, 1); this.spin = 0; this.air = 3.2 * (1 - k * k); this.go(k < .45 ? 'goraA' : 'goraB', k < .45 ? 24 : 26); });
+    arena.phase = 3; world.setMood(.12); yield* this.until(8, (dt) => { if (this.beat > 6.8 && this.pose !== 'uklon') this.taniec.dyg(8.1); this.taniec.trwa = this.beat > 6.8 ? 'uklon' : 'scena'; if (this.beat > 6.8) { this.go('uklon', 11); this.dyg ??= { from: 6.8, to: 8.4 }; } this.face(this.toPlayer(), dt, 4); }); hud.attack('Akt trzeci: Solo', 2.6, true); play('charge'); this.taniec.wir(16); let n = 0;
+    yield* this.until(15.4, (dt) => { this.taniec.trwa = 'wir'; const k = clamp((this.beat - 8) / 7, 0, 1); this.go('piruet', 8); this.twirl = 1 - .85 * k; this.spin += dt * (2 + 26 * k * k); this.air = 3.2 * k * k; if (this.beat > 8 + n) { n++; this.echo(.4); poglos(this.G, this.pos, ECHO, 6 + n * 2, .5); } });
+    yield* this.until(16, () => { this.taniec.trwa = 'wir'; const k = clamp((this.beat - 15.4) / .6, 0, 1); this.spin = 0; this.air = 3.2 * (1 - k * k); this.go(k < .45 ? 'goraA' : 'goraB', k < .45 ? 24 : 26); });
     this.air = 0; this.thump(50); play('boom'); play('baton'); fx.shake(1); poglos(this.G, this.pos, ECHO, 34, .8); poglos(this.G, this.pos, ECHO, 9, .6); for (let i = 0; i < 6; i++) { const l = this.chord(V(0, 0, 0), i / 6 * Math.PI); thrust(this.G, l.from, l.dir, l.len, 1 + i * .3); }
-    this.echo(.6); yield* this.until(17); this.invuln = false; this.go('garda');
+    this.echo(.6); yield* this.until(17, () => { this.taniec.trwa = 'wir'; }); this.invuln = false; this.go('garda');
   }
 
   /** Walc się urywa. Klęka, wstaje i pod werbel wzywa batalion: od tej chwili muzyka idzie na cztery. */
@@ -802,32 +816,32 @@ export class Dyrygent extends Boss {
     this.duo.stop();
     if (act === 3) return yield* this.cadenza();
     const { fx, hud, orbs, player, world } = this.G; this.tumble(); this.clearAttacks(); orbs.clear(); this.stunned = false; this.invuln = true; this.poise = this.hush = this.streak = 0; this.maxPoise = POISE; this.bag = []; this.beat = 0; this.go('kleka', 14);
-    play('stagger'); fx.shake(.8); world.setMood(this.mood); this.G.arena.phase = 2; player.heal(5); let n = 0;
-    yield* this.until(2.6); yield* this.hop(V(0, 0, 0)); hud.attack('Akt drugi: Marsz', 2.6, true); this.go('dyrygent', 9); play('charge');
-    yield* this.until(8, (dt) => {
-      this.face(this.toPlayer(), dt, 6); if (this.beat > 7.75) this.go('goraB', 26); else if (this.beat > 6.6) this.ready('goraA', 7.75 - this.beat); const k = clamp((this.beat - 3.6) / 3, 0, 1); this.army.clear();
+    this.taniec.uklek(2.6); play('stagger'); fx.shake(.8); world.setMood(this.mood); this.G.arena.phase = 2; player.heal(5); let n = 0;
+    yield* this.until(2.6, () => { this.taniec.trwa = 'klek'; }); yield* this.hop(V(0, 0, 0)); hud.attack('Akt drugi: Marsz', 2.6, true); this.go('dyrygent', 9); play('charge');
+    let cios = false; yield* this.until(8, (dt) => {
+      if (this.beat > 6.6 && !cios) { cios = true; this.taniec.tnij(7.95, 'gor'); } this.taniec.trwa = cios ? 'scena' : 'takt'; this.face(this.toPlayer(), dt, 6); if (this.beat > 7.75) this.go('goraB', 26); else if (this.beat > 6.6) this.ready('goraA', 7.75 - this.beat); const k = clamp((this.beat - 3.6) / 3, 0, 1); this.army.clear();
       for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, r = clamp(k * 1.8 - (i % 3) * .25, 0, 1); this.army.put('dyrygent', Math.sin(a) * 25, 0, Math.cos(a) * 25, a + Math.PI, r * r * (3 - 2 * r)); } this.army.show();
       if (this.beat > 4 + n) { n++; play('thud'); fx.shake(.25); poglos(this.G, this.pos, ECHO, 9 + n * 5, .6); for (const q of this.players) q.hit = 1; }
     });
-    this.thump(36); this.army.clear(); play('boom'); play('baton'); fx.shake(1); poglos(this.G, this.pos, ECHO, 32, .8); poglos(this.G, this.pos, ECHO, 9, .6); this.echo(.6); yield* this.until(9); this.invuln = false; this.go('garda');
+    this.thump(36); this.army.clear(); play('boom'); play('baton'); fx.shake(1); poglos(this.G, this.pos, ECHO, 32, .8); poglos(this.G, this.pos, ECHO, 9, .6); this.echo(.6); yield* this.until(9, () => { this.taniec.trwa = 'scena'; }); this.invuln = false; this.go('garda');
   }
 
   // ---------- przerwy
   *rest() {
     if (this.twinOn && this.twinA > .5 && Math.random() < .5 && this.planSwap(this.beat + .7)) { const s = this.beat; yield* this.until(s + .7, (dt) => this.face(this.toPlayer(), dt, 6)); this.swapDue(); } // czasem kłania się z miejsca cienia, za plecami gracza
-    this.mouthTo = 1; this.G.hud.attack('Dyrygent się kłania: atakuj!', 1.6); const b = this.beat; this.go('uklon', 8);
-    const bow = this.phase > 2 ? 3 : 4; yield* this.until(b + bow); this.mouthTo = 0; this.go('garda', 9); yield* this.until(b + bow + .6); // w solo ukłon krótszy
+    this.mouthTo = 1; this.G.hud.attack('Dyrygent się kłania: atakuj!', 1.6); const b = this.beat, bow = this.phase > 2 ? 3 : 4; this.go('uklon', 9); this.dyg = { from: b, to: b + bow + .5 }; this.taniec.uklon(bow); const trwa = () => { this.taniec.trwa = 'uklon'; };
+    yield* this.until(b + bow, trwa); this.mouthTo = 0; this.go('garda', 9); yield* this.until(b + bow + .6, trwa); // w solo ukłon krótszy
   }
 
   *stagger() {
-    const { fx, hud, shards } = this.G; this.tumble(); this.clearAttacks(); this.stunned = true; this.thump(30); this.poise = this.maxPoise; this.streak = 0; this.go('kleka', 16);
+    const { fx, hud, shards } = this.G; this.tumble(); this.clearAttacks(); this.stunned = true; this.thump(30); this.poise = this.maxPoise; this.streak = 0; this.go('kleka', 16); this.daze = { t: 0, D: 3.6, n: 0 }; this.taniec.oglusz(3.6 / this.q);
     fx.shake(.8); poglos(this.G, this.pos, ECHO, 13, .7); fx.light(this.center, 0xffcc55, 500, .6); hud.attack('Wypadł z rytmu! Uderzaj!', 3.2, true); play('stagger'); this.G.hitstop(.16); shards.spawn(3);
-    yield* this.wait(3.6, (k) => { this.poise = this.maxPoise * (1 - k); });
+    yield* this.wait(3.6, (k) => { this.taniec.trwa = 'oglusz'; this.poise = this.maxPoise * (1 - k); });
     this.stunned = false; this.poise = 0; this.maxPoise *= 1.25; this.toughT = 12; this.hoverTo = 5.2; this.go('garda', 7); yield* this.until(Math.ceil(this.beat) + 1);
   }
 
-  /** Przed wielkim finałem życie nie spada niżej niż do jego progu. W treningu progu nie ma, żeby dało się go pokonać. */
-  get floored() { return this.phase === 3 && !this.fin.done && !this.G.trening?.on; }
+  /** Przed wielkim finałem życie nie spada niżej niż do jego progu. W treningu próg działa tylko wtedy, gdy boss naprawdę traci życie (trening.js, real). */
+  get floored() { return this.phase === 3 && !this.fin.done && !(this.G.trening?.on && !this.G.trening.real); }
   /** Kto doszedł do progu finału, ten już się nie leczy zjedzonym odłamkiem. */
   eat(n) { if (!this.fin.on && !(this.floored && this.hp <= this.fin.floor + .01)) super.eat(n); }
   hurt(dmg, at, o = {}) {
@@ -855,7 +869,7 @@ export class Dyrygent extends Boss {
   swapDue() { if (this.swapAt == null || this.beat < this.swapAt) return false; this.swapAt = null; if (!this.twinOn) return false; this.blink(); return true; }
   /** Błysk: staje tam, gdzie był cień, a cień tam, gdzie on. Ciosy, które leciały od cienia, lecą teraz od niego, więc znaczniki zmieniają kolor. */
   blink() {
-    const { fx } = this.G, a = this.pos.clone().setY(0), b = M(a); this.echo(.6); this.pos.set(b.x, 0, b.z); this.angle += Math.PI; this.yaw += Math.PI; this.slip.negate(); this.slipV.negate(); this.was.copy(this.pos); for (const f of this.feet) f.free = true;
+    const { fx } = this.G, a = this.pos.clone().setY(0), b = M(a); this.echo(.6); this.pos.set(b.x, 0, b.z); this.angle += Math.PI; this.yaw += Math.PI; this.slip.negate(); this.slipV.negate(); this.was.copy(this.pos); for (const f of this.feet) f.free = true; this.taniec.odbij();
     for (const p of [a, b]) { poglos(this.G, p, PALE, 9, .5); fx.burst(p.clone().setY(3), { n: 40, color: [.7, .9, 2.4], speed: 8, life: .5 }); } play('dash'); play('snap'); play('whoosh'); this.twinGlow = 1;
     fx.lightning(a.clone().setY(3), b.clone().setY(3), [.6, .85, 2.4], .45, .14); poglos(this.G, V(0, 0, 0), PALE, 5, .4); fx.shake(.3); this.G.hitstop?.(.05); this.G.fx.remove(this.swapLine);
     this.echoes.forEach((q, i) => { const k = (i + .5) / this.echoes.length; q.t = q.life = .55; q.e.visible = true; q.e.position.lerpVectors(a, b, k).setY(this.mesh.position.y); q.e.quaternion.copy(this.mesh.quaternion); this.mirror(q); }); // rząd powidoków wzdłuż przelotu przez środek
@@ -884,7 +898,7 @@ export class Dyrygent extends Boss {
     if (this.G.ult?.active) return; // w super ataku rozwiewa się tam, gdzie stał (animate)
     if (this.duo.on) { this.duo.update(dt); return; }
     const q = this.twin; this.twinA = (this.twinA ?? 0) + ((this.twinOn ? 1 : 0) - (this.twinA ?? 0)) * (1 - Math.exp(-3 * dt)); q.e.visible = this.twinA > .02 && this.mesh.visible; if (!q.e.visible) return;
-    const m = this.mesh; q.e.position.set(-m.position.x, m.position.y, -m.position.z); q.e.quaternion.copy(FLIP).multiply(m.quaternion); q.e.scale.copy(m.scale); this.mirror(q); this.twinGlow = Math.max(0, (this.twinGlow ?? 0) - dt * 2.5); q.m.opacity = Math.min(1, .6 + this.twinGlow * .4) * this.twinA * this.near(q.e.position);
+    const m = this.mesh; q.e.position.set(-m.position.x, m.position.y, -m.position.z); q.e.quaternion.copy(FLIP).multiply(m.quaternion); q.e.scale.copy(m.scale); this.mirror(q); this.twinGlow = Math.max(0, (this.twinGlow ?? 0) - dt * 2.5); this.blask(q, Math.min(1, .6 + this.twinGlow * .4) * this.twinA, .3);
   }
 
   /** Po pokonaniu cień zostaje tam, gdzie był, i rozwiewa się w górę: blednie, rośnie i sypie bladymi iskrami (także w powietrzu). */
@@ -924,24 +938,24 @@ export class Dyrygent extends Boss {
       this.was.copy(at);
     }
     const speed = this.move.length(), side = (this.move.x * cs - this.move.z * sn) / (speed || 1), ahead = (this.move.x * sn + this.move.z * cs) / (speed || 1); // kierunek ruchu widziany z jego strony
-    const strike = [POSE.pchniecie, POSE.ciecieB, POSE.bekhendB, POSE.goraB, POSE.piruet, POSE.lot, POSE.zwis, POSE.kleka].includes(this.want), air = root > .05 || this.spin !== 0 || strike && speed > 9 || [POSE.piruet, POSE.lot, POSE.zwis].includes(this.want);
-    const q = air || strike ? 0 : clamp((speed - 8) / 8, 0, 1); if (q > 0 && this.bound < .05) this.leadR = Math.abs(side) > .35 ? side < 0 : !this.leadR;
+    const strike = [POSE.pchniecie, POSE.ciecieB, POSE.bekhendB, POSE.goraB, POSE.piruet, POSE.lot, POSE.zwis, POSE.kleka].includes(this.want), air = root > .05 || this.spin !== 0 || strike && speed > 9 || [POSE.piruet, POSE.lot, POSE.zwis, POSE.jazda].includes(this.want);
+    const leap = this.sus, run = this.run && this.want === POSE.bieg, q = air || strike || leap || run ? 0 : clamp((speed - 8) / 8, 0, 1); if (q > 0 && this.bound < .05) this.leadR = Math.abs(side) > .35 ? side < 0 : !this.leadR;
     if (dt) { this.bound += (q - this.bound) * (1 - Math.exp(-18 * dt)); const l = Math.min(1, speed / 24) * (strike ? .25 : 1), e = 1 - Math.exp(-11 * dt); this.lean.x += (ahead * l - this.lean.x) * e; this.lean.z += (side * l - this.lean.z) * e; }
     this.skim = (this.skim ?? 0) + ((strike && speed > 9 && this.spin === 0 ? clamp((speed - 9) / 12, 0, 1) : 0) - (this.skim ?? 0)) * (dt ? 1 - Math.exp(-28 * dt) : 1);
     const out = [];
     this.feet.forEach((f, i) => {
       const g = i ? n.fl : n.fr, lead = (i === 0) === this.leadR ? 1 : -1, goal = V(at.x + (cs * g[0] + sn * g[2]) * S, 0, at.z + (-sn * g[0] + cs * g[2]) * S);
-      let y = g[1], toe = g[4]; if (this.air < .3) { const k = this.skim * (strike ? 1 : 0); y = lerp(y, i ? 2.6 : 1.7, k); toe = lerp(toe, i ? 1.0 : .1, k); } // w pędzie odrywa się od ziemi, zamiast szurać stopami
+      let y = g[1], toe = g[4]; if (leap || run) { [y, toe] = leap ? ruch.leapFoot(this, f, i, g, at, a, dt) : ruch.runFoot(this, f, i, at, a, dt); const lx = f.at.x - at.x, lz = f.at.z - at.z; out.push([(lx * cs - lz * sn) / S, y, (lx * sn + lz * cs) / S, wrap(f.yaw - a), toe]); return; } if (this.air < .3) { const k = this.skim * (strike ? 1 : 0); y = lerp(y, i ? 2.6 : 1.7, k); toe = lerp(toe, i ? 1.0 : .1, k); } // w pędzie odrywa się od ziemi, zamiast szurać stopami
       if (air || g[1] > 1.6 || this.bound > .25) { // w powietrzu i w susie nogi idą za ciałem
         const k = this.bound, reach = (lead > 0 ? 4.4 : -4.2) * k, w = f.sx * .7 * k; y = lerp(y, lead > 0 ? 1.5 : 2.3, k); toe = lerp(toe, lead > 0 ? -.35 : .9, k);
         const x = lerp(g[0], side * reach + ahead * w, k), z = lerp(g[2], ahead * reach - side * w, k); goal.set(at.x + (cs * x + sn * z) * S, 0, at.z + (-sn * x + cs * z) * S);
-        if (f.free || !dt) f.at.copy(goal); else { f.at.x += this.move.x * dt; f.at.z += this.move.z * dt; f.at.lerp(goal, 1 - Math.exp(-24 * dt)); if (f.at.distanceTo(goal) < .1) f.free = true; } f.yaw = a + g[3]; f.t = 1; f.y = y;
+        if (f.free || !dt) f.at.copy(goal); else { f.at.x += this.move.x * dt; f.at.z += this.move.z * dt; f.at.lerp(goal, 1 - Math.exp(-24 * dt)); if (f.at.distanceTo(goal) < .1) f.free = true; } f.yaw = a + g[3]; f.t = 1; if (f.toe != null && dt) { const e = 1 - Math.exp(-22 * dt); y = f.y += (y - f.y) * e; toe = f.toe += (toe - f.toe) * e; if (Math.abs(toe - g[4]) < .03) f.toe = null; } else f.y = y;
       } else {
-        if (f.free) { f.free = false; f.t = 1; }
+        if (f.free) { f.free = false; f.t = 1; if (f.at.distanceTo(goal) > 2.5) { f.at.copy(goal); f.yaw = a + g[3]; } } // po zamianie z cieniem stopy stają od razu pod nim
         const other = this.feet[1 - i], off = f.at.distanceTo(goal), turn = Math.abs(wrap(f.yaw - a - g[3]));
         if (f.t >= 1 && (off > .5 + speed * .02 || turn > .55) && (other.t >= .55 || off > 2)) { f.t = 0; f.from.copy(f.at); f.yaw0 = f.yaw; f.dur = clamp(.27 - speed * .012, .13, .27); }
         if (f.t < 1 && dt) { f.t = Math.min(1, f.t + dt / f.dur); const k = f.t * f.t * (3 - 2 * f.t); f.at.lerpVectors(f.from, goal.addScaledVector(this.move, f.dur * .55 * (1 - f.t) + .05), k); f.yaw = f.yaw0 + wrap(a + g[3] - f.yaw0) * k; }
-        const up = Math.sin(Math.PI * f.t); if (dt) f.y += (g[1] - f.y) * (1 - Math.exp(-20 * dt)); y = f.y + up * (.9 + speed * .07); toe = g[4] + up * .45 * (f.t < .5 ? 1 : -.6);
+        const up = Math.sin(Math.PI * f.t); if (dt) f.y += (g[1] - f.y) * (1 - Math.exp(-20 * dt)); y = f.y + up * (.9 + speed * .07); toe = g[4] + up * .45 * (f.t < .5 ? 1 : -.6); if (f.toe != null && dt) { toe = f.toe += (toe - f.toe) * (1 - Math.exp(-16 * dt)); if (Math.abs(toe - g[4]) < .03) f.toe = null; }
       }
       const lx = f.at.x - at.x, lz = f.at.z - at.z; out.push([(lx * cs - lz * sn) / S, y, (lx * sn + lz * cs) / S, wrap(f.yaw - a), toe]);
     });
@@ -949,19 +963,21 @@ export class Dyrygent extends Boss {
   }
 
   animate(dt) {
+    const taniec = this.taniec?.o === this ? this.taniec : null; taniec?.before(); // cień ma własny taniec, a przebieg budowania tylko dotychczasowy ruch
     this.dt = dt; const beat3 = this.beat, t = this.G.time, n = this.now, w = this.want, ease = (k) => 1 - Math.exp(-k * dt), { J } = this, duel = this.G.ult?.active && this.G.ult.duel, ult = this.G.ult?.active && !duel;
     this.hover += (this.hoverTo - this.hover) * ease(this.hoverTo < 4 ? 14 : 4); this.mouth += (this.mouthTo - this.mouth) * ease(9);
     this.house += ((this.fin.on ? this.fin.house : this.phase === 3 ? this.last === 'transition' ? this.dim : 1 : 0) - this.house) * ease(5); J.batonL.visible = this.phase === 3 && !this.disarmed && !this.fin.broken && (this.last !== 'transition' || beat3 > 8);
     this.flash = Math.max(0, this.flash - dt * 4); this.recoil = Math.max(0, this.recoil - dt * 3.5); this.cueT = Math.max(0, this.cueT - dt);
     if (duel) this.go(this.G.ult.bossPose, this.G.ult.bossSnap); else if (ult) this.want = this.hover > 7 ? POSE.zwis : POSE.kleka; else if (w === POSE.zwis) this.go(this.stunned ? 'kleka' : 'garda');
-    this.poseT += dt; for (const q of KEYS) { // cel pozy przesuwa się płynnie, a ciało goni go jak na sprężynie: ruch rusza i hamuje miękko, a cios dalej jest szybki
+    this.poseT += dt; const shape = ruch.goal(this, POSE, (q, i) => this.drift(q, i), dt); for (const q of KEYS) { // cel pozy przesuwa się płynnie, a ciało goni go jak na sprężynie: ruch rusza i hamuje miękko, a cios dalej jest szybki
       const om = this.snap * 1.95 * PACE[q], ex = Math.exp(-om * dt), near = dt ? 1 - Math.exp(-om * 2.6 * dt) : 1, v = this.rate[q], g = this.aim[q];
-      for (let i = 0; i < n[q].length; i++) { g[i] += (this.drift(q, i) - g[i]) * near; const x = n[q][i] - g[i], m = (v[i] + om * x) * dt; v[i] = (v[i] - om * m) * ex; n[q][i] = g[i] + (x + m) * ex; }
+      for (let i = 0; i < n[q].length; i++) { g[i] += (shape[q][i] - g[i]) * near; const x = n[q][i] - g[i], m = (v[i] + om * x) * dt; v[i] = (v[i] - om * m) * ex; n[q][i] = g[i] + (x + m) * ex; }
     }
     if (!dt) { this.yaw = this.angle + this.spin; this.yawV = this.wind = this.windV = 0; } else { // obrót ma swój ciężar: rusza i hamuje, a po piruecie sam się dokręca w tę stronę, w którą wirował
       const cut = this.spinWas - this.spin, left = cut % TAU, same = Math.abs(wrap(this.angle + this.spin - this.faced)) < .4; if (cut > .6 && !same) { const w = left > .2 && left < TAU - .2; this.wind += w ? left - TAU : wrap(left); this.windV = w ? this.spinV : 0; } else if (cut <= .6) this.spinV = (this.spin - this.spinWas) / dt;
       { const om = 9, ex = Math.exp(-om * dt), m = (this.windV + om * this.wind) * dt; this.windV = (this.windV - om * m) * ex; this.wind = (this.wind + m) * ex; }
-      const to = this.angle + this.spin + this.wind, om = 46, ex = Math.exp(-om * dt), x = wrap(this.yaw - to), m = (this.yawV + om * x) * dt; this.yawV = clamp((this.yawV - om * m) * ex, -34, 34); this.yaw = to + (x + m) * ex;
+      { const s = this.sus, d = s ? wrap(Math.atan2(s.dir.x, s.dir.z) - this.angle) : 0; this.twist += ((s ? 1.0 * Math.sin(d) * s.big * smooth(s.k / .2) * (1 - smooth((s.k - .6) / .35)) : 0) - this.twist) * ease(s ? 18 : 12); if (Math.abs(this.twist) < .001) this.twist = 0; } /* w susie skręca się w stronę, w którą skacze, a głowa zostaje przy graczu */
+      const to = this.angle + this.spin + this.wind + this.twist, om = 46, ex = Math.exp(-om * dt), x = wrap(this.yaw - to), m = (this.yawV + om * x) * dt; this.yawV = clamp((this.yawV - om * m) * ex, -34, 34); this.yaw = to + (x + m) * ex;
     } this.spinWas = this.spin; this.faced = this.angle + this.spin;
     { const om = 15, ex = Math.exp(-om * dt), o = this.slip, v = this.slipV; for (const k of ['x', 'z']) { const m = (v[k] + om * o[k]) * dt; v[k] = (v[k] - om * m) * ex; o[k] = (o[k] + m) * ex; } for (const [x, z, h] of this.shove) { v.x += x; v.z += z; o.x += x * h; o.z += z * h; } this.shove.length = 0; const m = (this.sagV + om * this.sag) * dt; this.sagV = (this.sagV - om * m) * ex; this.sag = (this.sag + m) * ex; }
     this.jolt += (this.recoil - this.jolt) * ease(this.recoil > this.jolt ? 48 : 30); this.reel += ((this.stunned ? 1 : 0) - this.reel) * ease(7); this.nod += ((this.phase === 3 && !this.stunned ? Math.sin(Math.floor(this.beat * 2) * 2.4) * .16 : 0) - this.nod) * ease(26);
@@ -970,15 +986,16 @@ export class Dyrygent extends Boss {
     const beat = this.beat, f = beat % 1, hop = Math.sin(f * Math.PI), leads = this.want === POSE.dyrygent, hr = V(...n.hr), hl = V(...n.hl), b = V(...n.b);
     this.wave ||= V(); this.flick ||= V(); const wave = V(), flick = V(); if (leads) { const at = this.meter === 4 ? [[0, -4.6, 1], [0, 2.4, -.4]] : [[0, -4.6, 1], [-3.2, -.6, 0], [0, 2.2, -.4]], N = at.length, i = Math.floor(((beat % N) + N) % N), p = at[(i + N - 1) % N], q = at[i], e = 1 - (1 - f) ** 3; wave.set(lerp(p[0], q[0], e), lerp(p[1], q[1], e), lerp(p[2], q[2], e)); flick.set(Math.sin(beat * Math.PI * 2 / 3) * .5, hop * .6, 0); }
     const glide = dt ? ease(this.calm || 30) : 1; this.wave.lerp(wave, glide); this.flick.lerp(flick, glide); for (const [h, s] of [[hr, 1], [hl, -1]]) { h.x += this.wave.x * s; h.y += this.wave.y; h.z += this.wave.z; } b.add(this.flick); // wchodzi w dyrygowanie i z niego wychodzi płynnie
+    { const s = this.sus, up = s ? .95 * s.big * Math.sin(Math.PI * clamp((s.k - .12) / .76, 0, 1)) : this.run ? .5 * Math.sin(Math.PI * (this.run.k % 1)) : 0; this.hopY += (up - this.hopY) * (dt ? ease(38) : 1); }
     const lift = Math.max(0, this.hover - 5.2), [fr, fl] = this.legs(dt, n, this.air + lift), B = this.bound, L = this.lean, step = this.feet.reduce((s, f) => s + Math.sin(Math.PI * Math.min(1, f.t)), 0);
     const guard = this.want === POSE.garda && !this.stunned; this.calmed = (this.calmed ?? 0) + ((guard ? 1 : 0) - (this.calmed ?? 0)) * (dt ? ease(9) : 1); const G1 = this.calmed, sway = Math.sin(beat * Math.PI / 2), dip = Math.cos(f * Math.PI) ** 2, daze = this.hp > 0 ? this.reel : 0, heave = Math.sin(t * 3.4), py = n.p[1] - .5 * daze * (.5 - .5 * heave) - .45 * dip * G1 - this.jolt * .8 - this.sag - step * .28 - B * .9;
     hr.y += G1 * .35 * Math.sin(beat * Math.PI * 2 - 1.1); hl.y += G1 * .3 * Math.sin(beat * Math.PI * 2 - 1.6); hl.x += G1 * .25 * sway; // garda oddycha w takt, a dłonie spóźniają się za ciałem
     hl.y += daze * .5 * Math.sin(t * 3.4 - .7); hl.x += daze * .5 * Math.sin(t * 1.7); // ogłuszony ciężko dyszy i kiwa się na kolanie
     this.alive = (this.alive ?? 0) + ((this.held || leads || this.stunned || this.hp <= 0 ? 0 : 1) - (this.alive ?? 0)) * (dt ? ease(9) : 0); { const k = this.alive * (1 - G1) * .32; hr.y += k * Math.sin(beat * Math.PI * 2 - .9); hl.y += k * Math.sin(beat * Math.PI * 2 - 1.6); hl.z += k * .7 * Math.cos(beat * Math.PI * 2 - 1.6); } for (const h of [hr, hl]) h.y -= this.sag * .75; // każda inna poza też żyje: drży lekko w takt
 
-    const root = this.air + lift + B * .55, high = py * S + 1.1;
+    const root = this.air + lift + B * .55 + this.hopY, high = py * S + 1.1;
     this.center.set(this.pos.x + this.slip.x, root + high, this.pos.z + this.slip.z); this.mesh.position.copy(this.center); this.rig.position.y = -high;
-    this.mesh.rotation.set(this.tilt.x, this.yaw, this.tilt.z + Math.sin(t * 5) * .03 * this.reel);
+    this.mesh.rotation.set(this.tilt.x, this.yaw, this.tilt.z + Math.sin(t * 5) * .03 * this.reel); ruch.lean(this, POSE, dt, root, high); if (this.rideA) hl.lerp(ruch.grip(this), smooth(this.rideA)); if (dt) this.sus = this.run = this.ride = null; // atak podaje je co klatkę; gdy przestaje, ciało samo wraca do zwykłych kroków
     const P = V(n.p[0] + G1 * .22 * sway, py, n.p[2]), T = J.torso; T.position.copy(P); T.rotation.set(n.r[1] - this.jolt * .35 + this.sag * .09 + daze * .11 * Math.sin(t * 3.4 - .5) + L.x * .38, n.r[0] + L.z * .3, n.r[2] - L.z * .38 + Math.sin(beat * Math.PI) * .04 * G1 + daze * .07 * Math.sin(t * 1.7)); T.scale.setScalar(1);
     J.head.rotation.set(n.h[0], n.h[1], n.h[2] + Math.sin(t * 7) * .12 * this.reel + this.nod); T.updateMatrix(); // w solo głowa szarpie się co pół uderzenia
     // wahadło: oko dochodzi do końca dokładnie na uderzenie
@@ -991,16 +1008,16 @@ export class Dyrygent extends Boss {
     J.handR.position.copy(wr); J.handR.quaternion.copy(J.farmR.quaternion); J.handL.position.copy(wl); J.handL.quaternion.copy(J.farmL.quaternion);
     for (const s of ['R', 'L']) { const d = V(0, -1, 0).applyQuaternion(J[`uarm${s}`].quaternion).applyQuaternion(T.quaternion.clone().invert()); J[`epo${s}`].quaternion.setFromUnitVectors(DOWN, d).slerp(LEVEL, .62); } // naramiennik unosi się trochę razem z ręką
     J.klucz.rotation.z = -beat * .8;
-    J.baton.position.copy(V(0, -.75, 0).applyQuaternion(J.farmR.quaternion).add(wr)); b.normalize(); { const d = this.point ||= b.clone(), far = d.angleTo(b), most = 38 * dt; if (dt && far > most) d.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(d, b), most / far)).normalize(); else d.copy(b); b.copy(d); } J.baton.quaternion.setFromUnitVectors(FRONT, b); // przy cięciu z góry batuta przechodzi z tyłu na przód: robi to łukiem przez kilka klatek, a nie w jednej
-    if (J.batonL.visible) { J.batonL.position.copy(V(0, -.75, 0).applyQuaternion(J.farmL.quaternion).add(wl)); J.batonL.quaternion.setFromUnitVectors(FRONT, V(-b.x * .7 + .25, b.y * .6 + .3, Math.abs(b.z) + .2).normalize()); }
+    J.baton.position.copy(V(0, -.75, 0).applyQuaternion(J.farmR.quaternion).add(wr)); b.normalize(); { const d = this.point ||= b.clone(), far = d.angleTo(b), most = 38 * dt; if (dt && far > most) d.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(d, b), most / far)).normalize(); else d.copy(b); b.copy(d); } J.head.updateMatrix(); const spots = [[V(0, 1.4, 0), 1.9], [V(0, 3.3, 0), 1.7]].map(([c, q]) => [c.applyMatrix4(J.head.matrix).applyMatrix4(T.matrix), q]).concat([[V(0, 3.4, 0).applyMatrix4(T.matrix), 1.35], [V(0, 1.4, 0).applyMatrix4(T.matrix), 1.1]]); ruch.avoid(J.baton.position, b, spots); J.baton.quaternion.setFromUnitVectors(FRONT, b); // przy cięciu z góry batuta przechodzi z tyłu na przód: robi to łukiem przez kilka klatek, a nie w jednej
+    if (J.batonL.visible) { J.batonL.position.copy(V(0, -.75, 0).applyQuaternion(J.farmL.quaternion).add(wl)); const d = V(-b.x * .7 + .25, b.y * .6 + .3, Math.abs(b.z) + .2).lerp(V(1, .35, .5), this.rideA).normalize(), o = this.pointL ||= d.clone(); ruch.avoid(J.batonL.position, d, spots); o.lerp(d, dt ? 1 - Math.exp(-34 * dt) : 1).normalize(); J.batonL.quaternion.setFromUnitVectors(FRONT, ruch.avoid(J.batonL.position, o, spots)); }
     for (const [s, x, g] of [['R', -.5, fr], ['L', .5, fl]]) { const e = this.reach(J[`thigh${s}`], J[`shin${s}`], hip(x), V(g[0], g[1], g[2]), THIGH, SHIN, V(x * .5 + Math.sin(g[3]) * .6, .1, 1)); J[`foot${s}`].position.copy(e); J[`foot${s}`].rotation.set(g[4], g[3], 0, 'YXZ'); }
 
     this.eyeMat.color.setRGB(...(this.stunned ? [.6, .2, .1] : [3.4 + (1 - f) * 2.6 + this.flash * 3, 1 + (1 - f) * .7, .25]));
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .3 + this.house * .035, this.flash * .1, this.flash * .08 + this.house * .012);
     if (ult || duel) { const q = this.twin, k = Math.exp(-5 * dt); this.twinA = (this.twinA ?? 0) * k; q.m.opacity *= k; if (this.twinA <= .02) q.e.visible = false; } // super atak to pojedynek bez cienia; po nim wraca płynnie w updateTwin
     this.duo?.animate(dt, ult || duel || this.hp <= 0); if (this.hp <= 0) this.fadeTwin(dt); /* po pokonaniu cień już go nie naśladuje, tylko się rozwiewa */
-    for (const q of this.echoes) if (q.t > 0) { q.t -= dt; q.m.opacity = .55 * Math.max(0, q.t / q.life); if (q.t <= 0) q.e.visible = false; }
-    this.mesh.updateMatrixWorld(); this.trail.update(J.baton.localToWorld(V(0, 0, 2)), J.baton.localToWorld(V(0, 0, 7.4)), dt, t);
+    for (const q of this.echoes) if (q.t > 0) { q.t -= dt; this.blask(q, .55 * Math.max(0, q.t / q.life)); if (q.t <= 0) q.e.visible = false; }
+    taniec?.after(dt); this.mesh.updateMatrixWorld(); if (taniec?.on && !J.baton.visible) this.trail.S.length = 0; /* batutę ma mag, więc nie ma po czym zostać smuga */ this.trail.update(J.baton.localToWorld(V(0, 0, 2)), J.baton.localToWorld(V(0, 0, 7.4)), dt, t);
     this.halo.update(dt, beat, t, { want: this.hp > 0 ? this.stunned ? .5 : 1 : 0, red: this.hall === 3 ? 1 : 0, shake: this.stunned || this.due || this.duo?.down ? 1 : 0, camera: this.G.camera }); this.band(dt, t, beat);
   }
 

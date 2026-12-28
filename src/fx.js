@@ -89,7 +89,7 @@ export class Fx {
     this.mesh(m, dur, (k) => { m.scale.setScalar(.1 + r * (1 - (1 - k) ** 3)); m.material.opacity = (1 - k) * .8; });
   }
 
-  lightning(a, b, color, dur = .35, width = .07) {
+  lightning(a, b, color, dur = .35, width = .07, live = null) { // live: początek pioruna, który się rusza (kamień kostura)
     const from = a.clone(), to = b.clone(), len = from.distanceTo(to);
     const build = () => {
       const n = Math.max(3, Math.round(len / 1.1)), pts = [];
@@ -103,7 +103,7 @@ export class Fx {
     const m = new THREE.Mesh(build(), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     let next = .05;
     this.mesh(m, dur, (k) => {
-      if (k * dur > next) { next += .05; m.geometry.dispose(); m.geometry = build(); }
+      if (k * dur > next) { next += .05; live?.(from); m.geometry.dispose(); m.geometry = build(); }
       m.material.opacity = 1 - k * k;
     });
   }

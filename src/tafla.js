@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sala, salaTextures } from './sala.js?v=8f37c416';
+import { Sala, salaTextures, FALE, FALE_GL } from './sala.js?v=a45a8ec4';
 
 /**
  * Tafla: posadzka sali, w której od fazy II widać drugi świat. Pod wodą odbija się nie zatopiona sala, tylko ta sama sala
@@ -22,7 +22,7 @@ export class Tafla {
     this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     this.cam = new THREE.PerspectiveCamera();
     /** Wspólne dla każdej posadzki, która jest taflą: obraz odbicia, jak go nałożyć, ile go widać i do jakiego promienia już sięga. */
-    this.U = { uRefl: { value: this.rt.texture }, uReflM: { value: new THREE.Matrix4() }, uReflA: { value: 0 }, uReflO: { value: new THREE.Vector2() }, uReflR: { value: 0 }, uReflT: { value: 0 },
+    this.U = { uFale: FALE, uRefl: { value: this.rt.texture }, uReflM: { value: new THREE.Matrix4() }, uReflA: { value: 0 }, uReflO: { value: new THREE.Vector2() }, uReflR: { value: 0 }, uReflT: { value: 0 },
       uHoles: { value: [new THREE.Vector4(), new THREE.Vector4()] } }; // otwory przejścia: x, z, promień, ile otwarty
     this.amount = 0; this.radius = 0; this.grow = 0; this.holes = [null, null];
   }
@@ -76,15 +76,15 @@ export class Tafla {
       was.call(this, s, r); Object.assign(s.uniforms, U);
       s.vertexShader = `varying vec3 vTw;\n${s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vTw = (modelMatrix * vec4(transformed, 1.)).xyz;`)}`;
-      s.fragmentShader = `uniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflA, uReflR, uReflT; uniform vec2 uReflO; uniform vec4 uHoles[2]; varying vec3 vTw;\n${s.fragmentShader.replace('#include <opaque_fragment>', `
+      s.fragmentShader = `uniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflA, uReflR, uReflT; uniform vec2 uReflO; uniform vec4 uHoles[2]; varying vec3 vTw; ${FALE_GL}\n${s.fragmentShader.replace('#include <opaque_fragment>', `
         if (uReflA > 0.) {
           float rd = length(vTw.xz - uReflO), inR = 1. - smoothstep(uReflR - 4., uReflR, rd);
           vec4 rp = uReflM * vec4(vTw.x, 0., vTw.z, 1.);
           if (inR > 0.) {
-            vec2 wob = vec2(sin(vTw.z * .55 + uReflT * 1.3) + sin(vTw.x * 1.3 - uReflT * 1.7) * .5, sin(vTw.x * .5 - uReflT * 1.1) + sin(vTw.z * 1.1 + uReflT * 1.9) * .5) * .004;
+            vec2 wob = vec2(sin(vTw.z * .55 + uReflT * 1.3) + sin(vTw.x * 1.3 - uReflT * 1.7) * .5, sin(vTw.x * .5 - uReflT * 1.1) + sin(vTw.z * 1.1 + uReflT * 1.9) * .5) * .004; vec3 fl = fale(vTw.xz); wob += fl.xy * .08;
             vec3 rc = texture2D(uRefl, rp.xy / rp.w + wob).rgb;
             float fres = .55 + .4 * pow(clamp(1. - abs(normalize(vTw - cameraPosition).y), 0., 1.), 2.);
-            outgoingLight = mix(outgoingLight, rc + outgoingLight * .18, inR * fres * uReflA * .85);
+            outgoingLight = mix(outgoingLight, rc + outgoingLight * .18, inR * fres * uReflA * .85) + (vec3(.7, 1., 1.02) * min(.9, fl.z) + vec3(.34, .30, .24) * clamp((fl.x - fl.y) * .8, -.9, .5)) * inR;
           }
           for (int i = 0; i < 2; i++) { // otwór przejścia: w środku drugi świat bez posadzki, złota krawędź, kręgi rozchodzą się po tafli
             vec4 H = uHoles[i]; if (H.w <= 0.) continue;

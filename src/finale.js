@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=8f37c416';
-import { gash } from './demon.js?v=8f37c416';
-import { toon } from './toon.js?v=8f37c416';
-import { openRift } from './rift.js?v=8f37c416';
-import { perFrame } from './iskry.js?v=8f37c416';
-import { Return, BEGIN, END } from './oddaje.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { gash } from './demon.js?v=a45a8ec4';
+import { toon } from './toon.js?v=a45a8ec4';
+import { openRift } from './rift.js?v=a45a8ec4';
+import { perFrame } from './iskry.js?v=a45a8ec4';
+import { Return, BEGIN, END } from './oddaje.js?v=a45a8ec4';
 
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep } = THREE.MathUtils, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -256,10 +256,11 @@ export class Finale {
     const { boss, player, fx, time } = this.G, { dir, right, look } = this, t = Math.max(this.t, BIND), pos = cam.position, B = boss.center, P = player.pos;
     let fov = 50, roll = 0; if (player.pos.y < .01) player.plant(t < SKID ? 0 : t < HOLD ? 1 : this.back.knelt); // ciało jest już ułożone: buty nie wchodzą w posadzkę
     if (t > SWING && t < SKID + .5) this.G.ult.demon.trail(this.step, t > SWING + .13 && t < HIT); // ręka i kosa są już na swoich miejscach w tej klatce
-    if (t < WAKE) { // nisko, krąży wokół przykuwanego Malgora
+    if (t < WAKE) { // nisko, krąży wokół przykuwanego Malgora; mag bywa na jej drodze, więc na ten czas znika
+      player.mesh.visible = this.t < BIND;
       const k = (t - BIND) / (WAKE - BIND), a = .95 - k * 1.25, r = 16.5 - k * 3;
       pos.copy(dir).multiplyScalar(Math.cos(a) * r).addScaledVector(right, Math.sin(a) * r).setY(1.3 + k * .6); look.copy(B).setY(B.y * .9); fov = 58; roll = .07 - k * .1;
-    } else if (t < COIL) { // powolny najazd na maskę i rozkładające się skrzydła
+    } else if (t < COIL) { // powolny najazd na maga i rozkładające się skrzydła
       const k = (t - WAKE) / (COIL - WAKE), e = 1 - (1 - k) ** 2;
       player.glow.intensity = 1.5;
       pos.copy(P).addScaledVector(dir, -7 + e * 1.6).addScaledVector(right, 1.1 - e * .7).setY(.7 + e * .5); look.copy(P).setY(1.75 + e * .25); fov = 46 - e * 6;

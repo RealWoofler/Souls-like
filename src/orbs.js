@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=8f37c416';
-import { Odlamki } from './kulki.js?v=8f37c416';
+import { ARENA_R } from './world.js?v=a45a8ec4';
+import { Odlamki } from './kulki.js?v=a45a8ec4';
 
 const MAX = 400, BOOM = .3, DIE = .35; // sekundy: rozprysk po trafieniu i rozpad za krawędzią areny
 const still = new THREE.Vector3(0, 0, 1);
@@ -35,7 +35,7 @@ export class Orbs {
     if (pop) this.G.fx.burst(o.p, { n: 8, color: [2.6, .5, .5], speed: 6, size: .2, life: .35 });
   }
 
-  /** Mag odbił kulę: znika z listy, a pocisk zaklęć przejmuje jej wygląd (ten sam pęk grotów, tylko błękitny). */
+  /** Mag odbił kulę: znika z listy, a pocisk zaklęć przejmuje jej wygląd (ten sam pęk grotów, tylko fioletowy). */
   turn(o) {
     const i = this.list.indexOf(o); if (i >= 0) this.list.splice(i, 1);
     return { seed: o.seed, t: Math.max(o.t, .32) };

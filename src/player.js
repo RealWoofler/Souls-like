@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=8f37c416';
-import { toon } from './toon.js?v=8f37c416';
-import { ARENA_R } from './world.js?v=8f37c416';
-import { play } from './audio.js?v=8f37c416';
-import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=8f37c416';
-import { raiseWard } from './odbicie.js?v=8f37c416';
-import { openRift } from './rift.js?v=8f37c416';
-import { dressed } from './stroj.js?v=8f37c416';
-import { crackable, STAGES } from './mask.js?v=8f37c416';
-import { Fabric } from './tkanina.js?v=8f37c416';
-import { perFrame } from './iskry.js?v=8f37c416';
+import { shared } from './fx.js?v=a45a8ec4';
+import { toon } from './toon.js?v=a45a8ec4';
+import { ARENA_R } from './world.js?v=a45a8ec4';
+import { play } from './audio.js?v=a45a8ec4';
+import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=a45a8ec4';
+import { raiseWard } from './odbicie.js?v=a45a8ec4';
+import { openRift } from './rift.js?v=a45a8ec4';
+import { Sciety, flames } from './sciety.js?v=a45a8ec4';
+import { Fabric } from './tkanina.js?v=a45a8ec4';
+import { Ruch } from './mag_ruch.js?v=a45a8ec4';
+import { perFrame } from './iskry.js?v=a45a8ec4';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;
-const DASH_LEN = DASH_SPEED * DASH_TIME, WARP_IN = .07, WARP_OUT = .05; // przez chwilę w środku zrywu maga nie ma nigdzie
+const DASH_LEN = DASH_SPEED * DASH_TIME;
 const PARRY_TIME = .26;
 export const PARRY_CD = .9;
 const BUFFER = .14; // klawisz wciśnięty odrobinę za wcześnie i tak zadziała
@@ -25,7 +25,11 @@ const THIGH = .431, SHIN = .4125, SOLE = .09, STAND = .93, WAIST = 1.08; // prop
 const KNEE = .058, HEEL = .109; // o tyle model ma staw kolanowy z przodu i kostkę z tyłu względem prostej nogi
 /** Droga kostki, gdy stopa jest w powietrzu: [ile za biodrem, ile nad ziemią, pochylenie stopy], od oderwania palców do postawienia. */
 const SWING = [[.50, .24, -1.0], [.45, .46, -.85], [.16, .53, -.45], [-.22, .40, 0], [-.47, .23, .2], [-.42, .115, .18]];
+const IDLE = [-.05, -.30, .17, -.29]; // spoczynek: pochylenie kostura w przód i w bok, miejsce grotu obok maga (w prawo, w przód)
+const LOW = [2.50 - Math.PI * 2, -.56]; // ostrze w spoczynku: pochylenie i wychylenie na bok
 const STANCE = .27, PACE = 1.6; // jaka część kroku to podparcie i jak szybko idzie krok na metr drogi
+/** Gesty zaklęć: mag obraca się przy nich dookoła. */
+const ZAKLECIA = new Set(['chain', 'hole', 'meteor', 'cut', 'spears', 'shade', 'pact']);
 
 export class Player {
   constructor(G) {
@@ -44,19 +48,12 @@ export class Player {
     const g = this.mesh = new THREE.Group();
     const group = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
     // body: całe ciało, obraca się wokół środka; hips: nogi i poły; torso: reszta, zgina się w pasie
-    const body = this.body = group(g, 0, 1, 0), low = group(body, 0, -1, 0);
+    const body = this.body = group(g, 0, 1, 0), low = this.low = group(body, 0, -1, 0);
     this.hips = group(low); this.torso = group(low, 0, WAIST, 0);
-    const chest = group(this.torso, 0, -WAIST, 0);
+    const chest = this.chest = group(this.torso, 0, -WAIST, 0);
     g.scale.setScalar(1.18); // smukły, więc trochę wyższy, żeby był czytelny z daleka
-    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 3.4, 4) }), flat = (r, gr, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, gr, b) });
-    const ink = (color, extra) => toon({ color, hatch: true, ...extra });
-    const mats = {
-      skin: toon({ color: 0xb98468 }), coat: ink(0x1c5064), lining: ink(0xa62c42, { side: THREE.DoubleSide }), gold: ink(0xd99a34, { side: THREE.DoubleSide }), linen: ink(0xcfc6b2), black: ink(0x3a3848), leather: ink(0x7d5234),
-      hair: ink(0xd9a94e), hairD: ink(0x7a5428), sash: ink(0xcc4f42), pioro: ink(0x2b2842, { side: THREE.DoubleSide }), pioroJ: ink(0x4a4568, { side: THREE.DoubleSide }), wood: ink(0x5c4032), bone: ink(0xdfe4ee, { emissive: 0x2a2c36 }), armor: ink(0x9a917f), tusz: flat(.012, .01, .02),
-      tafla: ink(0x5cc4cf, { emissive: 0x0a2a30 }), taflaG: ink(0x1d6878, { emissive: 0x06161c }), taflaJ: flat(.75, 1.9, 2.05), zar: flat(3.2, .3, .16), zarJ: flat(4, 2, .9), crystal: glow,
-    };
-    this.head = group(chest, 0, 1.45, .02);
-    this.tails = group(this.hips, 0, 1.1, 0); this.cape = group(chest, 0, 1.46, 0);
+    this.head = group(chest, 0, 1.45, .02); // głowy tu nie ma: to tylko kark, z którego bucha ogień
+    this.tails = group(this.hips, 0, 1.1, 0);
     this.armL = group(chest, -.172, 1.405, 0); this.armR = group(chest, .172, 1.405, 0);
     this.foreL = group(this.armL, -.035, -.27, .035); this.foreR = group(this.armR, .035, -.27, .035);
     this.bootL = group(this.hips, -.068, .93, 0); this.bootR = group(this.hips, .068, .93, 0);
@@ -64,28 +61,19 @@ export class Player {
     this.staff = group(this.foreR, -.035, -.33, -.12);
     // kostur i Ostrze odbicia mają ten sam chwyt: w złotej sali kostur chowa się w dłoń, a z rękojeści wyrasta ostrze
     this.staffBody = group(this.staff); this.miecz = group(this.staff); this.bladeTip = group(this.miecz, .1, 1.5, 0);
-    this.crystal = group(this.staffBody, 0, 1.16, 0);
-    mats.mask = ink(0xdfe4ee, { emissive: 0x2a2c36 }); this.mask = crackable(mats.mask);
-    for (const o of [...this.G.models.mag.children]) {
-      const key = o.name.split('_')[0], name = o.material.name;
-      o.material = dressed(key, name, o.geometry, mats[name], () => ink(mats[name].color, { side: mats[name].side }));
-      if (key !== 'head' && name === 'bone') o.material = mats.armor; // kość na zbroi jest starsza i ciemniejsza, żeby maska była najjaśniejsza
-      if (key === 'head' && o.material === mats.bone) { o.geometry.computeBoundingBox(); const q = o.geometry.boundingBox; if (q.max.x - q.min.x > .1) o.material = mats.mask; } // rogi są z tej samej kości
-      o.castShadow = o.material !== glow && o.material !== mats.tusz;
-      (key === 'body' ? chest : key === 'staff' ? this.staffBody : this[key]).add(o);
-      if (key === 'cape' || key === 'tails') o.frustumCulled = false;
-    }
-this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMesh).map((o) => { // stopa zgina się w kostce
+    this.crystal = group(this.staffBody, 0, 1.16, 0); // crystal: kamień w kosturze, z niego wychodzą strzały
+    this.look = new Sciety(this, this.G.models.mag);
+    this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMesh).map((o) => { // stopa zgina się w kostce
       const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, w = new Float32Array(p.count); let any = false; for (let i = 0; i < p.count; i++) { w[i] = 1 - THREE.MathUtils.smoothstep(p.getY(i), -.44, -.35); any ||= w[i] > 0; } return any && { o, p, n, w, p0: p.array.slice(), n0: n.array.slice() };
     }).filter(Boolean));
-    this.glow = new THREE.PointLight(0x66ddff, 7, 9, 1.8);
+    this.glow = new THREE.PointLight(0x9a8cff, 7, 9, 1.8);
     this.glow.position.set(.6, 1.6, -.6);
-    g.add(body, this.glow); this.fabric = new Fabric(this);
-    this.G.scene.add(g);
+    g.add(body, this.glow); this.fabric = new Fabric(this, [this.look.lite.tails]);
+    this.G.scene.add(g); if (this.G.models.ruch) this.ruch = new Ruch(this, this.G.models.ruch);
   }
 
   reset() {
-    this.hp = this.maxHp; this.pose = this.act = null; this.broken = this.gold = this.stage = 0;
+    this.hp = this.maxHp; this.pose = this.act = null; this.broken = this.gold = 0; this.lit = 7;
     this.pos.set(0, 0, 20); this.vel.set(0, 0, 0);
     this.center.set(0, 1, 20);
     this.grounded = true; this.coyote = 0; this.leap = false;
@@ -93,11 +81,11 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     this.warpT = 9; this.body.visible = true; this.body.scale.setScalar(1); this.G.world.setLens(null, 0, 0, 1);
     this.dashT = this.dashCd = this.iframes = this.castT = this.hurtT = this.walk = 0;
     this.squash = this.crouch = this.run = this.thrust = this.engaged = this.face = 0; this.back = false; this.foot = 0;
-    this.springs = {}; this.was = null; this.skid = this.ankL = this.ankR = 0; this.fabric.reset(); this.want = { jump: 0, dash: 0, parry: 0 };
+    this.springs = {}; this.was = this.wasVy = this.soft = this.ikR = this.lastMp = this.gest = null; this.fresh = true; this.leanW = this.hopT = this.spin = this.palm = 0; this.shownHp = 1; this.look.reset(); this.skid = this.ankL = this.ankR = 0; this.fabric.reset(); this.want = { jump: 0, dash: 0, parry: 0 };
     this.L = { th: .2, kn: .3 }; this.R = { th: -.15, kn: .2 };
-    this.mesh.visible = true; this.mesh.rotation.set(0, 0, 0, 'YXZ'); this.dive = null; this.blade = 0;
+    this.mesh.visible = true; this.mesh.rotation.set(0, 0, 0, 'YXZ'); this.dive = null; this.blade = 0; this.slide = 0;
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 1, 0);
-    this.mesh.position.copy(this.pos);
+    this.mesh.position.copy(this.pos); this.ruch?.reset();
   }
 
   staffTip(out = new THREE.Vector3()) { return (this.blade > .5 ? this.bladeTip : this.crystal).getWorldPosition(out); }
@@ -110,11 +98,13 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     this.staffBody.visible = hide > .01; this.staffBody.scale.set(Math.max(.01, hide ** .5), Math.max(.01, hide), Math.max(.01, hide ** .5));
     this.miecz.visible = grow > .01; this.miecz.scale.set(Math.min(1, grow * 2.5) || .01, grow || .01, Math.min(1, grow * 2.5) || .01);
     if (dt && k > 0 && k < 1 && Math.random() < dt * 40) { const p = (k > .5 ? this.bladeTip : this.crystal).getWorldPosition(new THREE.Vector3()); this.G.fx.burst(p, { n: 2, color: [.5, 2.2, 2.5], speed: 2, size: .18, life: .35 }); }
-    if (dt && was < 1 && this.blade >= 1) { this.G.fx.burst(this.bladeTip.getWorldPosition(new THREE.Vector3()), { n: 26, color: [1.2, 2.6, 2.8], speed: 5, size: .25, life: .45 }); play('ready'); }
+    if (dt && was < 1 && this.blade >= 1) { this.G.fx.burst(this.bladeTip.getWorldPosition(new THREE.Vector3()), { n: 26, color: [1.2, 2.6, 2.8], speed: 5, size: .25, life: .45 }); play('gotowe'); }
   }
   cast(t = .25) { this.castT = t; }
-  /** Gest zaklęcia albo strzału (nazwa z gesty.js). */
-  gesture(name) { this.gest = { name, t: 0 }; }
+  /** Gest zaklęcia albo strzału (nazwa z gesty.js). Zaczyna się z pozy, w której mag właśnie jest. */
+  gesture(name) { this.gest = { name, t: 0, from: this.lastMp }; if (ZAKLECIA.has(name)) this.spin = (this.spin || 0) - Math.PI * 2; this.ruch?.czar?.start(name); }
+  /** Ruch, którego stary system nie ma: wyrwanie włóczni, wspólne cięcie z bliźniakiem, połączenie zaklęć (wait: poczeka, aż mag skończy). */
+  show(name, wait = false) { const c = this.ruch?.czar; if (wait) c?.accent(name); else c?.start(name); }
 
   /** Zwraca false (nietykalny), true (trafiony) albo "parry" (odbite). poise = ile równowagi traci boss po odbiciu. */
   hurt(dmg, from, poise = 6) {
@@ -135,7 +125,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     fx.light(this.center, 0xff3344, 60, .3);
     if (from) {
       const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
-      this.vel.x = dx / d * 14; this.vel.z = dz / d * 14;
+      this.vel.x = dx / d * 14; this.vel.z = dz / d * 14; if (this.ruch?.chod) this.ruch.chod.push = Math.atan2(-dx, -dz);
     }
     hud.hurt(); play('hurt');
     if (this.G.boss.rage > 0) this.G.boss.eat(60); // w szale Malgor leczy się ciosami
@@ -159,7 +149,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     const f = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
     const s = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
     let mx = -sin * f + cos * s, mz = -cos * f - sin * s;
-    const ml = Math.hypot(mx, mz);
+    const ml = Math.hypot(mx, mz); this.wish = ml > 0; // gracz trzyma kierunek (dla animacji: hamowanie zaczyna się od puszczenia klawisza)
     if (ml) { mx /= ml; mz /= ml; }
 
     this.dashCd = Math.max(0, this.dashCd - dt);
@@ -201,7 +191,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
       vel.y = 0; this.warpT = 0;
       this.warpFrom = pos.clone(); this.warpTo = this.landing();
       openRift(this.G, this.warpFrom, this.warpTo, DASH_TIME);
-      play('dash');
+      play('zryw');
     }
     if (this.dashT > 0) {
       this.dashT -= dt;
@@ -303,12 +293,9 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     return to;
   }
 
-  /** Mag kurczy się w szczelinę, znika i wyskakuje z drugiej, lekko rozciągnięty. */
+  /** W drodze maga nie widać: na starcie i na końcu zastępuje go sylwetka z ognia (rift.js), a po wyjściu jest już cały. */
   warp() {
-    const t = this.warpT, b = this.body, back = t - DASH_TIME + WARP_OUT;
-    if (t > 1) { b.visible = true; return; }
-    b.visible = t < WARP_IN || back > 0;
-    if (t < WARP_IN) { const k = t / WARP_IN; b.scale.set(1 - k * .92, 1 - k * .5 + Math.sin(k * 3) * .35, 1 - k * .92); } else if (back > 0) { const k = Math.min(1, back / .24), w = 1 - Math.exp(-k * 7) * Math.cos(k * 9); b.scale.set(Math.max(.1, w), 1 + (1 - w) * .45, Math.max(.1, w)); if (k === 1) b.scale.setScalar(1); }
+    const t = this.warpT, b = this.body; b.visible = t <= 0 || t >= DASH_TIME - .001; b.scale.setScalar(1);
   }
 
   /** Sprężyna: dogania cel z rozpędem; damp < 1 lekko przelatuje i wraca, stąd wrażenie ciężaru. */
@@ -332,7 +319,8 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
   animate(dt, still = false) {
     const G = this.G, t = G.time, v = this.vel, pose = this.pose, act = this.act, // act: poza odgrywana w scenie końcowej
       ult = !!G.ult?.active, ease = (r) => 1 - Math.exp(-r * dt);
-    const speed = still ? 0 : Math.hypot(v.x, v.z), dash = !ult && this.dashT > 0, ground = this.grounded && !dash, heading = Math.atan2(-v.x, -v.z);
+    this.ruch?.before(); // nowy system animacji (mag_ruch.js) oddaje grupy w takim stanie, w jakim zostawił je ten ruch
+    const byRig = this.mPose?.rig, speed = still ? 0 : Math.hypot(v.x, v.z), dash = !ult && this.dashT > 0, ground = this.grounded && !dash, heading = Math.atan2(-v.x, -v.z);
     const wind = G.spells?.charging ? Math.min(1, G.spells.charge / .5) : 0;
     this.mesh.position.copy(this.pos);
     this.thrust = Math.max(0, this.thrust - dt * 4);
@@ -351,26 +339,28 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     } else { this.back = false; if (moving) face = heading; }
     const turn = wrap(face - this.face), old = this.face; this.springs.face ||= { x: old, v: 0 };
     this.face = this.swivel('face', face, dash ? 45 : ult ? 34 : this.mPose ? 30 : fight ? 26 : moving ? 21 : 9, .9, dt); const step = wrap(this.face - old); this.mesh.rotation.y = this.face;
-    const look = wrap(G.yaw - this.face), swing = Math.sin(this.walk);
+    const look = wrap(G.yaw - this.face), swing = Math.sin(this.walk), bl = this.blade || 0;
     const hipY = this.spring('hipY', clamp(legs, -.95, .95), 20, .9, dt);
     // gest zaklęcia albo ładowanie strzału (gesty.js); walka wręcz ma pierwszeństwo
     let gp = null;
-    if (this.gest) { this.gest.t += dt; gp = gestPose(this.gest); if (!gp) this.gest = null; }
+    if (this.gest) { this.gest.t += dt; gp = gestPose(this.gest); if (!gp) this.gest = null; else if (this.gest.from) { const F = this.gest.from, q = THREE.MathUtils.smoothstep(this.gest.t, 0, .11); if (q < 1) { const w = lerp(F.w ?? 1, 1, q); gp = { ...gestMix(F, gp, q), w: Math.max(gp.w, w * (1 - q) + gp.w * q), grip: gp.grip, k: gp.k }; } } }
     if (wind > 0 && !gp) { const c = G.spells.charge, k = THREE.MathUtils.smoothstep(c / .55, 0, 1), sh = c > .55 ? Math.sin(t * 60) * .03 : 0; gp = { ...gestMix(CHARGE0, CHARGE1, k), w: Math.min(1, c / .06), k: 26 }; gp.r = [gp.r[0] + sh, gp.r[1], gp.r[2], gp.r[3] + sh, gp.r[4]]; } // naciąga strzał coraz mocniej, przy pełnym kostur drży
-    const mp = !act && !pose && !this.dive ? this.mPose ?? gp : null; // cios ostrzem (wrecz.js) albo gest
-    const mw = mp ? mp.w ?? 1 : 0, twist = (fight ? clamp(look, -.8, .8) : moving ? 0 : -.1) - wind * .4 + this.thrust * .5 + (act || pose)?.twist * 1 || 0; // mw: ile pozy ciosu (po ciosie gaśnie do zwykłej postawy)
+    const mp = !act && !pose && !this.dive ? (byRig ? null : this.mPose) ?? gp : null; // cios ostrzem (wrecz.js) albo gest
+    this.lastMp = mp && (mp.w ?? 1) > .12 ? mp : null;
+    const mw = mp ? mp.w ?? 1 : 0, twist = (fight ? clamp(look, -.8, .8) : moving ? clamp(turn, -1.2, 1.2) * .38 : -.1) - wind * .4 + this.thrust * .5 + (act || pose)?.twist * 1 || 0; // mw: ile pozy ciosu (po ciosie gaśnie do zwykłej postawy)
     const torsoY = this.spring('torsoY', mp ? lerp(twist, mp === gp ? twist + mp.tw : mp.tw, mw) : twist, mp ? lerp(24, mp.k * .75, mw) : 24, mp ? lerp(.7, .62, mw) : .7, dt);
-    const sway = swing * .055 * run + Math.sin(t * .85) * .022 * (1 - run); // ciężar przechodzi z nogi na nogę, w miejscu też
-    this.hips.rotation.y = hipY - swing * .13 * run + (mp ? mp.tw * .25 * mw : 0); this.hips.rotation.z = sway; // w cięciu biodra idą trochę za tułowiem: ciężar przechodzi w cios
+    const sway = Math.sin(t * .85) * .022 * (1 - run), drop = swing * .022 * run; // w miejscu ciężar przechodzi z nogi na nogę; w biegu miednica opada tylko lekko po stronie nogi w powietrzu, bez jazdy na boki
+    const calm = this.calmW = (this.calmW ?? 0) + ((bl > .5 && ground && !mp && !act && !pose && !ult && !this.dive && !this.held ? (1 - run) : 0) - (this.calmW ?? 0)) * ease(9), hipX = .034 * calm, hipZ = .055 * calm; // stanie z ostrzem: ciężar na prawej nodze, lewa luźno z przodu
+    this.hips.rotation.y = hipY - swing * .16 * run - .16 * calm + (mp ? mp.tw * .25 * mw : 0); this.hips.rotation.z = sway + drop + hipZ; this.hips.position.x = .95 * Math.sin(drop + hipZ) + hipX; // w cięciu biodra idą trochę za tułowiem: ciężar przechodzi w cios
 
     // --- krok: długość kroku zależy od prędkości, więc stopy nie ślizgają się po ziemi
     const shuffle = ground && !moving && !ult && !this.mPose ? Math.min(.3, Math.abs(step / (dt || 1)) * .08) : 0, amp = Math.max(run, shuffle, ground && !ult && !dash ? Math.min(1, speed / SPEED) : 0); /* krok od razu za prędkością, inaczej stopa na starcie jedzie razem z ciałem */
     this.walk += (this.back ? -1 : 1) * (ground ? speed * PACE + shuffle * 30 : 0) * dt;
     const foot = Math.floor(this.walk / Math.PI + .5);
-    if (foot !== this.foot) { this.foot = foot; if (run > .7 && ground) G.fx.burst(this.pos, { n: 4, color: [.3, .36, .5], speed: 1.6, up: 1.2, size: .35, life: .35, spread: .3 }); }
+    if (foot !== this.foot) { this.foot = foot; if (run > .7 && ground && !this.ruch?.moves) G.fx.burst(this.pos, { n: 4, color: [.3, .36, .5], speed: 1.6, up: 1.2, size: .35, life: .35, spread: .3 }); }
     const air = clamp(v.y / JUMP, -1, 1), spin = pose && (Math.abs(pose.x) > .8 || Math.abs(pose.y || 0) > .1);
-    this.squash = Math.max(0, this.squash - dt * 5); this.skid = this.grounded && !dash && !ult ? Math.max(0, this.skid - dt * 5) : 0;
-    this.crouch += (this.squash - this.crouch) * ease(26);
+    this.squash = Math.max(0, this.squash - dt * 4.2); this.skid = this.grounded && !dash && !ult ? Math.max(0, this.skid - dt * 5) : 0;
+    this.crouch = Math.max(-.12, this.spring('crouch', this.squash, this.squash > (this.springs.crouch?.x ?? 0) ? 34 : 15, .62, dt)); // przysiad po lądowaniu: szybko w dół, miękko w górę z lekkim odbiciem
     const arc = (from, top, to) => { const a = Math.max(0, air), b = Math.max(0, -air); return top.map((q, i) => q + (from[i] - q) * a * a + (to[i] - q) * Math.sqrt(b)); }; // skok: wybicie, szczyt, sięganie do ziemi
     const high = -.03 + .045 * Math.cos(this.walk * 2 - 2.6); // biodra: najniżej w środku podparcia, najwyżej w locie
     /** Bieg: w podparciu stopa jedzie po ziemi dokładnie z prędkością ciała, potem zatacza łuk; kolano i biodro wynikają z położenia kostki. */
@@ -391,7 +381,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
       else if (dash) [th, kn] = lunge;
       else if (!ground && !ult) { [th, kn] = arc(push, up, down); if (this.held) th += Math.sin(t * 17 + phase) * .5; if (air < -.3 && !this.held) ft = .1; }
       else {
-        const g = gait(phase), w = Math.min(1, amp * 1.25); th = lerp(idle[0], g[0], w); kn = lerp(idle[1], g[1], w); ft = g[2] * w;
+        const g = gait(phase), w = Math.min(1, amp * 1.25), i = phase ? [-.10, .05] : [.36, .50]; th = lerp(lerp(idle[0], i[0], calm), g[0], w); kn = lerp(lerp(idle[1], i[1], calm), g[1], w); ft = g[2] * w;
         th += this.crouch * .75; kn += this.crouch * 1.5;
         if (this.skid > 0) { const s = Math.min(1, this.skid * 1.6, (1 - this.skid) * 4); th = lerp(th, slide[0], s); kn = lerp(kn, slide[1], s); ft = lerp(ft, slide[2], s); }
       }
@@ -405,7 +395,7 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     const { L, R } = this;
     leg(L, 0, [.24, .3], [1.15, 1.75], [.42, .32], [1.15, 1.05], [.95, 1.2], [.80, .28, .35]);
     leg(R, Math.PI, [-.14, .2], [.45, 1.6], [-.02, .5], [-.8, .45], [-.65, .2], [-.15, 1.15, -.5]);
-    this.bootL.rotation.set(L.th, 0, -.05 * (1 - run)); this.bootR.rotation.set(R.th, 0, .07 * (1 - run));
+    const splay = hipZ + hipX / .93; this.bootL.rotation.set(L.th, .20 * calm, -.05 * (1 - run) - splay - .03 * calm); this.bootR.rotation.set(R.th, -.10 * calm, .07 * (1 - run) - splay); // stopy zostają na miejscu, gdy biodra przechodzą nad jedną nogę
     this.shinL.rotation.x = -L.kn; this.shinR.rotation.x = -R.kn;
     // biodra są tak nisko, żeby niższa stopa dotykała ziemi; w biegu dochodzi krótki lot między krokami
     const reach = ({ th, kn, ft }) => { const s = th - kn, tip = s + ft; return THIGH * Math.cos(th + KNEE) + SHIN * Math.cos(s - HEEL) + SOLE * Math.cos(tip) + Math.max(0, -Math.sin(tip)) * .15; };
@@ -419,104 +409,141 @@ this.feet = ['L', 'R'].map((k) => this['shin' + k].children.filter((o) => o.isMe
     const A0 = this.was ||= { f: 0, r: 0 }, push = dt ? clamp((ahead - A0.f) / dt / 12, -1, 1) : 0, slip = dt ? clamp((right - A0.r) / dt / 12, -1, 1) : 0; // ruszanie i hamowanie
     A0.f = ahead; A0.r = right;
     const pain = this.hurtT > 0 ? .5 * this.hurtT / .4 : 0;
-    const bend = this.spring('bend', act ? act.bend : (dash ? -.5 : -ahead * .2 - push * .42) - this.crouch * .35 + pain - this.thrust * .12 + wind * .07 + (mp ? mp.bend * mw : 0) + (ground ? Math.sin(t * 1.9) * .012 : -v.y * .008), act ? 26 : mp ? lerp(15, 22, mw) : 15, .55, dt);
+    const bend = this.spring('bend', act ? act.bend : (dash ? -.5 : -ahead * lerp(.2, .29, run) - push * .42) - this.crouch * .42 + pain - this.thrust * .12 + wind * .07 + (mp ? mp.bend * mw : 0) + (ground ? Math.sin(t * 1.9) * .012 : -v.y * .008), act ? 26 : mp ? lerp(15, 22, mw) : 15, .55, dt);
     const tilt = this.spring('tilt', act ? act.tilt : -right * .13 - slip * .30 - clamp(turn, -1, 1) * -.12 * run, act ? 24 : 13, .55, dt);
-    this.torso.rotation.set(bend, torsoY + swing * .17 * run, tilt - sway * 1.5);
+    this.torso.rotation.set(bend + Math.cos(this.walk * 2 - 2.0) * .022 * run + (.035 + Math.sin(t * 1.5) * .014) * calm, torsoY + swing * .31 * run - .20 * calm, tilt - sway * 1.5 - hipZ * .9 - swing * .31 * run * Math.tan(clamp(bend, -.6, .6)) * .6); // barki skręcają się przeciwnie do bioder i niosą ręce, a przy każdym lądowaniu klatka lekko siada
     // pozy z super ataku dochodzą sprężyną, więc jedna przechodzi w drugą zamiast przeskakiwać
     b.rotation.set(this.swivel('rollX', pose ? pose.x : 0, 26, .72, dt) + (pose ? 0 : bend * .2), this.swivel('rollY', act ? act.turn : pose?.y || 0, act ? 20 : 34, act ? .75 : .85, dt), this.swivel('rollZ', pose ? pose.z : 0, 20, .65, dt) + (pose ? 0 : tilt * .4));
     b.position.y = 1 + this.lift;
 
     // --- głowa patrzy na cel, o ile kark na to pozwala
     const neck = wrap(look - torsoY - (act ? b.rotation.y : 0)), headY = Math.abs(look) > 2.1 ? 0 : clamp(neck, -1.05, 1.05);
-    this.head.rotation.set(this.spring('headX', -bend * .7 + (Math.abs(look) < 1.6 ? G.pitch * .35 : 0) + (act?.look?.[0] ?? 0), 14, .7, dt), this.spring('headY', headY - swing * .12 * run + (act?.look?.[1] ?? 0), 13, .8, dt), this.spring('headZ', -tilt * .8, 10, .6, dt));
+    this.head.rotation.set(this.spring('headX', -bend * .7 + (Math.abs(look) < 1.6 ? G.pitch * .35 : 0) + (act?.look?.[0] ?? 0), 14, .7, dt), this.spring('headY', headY + .16 * calm + (act?.look?.[1] ?? 0), 13, .8, dt) - swing * .27 * run, this.spring('headZ', -tilt * .8, 10, .6, dt) + hipZ * .6); // głowa patrzy prosto, choć barki pracują
 
     // --- ręce: [bark w przód, bark w bok, łokieć]; kostur ma jeszcze pochylenie i obrót w poprzek
     const breathe = Math.sin(t * 1.9) * .03;
-    let l = [.1 + breathe, -.15, .35], r = [.28 + breathe, .16, .6, -.32, 0], k = 15;
-    const bl = this.blade || 0; // Ostrze odbicia: spoczynek z ostrzem nisko przed sobą, w biegu ostrze ciągnie się za magiem
-    if (bl) r = lerpAll(r, [.42 + breathe, .08, 1.15, -1.1, -.1], bl); // straż środkowa: dłonie przed pasem, łokcie ugięte, ostrze skośnie w górę ku przeciwnikowi
-    if (run > .2) { l = lerpAll(l, [-swing * .6 + .22, -.2, 1.15], run); r = lerpAll(r, bl > .5 ? (fight ? [.42 + swing * .14, .26, .9, -1.9, -.25] : [swing * .3, .32, .62, 2.45, .12]) : fight ? [.35 + swing * .14, .24, .85, -.5, 0] : [swing * .35, .28, .7, -.85, 0], run); k = 22; }
-    if (!ground && !ult) { l = arc([.9, -.45, .5], [.35, -.9, .9], [.15, -1.4, .35]); r = arc([.95, .25, .7, -.7, 0], [.5, .55, 1, -.4, 0], [.25, .85, .6, -.1, 0]); k = 11; } // ręce zostają w górze, kiedy ciało już opada
+    let l = [.12 + breathe, -.2, .55], r = [.34 + breathe, .52, .72, IDLE[0], G.finale?.on ? -.06 : IDLE[1]], k = 14; // w zakończeniach kostur stoi prosto i nie zasłania sceny
+    // Ostrze odbicia: w spoczynku wisi nisko w jednej ręce, sztychem ku posadzce, z boku i lekko za magiem; w biegu ciągnie się tak samo
+    if (bl) { r = lerpAll(r, [-.06 + breathe * .6, .30, .42, LOW[0], LOW[1]], bl); l = lerpAll(l, [-.02 + breathe, -.17, .34], bl); }
+    // w biegu kostur stoi przy prawym ramieniu, a pracują bark i lewa ręka; w walce drzewce schodzi lekko do przodu
+    if (run > .02) { l = lerpAll(l, [-swing * .58 + .2, -.2, 1.1 - swing * .2], run); r = lerpAll(r, bl > .5 ? [-.10 + swing * .26, .34, fight ? .66 : .54, LOW[0] - .16 + swing * .05, LOW[1] + .14] : fight ? [.16 + swing * .20, .38, 1.5, -.36 + swing * .05, -.34] : [-.02 + swing * .28, .42, 1.66 - swing * .12, -.12 + swing * .07, -.40], run); k = lerp(k, 21, run); }
+    if (!ground && !ult) { l = arc([.55, -.5, .6], [.45, -.95, .85], [.2, -1.25, .5]); r = bl > .5 ? arc([.1, .45, .55, LOW[0] + .1, -.5], [.05, .62, .7, LOW[0] - .1, -.5], [-.15, .8, .5, LOW[0] - .35, -.6]) : arc([.62, .28, .95, -.16, -.06], [.28, .42, 1.25, -.26, -.18], [.22, .5, 1.05, -.04, -.22]); k = 13; } // wybicie, szczyt, sięganie do ziemi: kostur prawie pionowo przy boku
     if (this.held) { l[0] += Math.sin(t * 21) * .5; r[0] += Math.sin(t * 19) * .4; }
-    if (dash) { l = [-.9, -.4, .5]; r = [-.55, .35, .6, -1.25, 0]; k = 30; }
+    if (dash) { l = [-.9, -.4, .5]; r = bl > .5 ? [-.5, .42, .45, LOW[0] - .3, -.3] : [-.55, .35, .6, -1.25, 0]; k = 30; }
     if (wind) { l = lerpAll(l, [.95, -.12, .35], wind); r = lerpAll(r, [.15, .42, 1.75, .1, 0], wind); k = 20; }
-    else if (this.castT > 0 && !ult && this.thrust <= 0) { l = [1.2, -.55, .4]; r = [2.2, .18, .35, -.15, 0]; k = 24; }
+    else if (this.castT > 0 && !ult && this.thrust <= 0 && !byRig) { l = [1.2, -.55, .4]; r = [2.2, .18, .35, -.15, 0]; k = 24; }
     if (this.thrust > 0) { l = [-.45, -.45, .7]; r = [1.4, .05, .12, -1.05, 0]; k = this.thrust > .5 ? 40 : 14; }
     if (mp && !dash) { l = lerpAll(l, mp.l, mw); r = lerpAll(r, mp.r, mw); k = lerp(k, mp.k, mw); }
-    if (pose) { l = [.35, -.85, .7]; r = [pose.arm - .2, .2, .2, pose.arm - .95, 0]; k = 30; }
-    if (this.dive && !act) { const up = !this.dive.crossed || this.dive.flip > 1.2; l = up ? [3.0, -.12, .12] : [1.6, -1.25, .3]; r = up ? [3.0, .12, .12, .05, 0] : [1.6, 1.25, .3, -.6, 0]; k = 32; } // nurek: ręce z bronią nad głową; po wyjściu z tafli ramiona rozłożone
+    if (pose) { const drag = clamp(v.length() / 14, 0, 1); l = [.35 - drag * .45 + Math.sin(t * 2.3) * .1, -.85 - Math.sin(t * 1.7) * .12, .7 - drag * .2]; /* w locie lewa ręka ciągnie się za ciałem i pracuje jak nogi */ r = [pose.arm - .2, .2, .2, pose.arm - .95, 0]; k = 30; }
+    if (this.dive && !act) { const up = !this.dive.crossed || this.dive.flip > 1.2, f = THREE.MathUtils.clamp(-this.vel.y / 15, -1, 1); l = up ? [3.0, -.12, .12] : [1.0 + .7 * f, -.95 - .35 * f, .45 - .2 * f]; r = up ? [3.0, .12, .12, .05, 0] : [.95 + .45 * f, .8 + .3 * f, .75 - .3 * f, -.55 + .3 * f, -.2]; k = up ? 32 : 13; } // nurek: ręce z bronią nad głową; po wyjściu z tafli ramiona idą w dół przy wznoszeniu i rozkładają się przy spadaniu
+    if (this.hurtT > 0 && !act && !pose && !ult && !dash) { const q = Math.min(1, this.hurtT / .3); l = lerpAll(l, [.75, -.95, .7], q); r = lerpAll(r, bl > .5 ? [.35, .75, .8, LOW[0] + .5, -.7] : [.5, .55, 1.0, .22, -.25], q); k = 22; } // trafiony: ramiona idą szeroko, kostur odlatuje do tyłu
     if (act) { l = act.l; r = act.r; k = act.k; }
+    // kostur jest lekki i prowadzi go dłoń: w zwykłym ruchu trzyma pion niezależnie od tułowia, przy ruszaniu na chwilę zostaje w tyle, przy hamowaniu leci dalej i szybko wraca
+    const plain = !act && !pose && !ult && !dash && !this.dive && bl < .5, own = plain ? 1 - mw * .85 - (1 - mw) * Math.min(1, wind + (this.castT > 0 || this.thrust > 0 ? 1 : 0)) * .6 : 0; this.ownW = (this.ownW ?? own) + (own - (this.ownW ?? own)) * ease(18);
+    const jolt = clamp(v.y - (this.wasVy ?? v.y), -15, 15); this.wasVy = v.y;
+    if (own > 0 && dt && this.springs.kX) { const { kX, kZ, aRx } = this.springs; kX.v += (push * 46 * dt - jolt * .16) * own; kZ.v += (slip * 46 * dt - step * 2.2) * own; aRx.v -= (push * 9 * dt + jolt * .12) * own; if (this.springs.aLx) this.springs.aLx.v -= jolt * .10 * own; }
+    const near = act || pose || dash || this.dive || this.mPose || this.gest?.t < .05 || this.fresh ? 1 : ease(mp ? 80 : 32); this.fresh = false; // cel ręki sam rusza miękko, więc zmiana ruchu nie szarpie
+    if (!this.soft || near === 1) this.soft = { l, r }; else { this.soft.l = lerpAll(this.soft.l, l, near); this.soft.r = lerpAll(this.soft.r, r, near); } l = this.soft.l; r = this.soft.r;
     // ręce mają rozpęd: ruszają miękko, lekko przelatują cel i wracają, a łokieć i kostur dochodzą po barku
     const A = this.armL.rotation, B = this.armR.rotation, C = this.foreL.rotation, D = this.foreR.rotation, S = this.staff.rotation, K = k * 1.35;
-    A.y = 0; A.x = this.spring('aLx', l[0], K, .72, dt); A.z = this.spring('aLz', l[1], K, .72, dt); C.x = Math.max(.05, this.spring('eL', l[2], K * .85, .62, dt));
+    const light = bl < .5 && !this.mPose, spring = light ? .52 : .62, heavy = lerp(K * (light && mp ? 1.12 : .9), bl > .5 ? 17 : 18.5, plain || bl > .5 && !mp && !act && !pose && !dash && !this.dive ? 1 - mw : 0); // ostrze buja się wolniej niż ręka, a lekki kostur idzie zaraz za nadgarstkiem i sprężyście wraca
+    A.y = B.y = 0; A.x = this.spring('aLx', l[0], K, .72, dt); A.z = this.spring('aLz', l[1], K, .72, dt); C.x = Math.max(.05, this.spring('eL', l[2], K * .85, .62, dt));
     B.x = this.spring('aRx', r[0], K, .72, dt); B.z = this.spring('aRz', r[1], K, .72, dt); D.x = Math.max(.05, this.spring('eR', r[2], K * .85, .62, dt));
     D.z = this.spring('fold', act?.fold ?? 0, K * .7, .8, dt); // przedramię w poprzek piersi: dłoń na sercu
-    S.x = this.spring('kX', r[3], K * .9, .66, dt) - B.x - D.x; S.z = this.spring('kZ', r[4], K * .9, .66, dt);
+    this.staff.position.copy(this.staffAt ||= this.staff.position.clone()); // bez przesunięcia z poprzedniej klatki w dłoni (staffFloor)
+    S.y = 0; S.x = this.spring('kX', r[3], heavy, spring, dt) - bend * 1.15 * this.ownW - B.x - D.x; S.z = this.spring('kZ', r[4], heavy, spring, dt) - tilt * 1.2 * this.ownW;
     // Ostrze odbicia ma rękojeść na dwie dłonie: lewa łapie ją pod prawą, kiedy tylko sięga (w szerokich cięciach i wirze puszcza)
-    const gw = (this.blade || 0) > .5 && !this.dive && !act && !pose && !this.held && !dash ? (mp ? lerp(1 - run * .8, mp.grip ?? 1, mw) : 1 - run * .8) : 0;
+    const gw = (this.blade || 0) > .5 && !this.dive && !act && !pose && !this.held && !dash ? (mp ? (mp.grip ?? 1) * mw : 0) : 0;
     if (gw > .01) this.twoHands(); else { if ((this.gripW ?? 0) < .01) this.ikQ = null; this.gripReach = 1; } // zasięg liczony co klatkę, więc ręka zawsze wraca na rękojeść, gdy tylko sięga
     this.gripW = (this.gripW ?? 0) + (gw * (this.gripReach ?? 1) - (this.gripW ?? 0)) * ease(16);
     if (this.gripW > .01) this.applyGrip(this.gripW);
 
-    this.crystal.rotation.y += dt * (3 + wind * 9); this.weapon(dt); this.staffFloor();
+    // drzewce toczy się w palcach wokół własnej osi (kamień stoi w miejscu): szeroka strona głowicy jest zawsze do kamery, a zaklęcie dokłada pełny obrót
+    this.palm = (this.palm || 0) + wrap((act || G.finale?.on ? 0 : look) - (this.palm || 0)); this.staffBody.rotation.y = this.spring('roll', this.palm + (this.spin || 0), 11, .78, dt);
+    this.weapon(dt);
+    const lean = plain && ground && !mp && !this.held && !wind && this.castT <= 0 && this.thrust <= 0 && this.hurtT <= 0 && run < .2 && bl < .01 && this.crouch < .3 ? 1 : 0; this.leanW = clamp((this.leanW || 0) + (lean ? 2.6 : dash ? -16 : mp || act || pose ? -9 : -6) * dt, 0, 1);
+    if (this.leanW > 0) this.plantStaff(mp ? this.leanW ** 1.3 : THREE.MathUtils.smoothstep(this.leanW, 0, 1), step, dt, lean || !this.ikR); else this.ikR = null;
+    this.staffFloor(dt); if ((this.blade || 0) > .5 && !act && !this.dive) { if (!mp) this.swordClear(); this.swordFloor(mp && mp.r[3] < -2.3 ? 1 - mw : 1); }
     this.glow.intensity = this.castT > 0 ? 4.5 : 2;
     this.mesh.visible = !(this.iframes > 0 && this.hurtT > 0 && Math.floor(t * 22) % 2);
-    b.scale.setScalar(1); this.mesh.updateMatrixWorld(true); this.fabric.update(dt, t); // tkanina liczy się na nieściśniętym ciele
-    this.warp();
-    this.crack(t, dt);
+    this.ruch?.after(dt, moving); this.G.melee?.show.frame(dt); b.scale.setScalar(1); this.mesh.updateMatrixWorld(true); this.fabric.update(dt, t); // tkanina liczy się na nieściśniętym ciele
+    this.warp(); this.burnDown(dt); this.look.update(dt, t);
   }
 
-  /** Maska pęka razem z ubywającym życiem; pod nią jest ogień. */
-  crack(t, dt) {
-    const { fx } = this.G, u = this.mask, lost = 1 - this.hp / this.maxHp;
-    this.broken += (lost - this.broken) * (1 - Math.exp(-(lost > this.broken ? 14 : 3) * dt));
-    u.uBreak.value = this.broken; u.uGold.value = this.gold; u.uT.value = t;
-    const stage = STAGES.filter((a) => lost > a + .02).length;
-    if (stage > this.stage) { // odpryskują kawałki kości
-      const p = this.head.localToWorld(new THREE.Vector3(0, .2, -.1));
-      play('crack');
-      for (let i = 0; i < 4 + (stage - this.stage) * 2; i++) {
-        const m = new THREE.Mesh(shared('odprysk', () => new THREE.TetrahedronGeometry(1)), toon({ color: 0xdfe4ee, flatShading: true })), s = .05 + Math.random() * .06, q = p.clone(), w = new THREE.Vector3().randomDirection().multiplyScalar(3.5).add(this.vel.clone().multiplyScalar(.5)); w.y += 3;
-        fx.mesh(m, .9, (k, d) => { w.y -= 16 * d; q.addScaledVector(w, d); m.position.copy(q); m.rotation.x += d * 14; m.rotation.y += d * 9; m.scale.setScalar(s * (1 - k * .7)); });
-      }
+  /** Życie to siedem języków ognia: z każdym straconym kawałkiem życia jeden gaśnie, a w górę leci kłąb iskier i dymu. */
+  burnDown(dt) {
+    const { fx } = this.G, hp = this.hp / this.maxHp, lost = 1 - hp; this.broken += (lost - this.broken) * (1 - Math.exp(-(lost > this.broken ? 14 : 3) * dt)); this.shownHp = 1 - this.broken;
+    const lit = flames(hp); if (lit < this.lit && this.gold < .5) {
+      const p = this.head.localToWorld(new THREE.Vector3(0, .28, 0)), c = this.look.fire.u.uCol.value.toArray(), n = this.lit - lit; play('crack');
+      fx.burst(p, { n: 16 + 8 * n, color: c.map((x) => x * 2.2), speed: 3.4, up: 3.2, size: .16, life: .7, drag: 1.5 }); fx.burst(p, { n: 7 + 3 * n, color: [.05, .04, .08], speed: 1.4, up: 2.4, size: .7, life: .9, drag: 1.4 });
     }
-    this.stage = stage;
-    if (this.broken > .66 && this.gold < .5 && this.hp > 0 && Math.random() < dt * 60 * (this.broken - .5)) { // iskry widać też zza pleców
-      fx.burst(this.head.localToWorld(new THREE.Vector3(.04, .2, -.08)), { n: 1, color: [4, 1.2, .2], speed: .7, up: 2.2, size: .3, life: .7 });
-    }
+    this.lit = lit;
   }
 
-  /** Lewa dłoń na rękojeści: bark (dwie osie) i łokieć dobrane tak, żeby dłoń trafiła w rękojeść pod prawą; w wadze w miesza się z ruchem ręki. */
-  twoHands() {
-    const L = this.armL.rotation, E = this.foreL.rotation, fk = [L.x, L.z, E.x, L.y], palm = new THREE.Vector3(.035, -.31, -.1);
-    this.mesh.updateMatrixWorld(true); const T = this.miecz.localToWorld(new THREE.Vector3(0, -.15, 0));
-    const err = (q) => { L.x = q[0]; L.z = q[1]; E.x = q[2]; L.y = q[3]; this.armL.updateMatrixWorld(true); return this.foreL.localToWorld(palm.clone()).sub(T); };
-    const solve = (q) => { // tłumione najmniejsze kwadraty: bark w trzech osiach i łokieć
-      const A = new THREE.Matrix4(), g = new THREE.Vector4();
+  /** Ręka, której dłoń (palm w układzie przedramienia) trafia w punkt T świata: tłumione najmniejsze kwadraty, bark w trzech osiach i łokieć. Zwraca [kąty, błąd]; samej ręki nie rusza. */
+  reachArm(arm, fore, palm, T, starts) {
+    const L = arm.rotation, E = fore.rotation, was = [L.x, L.z, E.x, L.y], M = new THREE.Matrix4(), g = new THREE.Vector4(), set = (q) => { L.x = q[0]; L.z = q[1]; E.x = q[2]; L.y = q[3]; };
+    const err = (q) => { set(q); arm.updateWorldMatrix(false, false); fore.updateWorldMatrix(false, false); return palm.clone().applyMatrix4(fore.matrixWorld).sub(T); };
+    const solve = (q) => {
       for (let it = 0; it < 8; it++) {
         const e0 = err(q); if (e0.lengthSq() < 1e-5) break;
         const c = [0, 1, 2, 3].map((j) => { const q2 = [...q]; q2[j] += .01; return err(q2).sub(e0).divideScalar(.01); });
         const m = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) m.push(c[i].dot(c[j]) + (i === j ? (j === 3 ? .08 : .02) : 0));
-        A.set(...m).invert(); g.set(c[0].dot(e0), c[1].dot(e0), c[2].dot(e0), c[3].dot(e0)).applyMatrix4(A);
-        q = [q[0] - g.x, q[1] - g.y, THREE.MathUtils.clamp(q[2] - g.z, .05, 2.6), THREE.MathUtils.clamp(q[3] - g.w, -1.4, 1.4)];
+        M.set(...m).invert(); g.set(c[0].dot(e0), c[1].dot(e0), c[2].dot(e0), c[3].dot(e0)).applyMatrix4(M);
+        q = [q[0] - g.x, q[1] - g.y, clamp(q[2] - g.z, .05, 2.6), clamp(q[3] - g.w, -1.4, 1.4)];
       }
       return [q, err(q).length()];
     };
-    let [q, miss] = solve(this.ikQ ? [...this.ikQ] : [...fk]);
-    if (miss > .05) { const [q2, m2] = solve([1.1, -.55, 1.0, .6]); if (m2 < miss) [q, miss] = [q2, m2]; } // drugi start: ręka przed piersią
-    this.gripReach = 1 - THREE.MathUtils.smoothstep(miss, .05, .14); this.ikQ = q; // nie sięga: puszcza rękojeść
-    L.x = fk[0]; L.z = fk[1]; E.x = fk[2]; L.y = fk[3];
+    let best = null; for (const s of starts) { const r = solve([...s]); if (!best || r[1] < best[1]) best = r; if (best[1] < .05) break; } // kolejny początek tylko wtedy, gdy poprzedni nie sięgnął
+    set(was); arm.updateWorldMatrix(false, false); fore.updateWorldMatrix(false, true); return best;
   }
-  /** Końce drzewca kostura nie wchodzą w posadzkę: kostur obraca się w dłoni dokładnie tyle, ile trzeba. */
-  staffFloor() {
-    if (!this.staff.visible || (this.blade || 0) > .5 || this.dive) return;
-    const S = this.staff, ends = this.staffEnds ||= (() => {
-      const bb = new THREE.Box3(); this.mesh.updateMatrixWorld(true); const inv = S.matrixWorld.clone().invert();
+  /** Lewa dłoń na rękojeści pod prawą; w wadze gripW miesza się z ruchem ręki. */
+  twoHands() {
+    const L = this.armL.rotation, E = this.foreL.rotation; this.mesh.updateMatrixWorld(true);
+    const [q, miss] = this.reachArm(this.armL, this.foreL, new THREE.Vector3(.035, -.31, -.1), this.miecz.localToWorld(new THREE.Vector3(0, -.15, 0)), [this.ikQ ?? [L.x, L.z, E.x, L.y], [1.1, -.55, 1.0, .6]]); // drugi początek: ręka przed piersią
+    this.gripReach = 1 - THREE.MathUtils.smoothstep(miss, .05, .14); this.ikQ = q; // nie sięga: puszcza rękojeść
+  }
+  /** W staniu kostur opiera się grotem o posadzkę: grot stoi w miejscu, a ręka idzie za drzewcem, gdy ciało oddycha i przenosi ciężar. w: 0-1, live: false = puszcza, więc gaśnie z ostatniego ułożenia. */
+  plantStaff(w, step, dt, live) {
+    const S = this.staff, B = this.armR.rotation, D = this.foreR.rotation, { kX, kZ } = this.springs, tip = this.ends()[0], Q = new THREE.Quaternion(), M = this.mesh;
+    if (!live) { const q = this.ikR; B.x = lerp(B.x, q[0], w); B.z = lerp(B.z, q[1], w); D.x = lerp(D.x, q[2], w); B.y = q[3] * w; S.quaternion.slerp(this.ikS, w); S.updateWorldMatrix(true, true); return; }
+    this.hopT = Math.max(0, (this.hopT || 0) + (Math.min(1, Math.abs(step) / (dt || 1) / 2.5) - (this.hopT || 0)) * (1 - Math.exp(-14 * dt))); // przy obrocie w miejscu grot unosi się i idzie za magiem
+    M.updateMatrixWorld(true); const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(kX.x, 0, kZ.x)), at = tip.clone().multiplyScalar(-1).applyQuaternion(want).add(new THREE.Vector3(this.G.finale?.on ? .34 : IDLE[2], .034 + this.hopT * .035, IDLE[3]));
+    const [q] = this.reachArm(this.armR, this.foreR, S.position.clone(), M.localToWorld(at), [this.ikR ?? [B.x, B.z, D.x, 0], [.3, .2, .6, 0]]); this.ikR = q;
+    B.x = lerp(B.x, q[0], w); B.z = lerp(B.z, q[1], w); D.x = lerp(D.x, q[2], w); B.y = q[3] * w; this.armR.updateMatrixWorld(true);
+    this.foreR.getWorldQuaternion(Q).invert().multiply(M.getWorldQuaternion(new THREE.Quaternion())).multiply(want); this.ikS = Q.clone(); S.quaternion.slerp(Q, w); S.updateMatrixWorld(true);
+  }
+  /** Miecz przekładany do biegu i z powrotem omija bark i kołnierz: obraca się w dłoni na zewnątrz dokładnie tyle, ile trzeba. */
+  swordClear() {
+    const S = this.staff, v = new THREE.Vector3(), M = new THREE.Matrix4(), NEED = .21, gap = () => {
+      S.updateMatrixWorld(true); this.miecz.updateWorldMatrix(true, false); M.copy(this.chest.matrixWorld).invert().multiply(this.miecz.matrixWorld); let m = 9;
+      for (let y = .15; y < 1.06; y += .15) { v.set(0, y, 0).applyMatrix4(M); m = Math.min(m, Math.hypot(v.x, v.y - clamp(v.y, 1.0, 1.72), v.z)); } return m; };
+    this.mesh.updateMatrixWorld(true); let d = gap(); const z0 = S.rotation.z;
+    for (let i = 0; i < 5 && d < NEED; i++) { const z = S.rotation.z; S.rotation.z = z + .04; const g = (gap() - d) / .04; S.rotation.z = clamp(z + (g < -.05 ? (NEED - d) / g : (NEED - d) / Math.max(g, .25)), z0 - .9, z0 + .9); d = gap(); }
+  }
+  /** Czubek ostrza nie wchodzi w posadzkę: przy przechodzeniu dołem miecz unosi się i lekko odchyla na zewnątrz. w: 0 dla ciosów, które same biją w posadzkę. */
+  swordFloor(w) {
+    const S = this.staff; if (w <= 0) return; this.mesh.updateMatrixWorld(true);
+    const hand = S.getWorldPosition(new THREE.Vector3()), dir = this.miecz.localToWorld(new THREE.Vector3(0, 1.5, 0)).sub(hand), len = dir.length(), deep = .06 - hand.y - dir.y; if (deep <= 0) return; dir.divideScalar(len);
+    const y = clamp((.06 - hand.y) / len, -1, .9), out = Math.min(1, deep / .25) * .45, flat = new THREE.Vector3(dir.x, 0, dir.z).addScaledVector(new THREE.Vector3(Math.cos(this.face), 0, -Math.sin(this.face)), out).normalize().multiplyScalar(Math.sqrt(1 - y * y)).setY(y);
+    const up = S.parent.getWorldQuaternion(new THREE.Quaternion()), turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(dir, flat), w); S.quaternion.premultiply(up).premultiply(turn).premultiply(up.invert()); S.updateMatrixWorld(true);
+  }
+  /** Grot i oba górne rogi głowicy w układzie kostura. */
+  ends() {
+    return this.staffEnds ||= (() => {
+      const S = this.staff, bb = new THREE.Box3(); this.mesh.updateMatrixWorld(true); const inv = S.matrixWorld.clone().invert();
       this.staffBody.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } });
-      const c = bb.getCenter(new THREE.Vector3()), z = bb.getSize(new THREE.Vector3()), ax = z.x > z.y && z.x > z.z ? 'x' : z.y > z.z ? 'y' : 'z', a = c.clone(), b = c.clone(); a[ax] = bb.min[ax]; b[ax] = bb.max[ax]; return [a, b];
+      const c = bb.getCenter(new THREE.Vector3()); return [[c.x, bb.min.y], [bb.min.x, bb.max.y], [bb.max.x, bb.max.y]].map(([x, y]) => new THREE.Vector3(x, y, c.z));
     })();
-    const floor = this.mesh.position.y - this.pos.y + .03, v = new THREE.Vector3(), low = () => { S.updateMatrixWorld(true); return Math.min(S.localToWorld(v.copy(ends[0])).y, S.localToWorld(v.copy(ends[1])).y); };
-    this.mesh.updateMatrixWorld(true); let y = low(); const x0 = S.rotation.x;
+  }
+  /** Grot i oba rogi głowicy kostura nie wchodzą w posadzkę: stojący prawie pionowo przesuwa się w dłoni w górę, pochylony obraca się dokładnie tyle, ile trzeba. */
+  staffFloor(dt = 0) {
+    const S = this.staff, ends = this.ends(), size = this.mesh.scale.y; this.slide = (this.slide || 0) * Math.exp(-9 * dt);
+    if (!S.visible || (this.blade || 0) > .5 || this.dive) { this.slide = 0; return; }
+    const floor = this.mesh.position.y - this.pos.y + .03, v = new THREE.Vector3(), low = () => { S.updateMatrixWorld(true); return Math.min(...ends.map((e) => S.localToWorld(v.copy(e)).y)); };
+    this.mesh.updateMatrixWorld(true); let y = low(); const x0 = S.rotation.x, ax = v.set(0, 1, 0).applyQuaternion(S.quaternion).clone(), up = S.localToWorld(v.set(0, 1, 0)).y - S.localToWorld(v.set(0, 0, 0)).y;
+    if (up > .75 * size) { this.slide = Math.max(this.slide, clamp((floor - y) / up, 0, .32)); } else if (this.slide < .002) this.slide = 0;
+    if (this.slide > 0) { S.position.addScaledVector(ax, this.slide); y = low(); }
     for (let i = 0; i < 4 && y < floor; i++) {
       const x = S.rotation.x; S.rotation.x = x + .05; const up = low(); S.rotation.x = x - .05; const g = (up - low()) / .1;
       S.rotation.x = THREE.MathUtils.clamp(x + (Math.abs(g) > .05 ? (floor - y) / g : 0), x0 - .6, x0 + .6); y = low();

@@ -1,31 +1,32 @@
-import { parryBurst } from './odbicie.js?v=8f37c416';
+import { parryBurst } from './odbicie.js?v=a45a8ec4';
 import * as THREE from 'three';
-import { createWorld, ARENA_R } from './world.js?v=8f37c416';
-import { Fx } from './fx.js?v=8f37c416';
-import { Input } from './input.js?v=8f37c416';
-import { Arena } from './arena.js?v=8f37c416';
-import { Player } from './player.js?v=8f37c416';
-import { Boss } from './boss.js?v=8f37c416';
-import { Dyrygent } from './dyrygent.js?v=8f37c416';
-import { Orbs } from './orbs.js?v=8f37c416';
-import { Melee } from './wrecz.js?v=8f37c416';
-import { Spells } from './spells.js?v=8f37c416';
-import { Hud, BOSS_LOOK } from './hud.js?v=8f37c416';
-import { Ultimate } from './ultimate.js?v=8f37c416';
-import { Takeover } from './przejecie.js?v=8f37c416';
-import { Lustra } from './lustra.js?v=8f37c416';
-import { Shards } from './shards.js?v=8f37c416';
-import { Finale } from './finale.js?v=8f37c416';
-import { LastBeat } from './ostatni_takt.js?v=8f37c416';
-import { Picker, loadout } from './wybor.js?v=8f37c416';
-import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=8f37c416';
-import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=8f37c416';
-import { Krol } from './krol.js?v=8f37c416';
-import { KrolKoniec } from './krol_koniec.js?v=8f37c416';
-import { updateMusic, setScore } from './music.js?v=8f37c416';
-import { Settings } from './ustawienia.js?v=8f37c416';
-import { warm } from './rozgrzewka.js?v=8f37c416';
-import { Score } from './wynik.js?v=8f37c416';
+import { createWorld, ARENA_R } from './world.js?v=a45a8ec4';
+import { Fx } from './fx.js?v=a45a8ec4';
+import { Input } from './input.js?v=a45a8ec4';
+import { Arena } from './arena.js?v=a45a8ec4';
+import { Player } from './player.js?v=a45a8ec4';
+import { Boss } from './boss.js?v=a45a8ec4';
+import { Dyrygent } from './dyrygent.js?v=a45a8ec4';
+import { Orbs } from './orbs.js?v=a45a8ec4';
+import { Melee } from './wrecz.js?v=a45a8ec4';
+import { Spells } from './spells.js?v=a45a8ec4';
+import { Hud, BOSS_LOOK } from './hud.js?v=a45a8ec4';
+import { Ultimate } from './ultimate.js?v=a45a8ec4';
+import { Takeover } from './przejecie.js?v=a45a8ec4';
+import { Lustra } from './lustra.js?v=a45a8ec4';
+import { Shards } from './shards.js?v=a45a8ec4';
+import { Finale } from './finale.js?v=a45a8ec4';
+import { LastBeat } from './ostatni_takt.js?v=a45a8ec4';
+import { Picker, loadout } from './wybor.js?v=a45a8ec4';
+import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=a45a8ec4';
+import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=a45a8ec4';
+import { Krol } from './krol.js?v=a45a8ec4';
+import { KrolKoniec } from './krol_koniec.js?v=a45a8ec4';
+import { updateMusic, setScore } from './music.js?v=a45a8ec4';
+import { dzwiekZaklec } from './czar_dzwiek.js?v=a45a8ec4';
+import { Settings } from './ustawienia.js?v=a45a8ec4';
+import { warm } from './rozgrzewka.js?v=a45a8ec4';
+import { Score } from './wynik.js?v=a45a8ec4';
 
 const canvas = document.getElementById('game'), overlay = document.getElementById('overlay'), startBtn = document.getElementById('menu-btn');
 const world = createWorld(canvas);
@@ -146,7 +147,7 @@ G.setBoss = (id) => {
   G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? przejecie : id === 'krol' ? lustra : kazn; G.finale = id === 'dyrygent' ? takt : id === 'krol' ? koniecKrola : egzekucja; G.bossId = id; G.boss.hide(false);
   try { localStorage.setItem('boss', id); } catch { /* bez zapisu też działa */ }
   for (const b of bosses.children) b.setAttribute('aria-pressed', b.dataset.id === id);
-  const theme = { dyrygent: 'opera', krol: 'sala' }[id] ?? 'otchlan'; G.arena.setStage(G.world.setTheme(theme, G.models), theme); G.world.tafla?.floor(G.arena.top); G.hud.markPhases(); reset(); G.trening.build();
+  const theme = { dyrygent: 'teatr', krol: 'sala' }[id] ?? 'otchlan'; G.arena.setStage(G.world.setTheme(theme, G.models), theme); G.world.tafla?.floor(G.arena.top); G.hud.markPhases(); reset(); G.trening.build();
   warm(G, id); // za pierwszym razem przygotowuje shadery tego bossa, zanim zacznie się walka
 };
 /** Ostatnio kliknięty boss, który jeszcze się wczytuje. Dopóki się wczytuje, nie da się zacząć walki ani treningu; spóźniony boss, z którego gracz zrezygnował, niczego nie zmienia. */
@@ -208,7 +209,8 @@ startBtn.addEventListener('click', (e) => {
 function enter() { G.hud.menu(null); G.hud.show(true); setState('playing'); G.input.lock(); }
 
 const follow = new THREE.Vector3(); // kamera płynie za magiem, zamiast być do niego przyklejona
-let snap = true, camDt = 1 / 60; // camDt: prawdziwy czas klatki, bez zwolnień
+let snap = true, kickF = 0, kickR = 0; G.camKick = (fov, roll = 0) => { kickF = THREE.MathUtils.clamp(kickF + fov, -7, 7); kickR = THREE.MathUtils.clamp(kickR + roll, -.02, .02); }; // krótkie pchnięcie kamery przy mocnym ciosie: kąt widzenia i lekki przechył, wraca samo
+let camDt = 1 / 60; // camDt: prawdziwy czas klatki, bez zwolnień
 const dir = new THREE.Vector3(), toBoss = new THREE.Vector3();
 function updateCamera(dt) {
   if (G.finale.on) { snap = true; G.finale.camera(camera); reticle.visible = false; return; }
@@ -227,8 +229,8 @@ function updateCamera(dt) {
   camera.rotation.set(
     pitch + Math.sin(time * 61) * .022 * sh,
     yaw + Math.sin(time * 53 + 2) * .022 * sh,
-    Math.sin(time * 47 + 4) * .03 * sh + Math.PI * flip * flip * (3 - 2 * flip));
-  const fov = 65 + (player.dashT > 0 ? 8 : 0) + (player.dive && !player.dive.crossed && player.dive.go ? 14 : 0) + flip * 22;
+    Math.sin(time * 47 + 4) * .03 * sh + kickR + Math.PI * flip * flip * (3 - 2 * flip));
+  const fov = 65 + (player.dashT > 0 ? 8 : 0) + (player.dive && !player.dive.crossed && player.dive.go ? 14 : 0) + flip * 22 + kickF; kickF *= Math.exp(-9 * camDt); kickR *= Math.exp(-8 * camDt);
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * (1 - .8 ** (camDt * 60)); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
 }
@@ -294,6 +296,7 @@ function step(dt) {
   if (G.state === 'playing' && !silent && !G.ult.active && !G.finale.on) { G.arena.update(dt); G.shards.update(dt); }
   if (G.player.hp <= 0 && !silent && !G.ult.active && !G.finale.on) { strayShots(dt); if (G.state !== 'playing') G.orbs.draw(dt); } // po porażce odbite kule dolatują
   G.arena.animate(dt); G.ult.chains.update(dt);
+  G.spells.ogien.draw(G.spells.bolts, dt, G.spells.charging ? G.spells.charge : 0);
   G.fx.update(dt);
   world.update(dt, G.time, G.boss);
   G.hud.update(dt);
@@ -302,13 +305,13 @@ function step(dt) {
 
 /** Mag nie żyje, a zaklęcia się nie liczą: wystrzelone pociski dolatują bez obrażeń, włócznie w locie rozpadają się. */
 function strayShots(dt) {
-  const { spells, boss, fx } = G;
+  const { spells, boss } = G;
   for (const l of [...spells.lances]) if (l.state === 'fly' || l.state === 'back') spells.crumble(l);
   for (let i = spells.bolts.length - 1; i >= 0; i--) {
     const b = spells.bolts[i], p = b.m.position; p.addScaledVector(b.v, dt); b.life -= dt;
     const hit = p.y < 0 || boss.hits(p);
-    if (hit) fx.burst(p, { n: 8, color: b.color, speed: 6, size: .3, life: .3 });
-    if (hit || b.life <= 0) { scene.remove(b.m); spells.bolts.splice(i, 1); }
+    if (hit) spells.ogien.trafienie(b, p.y < 0);
+    if (hit || b.life <= 0) spells.bolts.splice(i, 1);
   }
 }
 
@@ -324,7 +327,7 @@ function finish(dt) {
   }
   if (G.endT === 0) {
     G.finalT = fightT; player.mesh.visible = false; G.hitstop(.35);
-    fx.burst(player.center, { n: 120, color: [.6, 2.6, 3], speed: 12, life: 1.4 }); fx.burst(player.center, { n: 60, color: [4, 1.2, .2], speed: 7, up: 4, life: 1.2 });
+    fx.burst(player.center, { n: 90, color: [1.3, .75, 3.2], speed: 12, life: 1.4 }); fx.burst(player.head.getWorldPosition(player.center.clone()), { n: 60, color: [2.4, 1.7, 3.6], speed: 4, up: 8, size: .4, life: 1.3 }); // ogień ucieka z kołnierza w górę
     play('lose'); play('crack');
   }
   if ((G.endT += dt) < 1.8) return;
@@ -344,6 +347,7 @@ function frame(now) {
   const paused = G.state === 'paused'; // pauza zatrzymuje dźwięk w miejscu (setState)
   if (!paused) setScore(G.boss.score, G.boss.hush > 0 || G.boss.held);
   if (!paused) updateMusic(G.state === 'playing' && G.boss.hp > 0 && G.player.hp > 0 ? G.boss.phase : 0, G.boss.stunned && !G.ult.chains.pinned || !!G.spells.silence, G.ult, G.finale.on ? G.finale.part : '', !!G.spells.silence);
+  if (!paused) dzwiekZaklec(G);
   world.render();
 }
 

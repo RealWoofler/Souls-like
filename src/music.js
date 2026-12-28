@@ -1,4 +1,4 @@
-import { loadInstruments, hall } from './instruments.js?v=8f37c416';
+import { loadInstruments, hall } from './instruments.js?v=a45a8ec4';
 
 // Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Siedem Kaźni.
 const BPM = [0, 126, 140, 156], ULT_BPM = 150;
@@ -475,7 +475,7 @@ const ULT_SCENE = { cut: 'gather', launch: 'climb', combo: 'climb', last: 'climb
 export function updateMusic(phase, muffled, ult, ending = '', hush = false) {
   if (!band || ctx.state !== 'running') return;
   const now = ctx.currentTime, want = phase || (ending ? 1 : 0), heard = on && want; // wyłączona muzyka gra dalej po cichu, więc po włączeniu wchodzi w tym samym miejscu i w rytm walki
-  gainBus.gain.setTargetAtTime(heard ? hush ? .07 : .62 : 0, now, heard ? hush ? .12 : .04 : .25);
+  gainBus.gain.setTargetAtTime(heard ? hush ? 0 : .62 : 0, now, heard ? hush ? .05 : .03 : .25);
   band.tone.frequency.setTargetAtTime(muffled && !ult.mode ? 750 : 18000, now, .12);
   if (!want) { if (scene) band.choke(now + .6, .2); scene = ''; return; }
 

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=8f37c416';
-import { shared } from './fx.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { shared } from './fx.js?v=a45a8ec4';
+import { PAL } from './czar_baza.js?v=a45a8ec4';
+import { ZARK } from './czar_kosci.js?v=a45a8ec4';
+import { LACZONE } from './czar_laczone.js?v=a45a8ec4';
 
 /**
  * Zaćmienie (id `hole`): za bossem wschodzi czarne słońce i idzie za nim. Trafienia gracza zapalają siedem promieni,
@@ -131,14 +134,14 @@ export const eclipse = {
 
   endHole() {
     const h = this.vortex; if (!h) return;
-    this.G.fx.remove(h.e); if (h.tornado) this.G.fx.dispose(h.tornado);
+    this.G.fx.remove(h.e); h.tornado?.end(); h.kosci?.end();
     this.vortex = null;
   },
 
   updateHole(dt) {
     const h = this.vortex, { fx, boss, orbs, player } = this.G; if (!h) return;
     const p = h.g.position, shut = boss.invuln || boss.away;
-    p.copy(boss.center); p.y = Math.abs(p.y); if (h.tornado) h.tornado.position.set(p.x, 0, p.z);
+    p.copy(boss.center); p.y = Math.abs(p.y);
     if (boss.hp <= 0) return this.endHole();
     h.t += dt;
     if (h.boom > 0 && (h.boom -= dt) <= 0) this.blast(h);
@@ -170,6 +173,7 @@ export const eclipse = {
     fx.burst(c, { n: 70 + n * 14, color: C, speed: 18 + n, size: .5, life: .8 }); fx.burst(c.clone().setY(.5), { n: 60, color: VIOLET, speed: 16, up: 7, gravity: 14, size: .5, life: .9 });
     fx.light(c, 0xaa66ff, 700, .6); fx.shake(full ? .7 : .45); play('boom');
     this.endHole();
+    const J = h.tornado ? PAL.slonce : h.storm ? PAL.niebo : h.blades ? ZARK : null; if (J) LACZONE.zlacz(this.G, c, J, 1.35); // połączone słońce spada mocniej
     if (full) this.G.hitstop(.08);
     boss.hurt(DMG.base + n * DMG.ray + (full ? DMG.full : 0), boss.center, { big: true, poise: 18 + n * 3 });
   },

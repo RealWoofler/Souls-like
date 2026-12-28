@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=8f37c416';
-import { PARRY_CD } from './player.js?v=8f37c416';
-import { maskIcon } from './mask.js?v=8f37c416';
-import { TECH } from './wrecz.js?v=8f37c416';
+import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=a45a8ec4';
+import { PARRY_CD } from './player.js?v=a45a8ec4';
+import { znak } from './znak.js?v=a45a8ec4';
+import { TECH } from './wrecz.js?v=a45a8ec4';
 
 const $ = (id) => document.getElementById(id);
 const v = new THREE.Vector3();
@@ -26,8 +26,8 @@ export class Hud {
     this.nums = [];
     this.lag = { boss: 1, player: 1 };
     this.attackT = 0; this.red = 0;
-    $('mask-slot').innerHTML = maskIcon();
-    this.cracks = [...$('mask').querySelectorAll('[data-at]')].map((el) => ({ el, at: +el.dataset.at }));
+    $('znak-slot').innerHTML = znak();
+    this.flames = [...$('znak').querySelectorAll('[data-out]')].map((el) => ({ el, at: +el.dataset.out }));
     for (const id of ['player-hp', 'player-lag']) $(id).style.strokeDasharray = `${RING} ${RING}`;
     // siedem gwiazd super ataku na łuku nad medalionem
     this.stars = Array.from({ length: 7 }, (_, i) => {
@@ -41,7 +41,7 @@ export class Hud {
   /** Rysuje medaliony: trzy wybrane zaklęcia po lewej, zryw i odbicie po prawej. */
   equip(hand) {
     $('skills-left').textContent = ''; $('skills-right').textContent = '';
-    this.skills = [...hand, { id: 'dash', name: 'Szczelina', key: 'Shift', cd: 1.1, color: '#8ff0e0', icon: DASH_ICON },
+    this.skills = [...hand, { id: 'dash', name: 'Szczelina', key: 'Shift', cd: 1.1, color: '#b48cff', icon: DASH_ICON },
       { id: 'parry', name: 'Odbicie', key: 'PPM', cd: PARRY_CD, color: '#ffe08a', icon: PARRY_ICON }].map((s, i) => {
       const el = document.createElement('div');
       el.className = 'skill'; el.title = s.name; el.style.setProperty('--c', s.color);
@@ -105,7 +105,7 @@ export class Hud {
     $('menu-btn').textContent = button; $('menu-btn').hidden = false;
   }
 
-  /** Pasek bossa: zwykły pasek; życie maga: pierścień wokół maski. Jasny ślad pokazuje, ile właśnie ubyło. */
+  /** Pasek bossa: zwykły pasek; życie maga: pierścień wokół znaku maga. Jasny ślad pokazuje, ile właśnie ubyło. */
   bar(who, hp, max, dt) {
     const k = Math.max(0, hp / max);
     this.lag[who] = k > this.lag[who] ? k : this.lag[who] + (k - this.lag[who]) * (1 - Math.exp(-3 * dt));
@@ -128,7 +128,7 @@ export class Hud {
       this.stars.forEach((s, i) => { const k = Math.min(1, Math.max(0, lit - i)); s.style.opacity = k < 1 ? k * .55 : 1; });
     }
     $('medal').classList.toggle('full', full);
-    for (const { el, at } of this.cracks) el.style.opacity = Math.min(1, Math.max(0, (player.broken - at) * 14));
+    for (const { el, at } of this.flames) el.style.opacity = 1 - Math.min(.86, Math.max(0, (player.broken - at) * 14));
     this.bar('boss', boss.hp, boss.maxHp, dt);
     this.bar('player', player.hp, player.maxHp, dt);
     if (spells.owed > 0) $('player-lag').style.strokeDashoffset = RING * (1 - Math.min(1, (player.hp + spells.owed) / player.maxHp)); // życie, które można jeszcze odzyskać

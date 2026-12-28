@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { inkMaterial } from './nowe.js?v=8f37c416';
+import { inkMaterial, inkFire } from './nowe.js?v=a45a8ec4';
 
 /**
  * Rozpętane zaklęcia z zakończenia Malgora (oddaje.js mówi, kiedy i gdzie są, a ten plik je rysuje): żywe słońce i Zaćmienie, piorun, krąg włóczni, cień maga, cięcie i strugi krwi.
@@ -72,11 +72,10 @@ export class Strips {
 /** Sobowtór: cień maga z tuszu. Powtarza jego ruch, bo co klatkę przejmuje ułożenie całego ciała. */
 export class Shade {
   constructor(player) {
-    this.src = player.mesh; const m = this.group = player.mesh.clone(), mat = this.mat = inkMaterial(), junk = []; m.traverse((o) => { if (o.isLight) junk.push(o); if (o.isMesh) { o.material = mat; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } }); for (const o of junk) o.removeFromParent();
-    this.pairs = []; const walk = (a, b) => { this.pairs.push([a, b]); const A = a.children.filter((o) => !o.isLight); b.children.forEach((o, i) => { if (A[i]) walk(A[i], o); }); }; walk(player.mesh, m); m.visible = false;
+    this.look = player.look; const mat = this.mat = inkMaterial(); this.copy = this.look.double(mat, inkFire(mat)); this.group = this.copy.m; this.group.visible = false;
   }
   put(p, face, rise) {
     const m = this.group; m.visible = !!p && rise > .02; if (!m.visible) return;
-    for (const [a, b] of this.pairs) { if (b === m) continue; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; if (a.geometry) b.geometry = a.geometry; } m.position.copy(p); m.rotation.y = face; m.scale.set(1, rise, 1);
+    this.look.match(this.copy, false); m.position.copy(p); m.rotation.y = face; m.scale.set(1, rise, 1);
   }
 }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=8f37c416';
-import { Ultimate } from './ultimate.js?v=8f37c416';
-import { gash } from './demon.js?v=8f37c416';
-import { string } from './batuta.js?v=8f37c416';
-import { poglos } from './fale.js?v=8f37c416';
-import { toon } from './toon.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { Ultimate } from './ultimate.js?v=a45a8ec4';
+import { gash } from './demon.js?v=a45a8ec4';
+import { string } from './batuta.js?v=a45a8ec4';
+import { poglos } from './fale.js?v=a45a8ec4';
+import { toon } from './toon.js?v=a45a8ec4';
+import { Threads } from './rece.js?v=a45a8ec4';
 
 const $ = (id) => document.getElementById(id);
 const BLOOD = [3.6, .3, .22], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];
@@ -42,6 +43,7 @@ export class Takeover extends Ultimate {
     const edge = new THREE.Mesh(new THREE.BoxGeometry(1.1, .06, .1), gold); edge.position.set(0, LIFT + 1.04, -.98); edge.rotation.x = -.55;
     g.add(base, rim, pole, desk, edge); g.visible = false; G.scene.add(g);
     this.loose = new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, 2.4, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...GOLD) })); this.loose.visible = false; G.scene.add(this.loose); // wyrwana batuta w locie
+    const m = (this.sznury = new Threads(G.scene, 6)).mesh.material; m.fragmentShader = m.fragmentShader.replace('vec3(.5, .42, .4)', 'vec3(1.4, .74, .10)').replace('vec3(1.5, .12, .08)', 'vec3(3.4, 2.5, 1.1)'); this.sznury.u.uMax.value = .0056; this.sznury.mesh.visible = false; this.grab = 0; // nici Dyrygenta, które teraz trzyma mag
     this.fig = $('figura').getContext('2d');
   }
 
@@ -52,6 +54,7 @@ export class Takeover extends Ultimate {
     title.textContent = { cut: 'Siedem Kaźni', broken: 'Wypadłeś z rytmu!' }[mode] || ''; title.className = mode;
     this.from = player.pos.clone();
     if (mode === 'cut') this.setup();
+    const D = boss.taniec; if (D?.on) { if (mode === 'launch') D.wyrwij(); else if (mode === 'last') D.trzymany(HOLD); else if (mode === 'broken') D.zerwij(); }
     if (mode === 'launch') { this.bossPose = 'dyrygent'; this.bossSnap = 14; this.hand = boss.J.baton.getWorldPosition(V()); }
     if (mode === 'combo') { this.n = 0; this.beatStart(); }
     if (mode === 'last') { this.beatStart(); this.holding = false; play('charge'); }
@@ -77,7 +80,7 @@ export class Takeover extends Ultimate {
 
   beatStart() {
     this.beat = 0; this.used = false; this.beats = (this.beats || 0) + 1; this.period = this.mode === 'last' ? HOLD : PERIOD[this.n];
-    this.red = this.mode === 'combo' && this.claws.includes(this.n); this.G.boss.section = null;
+    this.red = this.mode === 'combo' && this.claws.includes(this.n); this.G.boss.section = null; if (this.mode === 'combo') this.G.boss.taniec?.prowadz(this.n, this.period, this.red);
     $('combo-hint').textContent = this.red ? 'Kontra! Odbij: prawy przycisk' : this.mode === 'last' ? 'Fermata: przytrzymaj i puść na akord' : 'Uderz, gdy pierścień się zamknie';
     $('combo').classList.toggle('red', this.red);
   }
@@ -91,7 +94,7 @@ export class Takeover extends Ultimate {
     this.shove *= Math.exp(-3 * dt); this.kick *= Math.exp(-6 * dt); this.flinchT -= dt; player.pose = null;
     let hand = null;
 
-    if (this.mode === 'cut') { player.grounded = true; boss.beat = t * 2; this.rise(t / 1.1 * .4); if (t > 1.1) this.go('launch'); }
+    if (this.mode === 'cut') { if (boss.taniec?.on) boss.taniec.trwa = 'takt'; player.grounded = true; boss.beat = t * 2; this.rise(t / 1.1 * .4); if (t > 1.1) this.go('launch'); }
     else if (this.mode === 'launch') hand = this.snatch(t, dt);
     else if (this.mode === 'combo' || this.mode === 'last') hand = this.conduct(dt, input);
     else if (this.mode === 'slam') { this.onStage(); hand = [.7, .05 + t * .5]; if (t > .2) this.bossPose = boss.stunned || boss.hp <= 0 ? 'kleka' : 'garda'; if (t > AFTER) { this.end(); return; } }
@@ -104,7 +107,13 @@ export class Takeover extends Ultimate {
     if (this.mode !== 'broken') { const d = pos.clone().sub(boss.pos).setY(0); if (d.lengthSq() > 1) boss.angle = Math.atan2(d.x, d.z); }
     player.center.copy(pos); player.center.y += 1;
     player.vel.set(0, 0, 0); this.prev.copy(pos);
-    this.drawLines(); this.drawFigure(hand);
+    this.drawLines(); this.drawFigure(hand); this.pulls(dt, t);
+  }
+  /** Złote nici od batuty w dłoni maga do nadgarstków, barków i korony Dyrygenta: napinają się, gdy ręka biegnie do punktu, a na uderzenie przebiega po nich błysk. */
+  pulls(dt, t) {
+    const { boss, player, time, camera } = this.G, S = this.sznury, on = !!boss.taniec?.on && (this.mode === 'launch' && t > .8 || this.mode === 'combo' || this.mode === 'last' || this.mode === 'slam' && t < .5); S.mesh.visible = on; if (!on) { this.grab = 0; return; }
+    this.grab = Math.min(1, this.grab + dt / .22); const a = player.staffTip(), b = V(), last = this.mode === 'last', free = this.mode === 'slam' ? Math.min(1, t / .5) : 0, ten = last ? .75 + .25 * this.hold : this.flinchT > 0 ? .25 : this.mode === 'combo' ? .35 + .65 * smoothstep(this.beat, .2, ON) : .8; this.tense = (this.tense ?? .5) + (ten - (this.tense ?? .5)) * (1 - Math.exp(-16 * dt)); this.zip = this.kick > .97 ? 0 : (this.zip ?? 9) + dt;
+    [['head', 0, 2.1, 0], ['farmR', 0, -2.8, 0], ['farmL', 0, -2.8, 0], ['epoR', 0, .7, 0], ['epoL', 0, .7, 0]].forEach(([part, x, y, z], i) => { boss.J[part].localToWorld(b.set(x, y, z)); const d = a.distanceTo(b), to = a.clone().lerp(b, ease(this.grab)); if (free) to.y -= free * free * 6; S.set(i, a, to, { sag: d * (.22 * (1 - this.tense) ** 1.3 + free * .35), buzz: .05 * this.tense + (last ? .10 * this.hold : 0) + .5 * this.kick, w: ([.052, .062, .062, .040, .040][i] + .025 * this.kick) * (1 - free), pale: 1, lit: 1 + this.tense * .35 + .15 * this.kick, flashAt: this.zip / .14, flash: this.zip < .22 ? 1 : 0 }); }); S.hide(5); S.flush(time, camera);
   }
 
   /** Pulpit wyrasta z desek. */
@@ -145,7 +154,7 @@ export class Takeover extends Ultimate {
       // fermata: liczy się chwila puszczenia
       const down = input.fire || input.down('Space'); if (!this.used && (input.pressed('Mouse0', 'Space') || down && b < OK_FROM)) this.holding = true;
       this.hold = this.holding ? Math.min(1, this.hold + dt * 1.2) : this.hold * Math.exp(-4 * dt);
-      for (const p of this.front) p.hit = Math.max(p.hit, this.hold * .35); // wszyscy czekają z uniesionymi rękami
+      if (boss.taniec?.on) boss.taniec.sila = .25 + .75 * this.hold; for (const p of this.front) p.hit = Math.max(p.hit, this.hold * .35); // wszyscy czekają z uniesionymi rękami
       if (!this.used && (this.holding && !down || b >= 1)) { const q = !this.holding || b < OK_FROM || b >= 1 ? 0 : b >= GOLD_FROM ? 2 : 1; this.used = true; this.power = q; this.mark(6, q); this.judged++; this.lastQ = q; this.lastSec = 'tutti'; return this.go('slam'); }
       return [to[0], to[1] - this.hold * .1];
     }
@@ -160,7 +169,7 @@ export class Takeover extends Ultimate {
 
   /** Klik: sekcja gra w niego. Pudło to fałszywa nuta, a pudło przy kontrze to jego batuta na twarzy maga. */
   strike(q) {
-    const { fx, player, boss, hud } = this.G, sec = SECTION[this.n], c = boss.center.clone();
+    const { fx, player, boss, hud } = this.G, sec = SECTION[this.n], c = boss.center.clone(); boss.taniec?.oberwij(sec, this.n, q);
     this.used = true; this.mark(this.n, q); this.judged++; this.lastQ = q; this.lastSec = sec; this.kick = 1; this.marks[this.n] = q;
     if (!q) {
       this.miss++; play('deny'); boss.section = null;
@@ -205,7 +214,7 @@ export class Takeover extends Ultimate {
 
   /** Akord całej orkiestry: wszystkie rany otwierają się naraz. */
   open() {
-    const { fx, boss, player } = this.G, great = this.power === 2, c = boss.center.clone(); this.onStage(); boss.section = null;
+    const { fx, boss, player } = this.G; this.zwolnij = () => boss.taniec?.akord(this.power, boss.stunned || boss.due || boss.last === 'stagger' || boss.hp <= 0); const great = this.power === 2, c = boss.center.clone(); this.onStage(); boss.section = null;
     for (const g of this.gashes) fx.mesh(g, .5, (k, dt, o) => { o.material.uniforms.uW.value = k < .2 ? 1 + k * 8 : 2.6 * (1 - k); o.userData.face(this.G.camera); });
     this.gashes.length = this.sky.length = 0;
     if (this.power) {
@@ -217,7 +226,7 @@ export class Takeover extends Ultimate {
     } else { play('deny'); boss.awake = 0; }
     const phase = boss.phase; this.deal(this.dmg + (great ? LAST_DMG : this.power ? WEAK_LAST : 0), this.miss < 2 && this.power > 0);
     if (this.dmg && boss.phase === phase) boss.hush = Math.max(boss.hush, 8); // po takim koncercie orkiestra potrzebuje chwili
-    this.demon.molt(10); player.vel.set(0, 0, 0);
+    this.zwolnij(); this.demon.molt(10); player.vel.set(0, 0, 0);
   }
 
   breakOut() {
@@ -226,7 +235,7 @@ export class Takeover extends Ultimate {
   }
 
   end() {
-    const was = this.mode; super.end(); this.demon.wipe(); const { boss, player } = this.G;
+    const was = this.mode; super.end(); this.G.boss?.taniec?.wolny?.(); if (this.sznury) this.sznury.mesh.visible = false; this.demon.wipe(); const { boss, player } = this.G;
     if (this.stage) this.stage.visible = this.loose.visible = false; // konstruktor Ultimate woła end(), zanim powstanie pulpit
     $('combo').classList.remove('figura', 'red'); this.lunge = this.shove = 0;
     if (boss.J) boss.J.baton.visible = true; if (boss.players) Object.assign(boss, { awake: null, section: null, muted: 0 }); boss.tilt?.set(0, 0, 0);
@@ -235,7 +244,7 @@ export class Takeover extends Ultimate {
   }
 
   camera(cam) {
-    if (this.mode === 'cut') { this.right.negate(); super.camera(cam); this.right.negate(); return; } // z drugiej strony kostur nie zasłania maski
+    if (this.mode === 'cut') { this.right.negate(); super.camera(cam); this.right.negate(); return; } // z drugiej strony kostur nie zasłania ognia
     const { player, boss, time, fx } = this.G, { look, fwd, right } = this, t = this.t, S = this.stand, pos = cam.position; let fov = 58, roll = 0;
     if (this.mode === 'launch') { const k = ease(Math.min(1, t / 1)); pos.copy(S).addScaledVector(fwd, -10 + k * 3).addScaledVector(right, 6 - k * 4.4).setY(2.6 + k * 1.6); look.copy(boss.center).lerp(player.center, .45 - k * .3); fov = 56; }
     else if (this.mode === 'combo' || this.mode === 'last') {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=8f37c416';
-import { cue } from './music.js?v=8f37c416';
-import { bladeTrail } from './smuga.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { cue } from './music.js?v=a45a8ec4';
+import { bladeTrail } from './smuga.js?v=a45a8ec4';
 
 /**
  * Koniec walki z Zatopionym Królem: „Powrót na tron”. Klatka pada na kolana i gubi płaty zbroi, wstaje i idzie nawą, wyprostowany,
@@ -47,7 +47,7 @@ export class KrolKoniec {
     fx.shake(.8); play('stagger'); this.G.hitstop(.25);
     const J = boss.J; this.shed = [J.plyty, J.helmP].filter(Boolean); // płaty i pusty hełm opadają, zostaje sam Topielec
     if (boss.form === 'T') boss.armorFall?.(); for (const o of this.shed) o.visible = false;
-    boss.stately = true; // do tronu idzie długimi, powolnymi krokami
+    boss.krolRuch?.koniecK(DROP, LIMP); boss.stately = true; // do tronu idzie długimi, powolnymi krokami
     this.calm();
   }
 
@@ -89,7 +89,7 @@ export class KrolKoniec {
   enthrone() {
     const { boss } = this.G; boss.pos.set(0, 0, SEAT_Z); boss.angle = 0; boss.lift = PT; boss.capeFold = 1; boss.footSnap = null; boss.lockFeet = true; boss.lockRate = null;
     boss.go('tronB', 60); for (const k in boss.want) if (boss.now[k] && boss.want[k]) { boss.now[k] = [...boss.want[k]]; boss.rate[k] = boss.rate[k].map(() => 0); } // poza od razu, bez przejścia
-    for (const f of boss.feet) f.free = true; this.seated = true;
+    for (const f of boss.feet) f.free = true; this.seated = true; boss.krolRuch?.siadaK(GOLD - SIT - .14);
   }
 
   /** Tor strumienia: od kałuży wężem po posadzce do stóp schodów tronu. */
@@ -183,7 +183,7 @@ export class KrolKoniec {
   stop() {
     if (!this.on) return; this.on = false;
     for (const p of this.props) p.dispose?.(); this.props.length = 0;
-    const { boss, camera, world } = this.G; boss.mesh.visible = true; boss.giant = 1; boss.lift = 0; boss.invuln = false; boss.capeFold = 0; boss.groundAt = null; boss.stately = false; boss.unarmed = false; this.stepN = 0; this.dissolve(0); boss.footSnap = null; boss.footPad = 0; boss.lockFeet = false; boss.lockRate = null; if (this.stream) { this.stream.mesh.parent?.remove(this.stream.mesh); this.stream = null; }
+    const { boss, camera, world } = this.G; boss.mesh.visible = true; boss.giant = 1; boss.lift = 0; boss.invuln = false; boss.capeFold = 0; boss.groundAt = null; boss.stately = false; boss.unarmed = false; this.stepN = 0; this.dissolve(0); boss.footSnap = null; boss.footPad = 0; boss.lockFeet = false; boss.lockRate = null; boss.krolRuch?.clear(); if (this.stream) { this.stream.mesh.parent?.remove(this.stream.mesh); this.stream = null; }
     boss.J.bron.visible = true; if (boss.J.coil) boss.J.coil.visible = true; if (this.weapon) { this.weapon.parent?.remove(this.weapon); this.weapon = null; }
     for (const o of this.shed ?? []) o.visible = true; this.shed = []; boss.eyes?.T?.color.setRGB(.8, 3.2, 2.8);
     world.look('sala'); if (boss.side === 'gold') { boss.side = 'toni'; boss.place?.(); } world.tafla?.close(this.G);

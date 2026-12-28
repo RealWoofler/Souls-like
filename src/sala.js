@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=8f37c416';
-import { play } from './audio.js?v=8f37c416';
-import { Leviathan } from './lewiatan.js?v=8f37c416';
+import { toon } from './toon.js?v=a45a8ec4';
+import { play } from './audio.js?v=a45a8ec4';
+import { Leviathan } from './lewiatan.js?v=a45a8ec4';
 
 /**
  * Paszcza lewiatana: arena Zatopionego Króla (części z modele/sala.py, concept A z modele/koncepty/krol_arena.png).
@@ -16,6 +16,18 @@ const GOLD = { ...COLORS, marmur: 0xdcc8a0, kamien: 0xdcc8a0, ciemny: 0x94683c, 
 /** Żebra i łuki: ich miejsca wzdłuż nawy. Dwa żebra są złamane od dawna, trzy pękają przy wejściu w fazę III. */
 const RIBS = [92, 72, 52, 32, 12, -8, -28, -48, -68, -88], OLD = [[4, 1], [5, -1]], FALL = [{ i: 3, s: -1, at: .1, to: [-47, 3.4, 22], a: .12 }, { i: 6, s: 1, at: .45, to: [47.5, 3.4, -17.5], a: -.1 }, { i: 2, s: 1, at: .9, to: [47, 3.4, 62], a: .15 }];
 const GUARDS = [82, 42, 2, -38, -76], CANDLES = [62, 22, -18, -57];
+
+/** Fale na wodzie i posadzce po ciosach maga (wspólne dla obu sal i tafli): x, z, wiek w sekundach, siła. */
+export const FALE = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
+/** Wstrząs, który biegnie przez salę: porusza tkaninami, wodorostami i płomieniami świeczników. */
+export const WSTRZAS = { value: new THREE.Vector4() };
+let nr = 0; export const fala = (x, z, p) => { FALE.value[nr = (nr + 1) % 4].set(x, z, 0, p); };
+export const wstrzas = (x, z, p) => { WSTRZAS.value.set(x, z, 0, p); };
+const starzej = (dt) => { for (const f of FALE.value) if (f.w > 0) { f.z += dt; if (f.z > 2.6) f.w = 0; } const s = WSTRZAS.value; if (s.w > 0 && (s.z += dt) > 4.5) s.w = 0; };
+/** GLSL: vec3 fale(vec2 miejsce) = pochylenie wody (xy) i jasny grzbiet (z). Grzbiety są poszarpane, więc nie układają się w znacznik ataku. */
+export const FALE_GL = `uniform vec4 uFale[4]; vec3 fale(vec2 p){ vec3 r = vec3(0.); for (int i = 0; i < 4; i++) { vec4 F = uFale[i]; if (F.w <= 0.) continue; vec2 d = p - F.xy; float l = max(length(d), .01), a = atan(d.y, d.x), k = l - F.z * 15. + sin(a * 5. + F.x) * .35, e = exp(-abs(k) * .5) * F.w * exp(-F.z * 1.6) * step(k, 2.5), s = sin(k * 2.7); r.xy += d / l * s * e; r.z += e * smoothstep(.72, .95, s) * step(.0, sin(a * 9. + l * 1.3 + F.y)); } return r; }`;
+/** GLSL: wychylenie w miejscu p, gdy wstrząs już tam dobiegł. */
+const WSTRZAS_GL = 'uniform vec4 uJolt; float jolt(vec2 p){ float a = uJolt.z - length(p - uJolt.xy) / 110.; return a > 0. ? uJolt.w * exp(-1.5 * a) * sin(a * 9.) : 0.; }';
 
 /** Skleja części jednego elementu w jedną siatkę z kolorem w wierzchołkach. */
 function fuse(list, colors) {
@@ -54,14 +66,15 @@ export class Sala {
   stone({ dol = [.05, .16, .15], brzeg = [.1, .3, .34], ciemno = .55, luski = false, zyly = false, buja = false } = {}) {
     const m = toon({ color: 0xffffff, vertexColors: true, hatch: true, side: THREE.DoubleSide }), base = m.onBeforeCompile, U = this.U, f = (a) => `vec3(${a.map((x) => x.toFixed(3)).join()})`;
     m.onBeforeCompile = (s) => {
-      base(s); s.uniforms.uT = U.uT; s.uniforms.uVein = U.uVein;
-      s.vertexShader = `uniform float uT; varying vec3 vW; ${luski ? 'varying vec2 vQ;' : ''}\n${s.vertexShader.replace('#include <project_vertex>', `
+      base(s); s.uniforms.uT = U.uT; s.uniforms.uVein = U.uVein; s.uniforms.uJolt = WSTRZAS;
+      s.vertexShader = `uniform float uT; ${WSTRZAS_GL} varying vec3 vW; ${luski ? 'varying vec2 vQ;' : ''}\n${s.vertexShader.replace('#include <project_vertex>', `
         vec4 wp = vec4(transformed, 1.);
         #ifdef USE_INSTANCING
           wp = instanceMatrix * wp;
         #endif
         vW = (modelMatrix * wp).xyz; ${luski ? 'vQ = uv;' : ''}
         ${buja ? 'if (color.g > color.r * 1.6) { float k = vW.y < 14. ? clamp(vW.y / 12., 0., 1.) : .55; transformed += vec3(sin(uT * .8 + vW.z * .13 + vW.y * .11), 0., cos(uT * .66 + vW.x * .12 + vW.y * .09)) * .8 * k; }' : ''}
+        if (uJolt.w > 0.) { float J = jolt(vW.xz); if (color.b > color.r * 3. && color.b > color.g * 1.5) transformed.z += J * 2.6 * clamp((27. - vW.y) / 20., 0., 1.) * (.7 + .3 * sin(vW.z * .7 + vW.y * .5)); ${buja ? 'if (color.g > color.r * 1.6) transformed.xz += normalize(vW.xz - uJolt.xy + .01) * J * 2.2 * clamp(vW.y / 10., 0., 1.);' : ''} }
         #include <project_vertex>`)}`;
       s.fragmentShader = `uniform float uT, uVein; varying vec3 vW; ${luski ? 'varying vec2 vQ;' : ''} ${NOISE}\n${s.fragmentShader.replace('#include <opaque_fragment>', `
         ${luski ? 'if (vQ.x > 0.) { vec2 q = vec2(vQ.x * 1.7, vQ.y * 22.); float row = floor(q.x); q.y += mod(row, 2.) * .5; vec2 c = vec2(fract(q.x), fract(q.y) - .5); float d = length(vec2(c.x, c.y * 1.25)); float e = smoothstep(.78, .84, d) * (1. - smoothstep(.93, .97, d)); outgoingLight *= 1. - .7 * e; outgoingLight += diffuseColor.rgb * .3 * smoothstep(.55, .8, d) * (1. - smoothstep(.8, .82, d)); }' : `{ vec3 q = vW * vec3(.34, .16, .34); float a = nn(q), c = abs(nn(q * 2.3 + 5.) - .5); outgoingLight *= 1. - .42 * (1. - smoothstep(.012, .03, c)) * smoothstep(.5, .56, a); outgoingLight *= mix(.78, 1.08, smoothstep(.38, .4, nn(q * 1.7 + 11.))); }`}
@@ -118,7 +131,7 @@ export class Sala {
 
   // ============================================================ sala za życia
   palace() {
-    const g = this.group, R = rand(4), m = this.stone({ dol: [.05, .035, .015], brzeg: [.2, .14, .05], ciemno: .8 }), lamp = this.glowMat(3.4, 2.2, .8), both = (z, y = 0) => [at(-54, y, z, Math.PI / 2, 1.05), at(54, y, z, -Math.PI / 2, 1.05)], guards = GUARDS.flatMap((z) => both(z)), GLOW = ['swiatlo', 'szyba', 'witraz'];
+    const g = this.group, R = rand(4), m = this.stone({ dol: [.05, .035, .015], brzeg: [.2, .14, .05], ciemno: .8 }), lamp = candle(this.glowMat(3.4, 2.2, .8)), both = (z, y = 0) => [at(-54, y, z, Math.PI / 2, 1.05), at(54, y, z, -Math.PI / 2, 1.05)], guards = GUARDS.flatMap((z) => both(z)), GLOW = ['swiatlo', 'szyba', 'witraz'];
     this.part('luk', m, RIBS.map((z) => at(0, 0, z)), { skip: GLOW }); this.part('luk', lamp, RIBS.map((z) => at(0, 0, z)), { only: GLOW });
     const bays = [...RIBS.slice(1), 92].map((z) => at(0, 0, z)); this.part('maswerk', m, bays, { skip: GLOW }); this.part('maswerk', glass(this.U), bays, { only: GLOW }).renderOrder = 4;
     this.part('mur', m, [...RIBS.slice(1), 92].flatMap((z) => [at(-67, 0, z + 10, Math.PI / 2), at(67, 0, z + 10, -Math.PI / 2)]));
@@ -233,7 +246,7 @@ export class Sala {
   }
 
   update(dt, t, dark, G) {
-    if (!this.group.visible) return; const U = this.U, boss = G?.boss, tr = G?.fx.trauma ?? 0; U.uT.value = t; U.uDim.value = 1 - dark * .7;
+    if (!this.gold) starzej(dt); if (!this.group.visible) return; const U = this.U, boss = G?.boss, tr = G?.fx.trauma ?? 0; U.uT.value = t; U.uDim.value = 1 - dark * .7;
     if (this.tonePace) { this.mixTone(1 - Math.exp(-3 / this.tonePace * dt)); }
     for (const m of this.glows ?? []) { const [r, g, b] = m.userData.rgb, k = 1 - dark * .6; m.color.setRGB(r * k, g * k, b * k); }
     if (tr > this.last + .3 && boss) { this.scare(boss.pos, clamp((tr - this.last) * 1.15, 0, 1)); if (!this.gold && tr > .7) for (let i = 0; i < 3; i++) { const s = Math.random() < .5 ? -1 : 1; G.fx.burst(V(s * (24 + Math.random() * 34), 82, RIBS[Math.floor(Math.random() * 10)]), { n: 8, color: [.5, .5, .4], speed: 2, size: .35, gravity: 7, life: 2.4 }); } } this.last = tr;
@@ -261,17 +274,24 @@ function dome(U) {
         vec3 col = mix(uL, uM, smoothstep(-.04, .22, k)); col = mix(col, uH, smoothstep(.2, .75, k)); col = mix(col, floor(col * 26. + .5) / 26., .6);
         col += uH * smoothstep(.52, .66, fb(vec2(a * 9. + y * 1.6 + uT * .02, 2.))) * .3 * smoothstep(-.02, .5, y); gl_FragColor = vec4(col * uDim, 1.); }` })); m.renderOrder = -5; m.frustumCulled = false; return m;
 }
+/** Płomienie świeczników kładą się od wstrząsu i przygasają, a potem wracają. */
+const candle = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uJolt = WSTRZAS; s.vertexShader = `${WSTRZAS_GL}\n${s.vertexShader.replace('#include <project_vertex>', `if (uJolt.w > 0.) { vec4 wq = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+ wq = instanceMatrix * wq;
+#endif
+ float J = jolt(wq.xz), hi = smoothstep(14.2, 17.6, transformed.y) * step(transformed.y, 18.5); transformed.x += J * 2.2 * hi; transformed.y -= min(1.9, abs(J) * 2.6) * hi; }
+#include <project_vertex>`)}`; }; m.customProgramCacheKey = () => 'swieca'; return m; };
 /** Szyby pałacu: prawie przezroczyste, jaśniejsze pod kątem. */
 const glass = (U) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: U,
   vertexShader: 'varying vec3 vW, vN; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: 'uniform float uDim; varying vec3 vW, vN; void main(){ float e = pow(1. - abs(dot(normalize(vN), normalize(cameraPosition - vW))), 2.), s = step(.82, fract((vW.z + vW.y * .6) * .031)) * .5 + step(.93, fract((vW.z + vW.y * .6) * .031 + .3)) * .5; gl_FragColor = vec4(vec3(.75, 1., .9) * uDim, .03 + e * .12 + s * .05); }' });
 /** Cienka woda na posadzce: kilka płynących błysków, bez kręgów, żeby nic nie udawało znacznika. */
 function water(U) {
-  return new THREE.Mesh(new THREE.CircleGeometry(230, 128).rotateX(-Math.PI / 2).translate(0, .06, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U,
+  return new THREE.Mesh(new THREE.CircleGeometry(230, 128).rotateX(-Math.PI / 2).translate(0, .06, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uFale: FALE },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uT, uWarm, uDim; varying vec3 vW; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    fragmentShader: `uniform float uT, uWarm, uDim; varying vec3 vW; ${FALE_GL} float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-      void main(){ vec2 p = vW.xz; float r = length(p), f = pow(1. - abs(normalize(vW - cameraPosition).y), 3.), n = n2(vec2(p.x * .09 + p.y * .02 + uT * .05, p.y * .22 - uT * .08)) * .6 + n2(vec2(p.x * .21 - uT * .04, p.y * .47 + 3.)) * .4, g = smoothstep(.66, .69, n) * .35;
+      void main(){ vec2 p = vW.xz; float r = length(p), f = pow(1. - abs(normalize(vW - cameraPosition).y), 3.), n = n2(vec2(p.x * .09 + p.y * .02 + uT * .05, p.y * .22 - uT * .08)) * .6 + n2(vec2(p.x * .21 - uT * .04, p.y * .47 + 3.)) * .4, g = smoothstep(.66, .69, n) * .35; vec3 fl = fale(p); g += min(.9, fl.z * .8 + max(0., fl.x + fl.y) * .16);
         gl_FragColor = vec4(mix(vec3(.07, .24, .26), vec3(.18, .22, .16), uWarm) * (.5 + f * .6 + g) * uDim, (.08 + f * .36 + g * .4) * (1. - smoothstep(150., 230., r))); }` }));
 }
 

@@ -3,7 +3,7 @@ export class Input {
   constructor(canvas) {
     this.canvas = canvas;
     this.held = new Set(); this.fresh = new Set();
-    this.fire = false; this.active = false;
+    this.fire = false; this.active = false; this.clicks = 0; // clicks: ile razy kliknięto lewym w tej klatce (przy przycięciu gry kilka kliknięć trafia w jedną)
     this.onLook = this.onPause = this.onResume = this.onPress = this.onStop = () => {}; // onStop: koniec sterowania (pauza, menu), pora anulować to, co było trzymane
 
     addEventListener('keydown', (e) => {
@@ -19,7 +19,7 @@ export class Input {
     addEventListener('mousedown', (e) => {
       if (!this.active) return;
       this.fresh.add(`Mouse${e.button}`);
-      if (e.button === 0) { this.fire = true; this.onPress(true); }
+      if (e.button === 0) { this.fire = true; this.clicks++; this.onPress(true); }
       if (!document.pointerLockElement) this.lock();
     });
     addEventListener('mouseup', (e) => { if (e.button !== 0) return; this.fire = false; if (this.active) this.onPress(false); });
@@ -34,8 +34,8 @@ export class Input {
     try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* jw. */ }
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
-  setActive(on) { this.active = on; this.fresh.clear(); this.fire = false; if (!on) this.onStop(); }
+  setActive(on) { this.active = on; this.fresh.clear(); this.fire = false; this.clicks = 0; if (!on) this.onStop(); }
   down(code) { return this.held.has(code); }
   pressed(...codes) { return codes.some((c) => this.fresh.has(c)); }
-  endFrame() { this.fresh.clear(); }
+  endFrame() { this.fresh.clear(); this.clicks = 0; }
 }

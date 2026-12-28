@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VEIL } from './toon.js?v=8f37c416';
+import { VEIL } from './toon.js?v=a45a8ec4';
 
 /**
  * Kulki Malgora: odłamki czarnej kości. Ciasny pęk grotów wiruje wokół osi lotu, w szparach tli się żar, a jasny brzeg oddziela każdą kulkę od podłogi i od sąsiadek.
@@ -18,7 +18,7 @@ const VERT = (body) => `attribute vec3 iP, iV; attribute vec4 iD; attribute vec2
   BODY_HEAD void main(){ vD=iD; vE=iE; vec3 f=normalize(iV), r=normalize(cross(vec3(0.,1.,.001),f)), u=cross(f,r), q, n; float t=iD.w, sd=iD.y*17., born=smoothstep(0.,.32,t); ${body}
   vN=r*n.x+u*n.y+f*n.z; vW=iP+(r*q.x+u*q.y+f*q.z)*iD.x; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 const FRAG = (head, body) => `uniform float uNear; varying vec4 vD; varying vec2 vE; varying vec3 vN, vW; ${NOISE} ${head}
-  void main(){ bool me=vD.z>.5; vec3 INK=me?vec3(.004,.02,.10):vec3(.010,0.,.016), CRIM=me?vec3(.03,.26,.80):vec3(.70,.010,.060), ROSE=me?vec3(.34,.88,1.12):vec3(1.05,.17,.23), RIM=me?vec3(.5,1.3,1.7):vec3(2.15,.62,.52), GOLD=me?vec3(.85,1.05,1.1):vec3(1.05,.55,.09), DARK=me?vec3(.02,.09,.30):vec3(.065,.018,.075); // odbita przez maga: jego błękit
+  void main(){ bool me=vD.z>.5; vec3 INK=me?vec3(.010,.004,.022):vec3(.010,0.,.016), CRIM=me?vec3(.19,.035,.70):vec3(.70,.010,.060), ROSE=me?vec3(.62,.34,1.45):vec3(1.05,.17,.23), RIM=me?vec3(1.15,.62,2.9):vec3(2.15,.62,.52), GOLD=me?vec3(.95,.75,1.6):vec3(1.05,.55,.09), DARK=me?vec3(.06,.02,.20):vec3(.065,.018,.075); // odbita przez maga: jego fioletowy ogień
     { vec2 q=mod(floor(gl_FragCoord.xy),4.), g=floor(q/2.), l=mod(q,2.); float a=mod(l.x*2.+l.y*3.,4.), b=mod(g.x*2.+g.y*3.,4.); if((a*4.+b+.5)/16.<.85-.85*smoothstep(3.,6.,1./gl_FragCoord.w)&&uNear>.5) discard; } // tuż przed kamerą przechodzi w siatkę, żeby nie zasłaniać maga
     float far=smoothstep(11.,20.,1./gl_FragCoord.w); vec3 c=INK, E=normalize(cameraPosition-vW); ${body} gl_FragColor=vec4(c,1.); }`;
 

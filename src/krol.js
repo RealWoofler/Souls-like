@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=8f37c416';
-import { ARENA_R } from './world.js?v=8f37c416';
-import { Boss } from './boss.js?v=8f37c416';
+import { toon } from './toon.js?v=a45a8ec4';
+import { ARENA_R } from './world.js?v=a45a8ec4';
+import { Boss } from './boss.js?v=a45a8ec4';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { play } from './audio.js?v=8f37c416';
-import { bladeTrail } from './smuga.js?v=8f37c416';
-import { shared } from './fx.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { bladeTrail } from './smuga.js?v=a45a8ec4';
+import { shared } from './fx.js?v=a45a8ec4';
+import { Ruch } from './krol_ruch.js?v=a45a8ec4';
 
 /**
  * Trzeci boss: Zatopiony Król. Dwie postacie na jednym szkielecie (modele/krol.py):
@@ -173,6 +174,7 @@ export class Krol extends Boss {
       const k = this.stunned ? 1.5 : 1, M = this.maxHp, d = dmg * k, half = (Math.min(this.hp, M * AUD_LOW) - M * .01) * .5, free = this.hp - M * AUD_LOW;
       dmg = (this.ready ? Math.min(d, Math.max(this.hp - M * (AUD - .01), (this.hp - M * .01) * .5)) : d <= free ? d : Math.max(0, free) + Math.min((d - Math.max(0, free)) * .25, half)) / k; // k: ogłuszony dostaje 1,5 raza więcej (boss.js)
     }
+    if (!this.invuln && this.hp > 0) this.krolRuch?.trafiony(dmg);
     return super.hurt(dmg, at, o);
   }
   rayHit(o, dir) { return this.away ? -1 : super.rayHit(o, dir); }
@@ -274,6 +276,8 @@ export class Krol extends Boss {
   *pause(d, fn) { for (let t = 0; t < d;) { const dt = yield; t += dt; fn?.(dt, t); } }
 
   /** Gdzie jest dłoń z halabardą i gdzie jej ostrze. */
+  /** Dłoń ze starego układu: tory płytek liczą się od niej, więc nowe ruchy nie zmieniają trafień. */
+  dlon(s) { const J = this.J[`hand${s}`], o = this.krolRuch?.on && this.krolRuch.ciala[this.form]?.saved.get(J); return o ? this.rigs[this.form].rig.localToWorld(o[0].clone()) : J.getWorldPosition(V()); }
   handPos() { return this.J.handR.getWorldPosition(V()); }
   /** Prosta od `from` w kierunku `dir`: jak daleko do krawędzi areny. */
   edge(from, dir, m = 1) { const R = ARENA_R - m, b = from.x * dir.x + from.z * dir.z; return -b + Math.sqrt(Math.max(0, b * b - from.x * from.x - from.z * from.z + R * R)); }
@@ -290,7 +294,7 @@ export class Krol extends Boss {
     const { fx, player, hud } = this.G, n = this.hot ? 2 : 1;
     for (let i = 0; i < n; i++) {
       const cover = this.cover();
-      this.go('zamierz', 7); play('chain'); yield* this.pause(i ? .55 : .8, (dt) => this.face(this.toPlayer(), dt, 4));
+      this.go('zamierz', 7); this.krolRuch?.mierzy(i ? .55 : .8); play('chain'); yield* this.pause(i ? .55 : .8, (dt) => this.face(this.toPlayer(), dt, 4));
       const from = this.pos.clone().setY(0), to = cover ? V(cover.x, 0, cover.z) : this.ahead(.35), dir = to.clone().sub(from).setY(0); if (dir.lengthSq() < .5) dir.set(Math.sin(this.angle), 0, Math.cos(this.angle)); dir.normalize();
       const a = Math.atan2(dir.x, dir.z), len = cover ? Math.max(4, from.distanceTo(to) - 1) : this.edge(from, dir, 1.5);
       if (cover) hud.attack('Kotwica: wyrywa twój koral!', 1.6);
@@ -301,16 +305,16 @@ export class Krol extends Boss {
       if (kind === 'napiety') { hud.attack('Kotwica: łańcuch idzie nisko, przeskocz go!', 1.8); yield* this.taut(at); continue; }
       const side = (player.pos.x - from.x) * dir.z - (player.pos.z - from.z) * dir.x > 0 ? -1 : 1;
       yield* this.yank(from, a, at, side, cover);
-      this.stow(); play('chain'); this.go('garda', 9); yield* this.pause(.35);
+      this.stow(); this.krolRuch?.lapie(); play('chain'); this.go('garda', 9); yield* this.pause(.35);
     }
     yield* this.pause(.6);
   }
   /** Rzut: halabarda leci wzdłuż znacznika, łańcuch odwija się z dłoni. Zwraca miejsce, w którym się wbiła. */
   *hurl(from, dir, len, W = 4.4, wind = .7) {
     const { fx, player } = this.G, a = Math.atan2(dir.x, dir.z);
-    this.mark(from, { w: W, len, angle: a, dur: wind }); play('chain');
+    this.mark(from, { w: W, len, angle: a, dur: wind }); play('chain'); this.krolRuch?.napinaZ(wind, a);
     yield* this.pause(wind, (dt) => this.face(a, dt, 10));
-    this.go('rzut', 26); play('glewia'); play('chain'); const S = this.spear(), at = V(); let hit = false;
+    this.go('rzut', 26); this.krolRuch?.rzuca(len / 62, a); play('glewia'); play('chain'); const S = this.spear(), at = V(); let hit = false;
     for (let d = 0; d < len;) {
       const dt = yield; d = Math.min(len, d + 62 * dt); at.copy(from).addScaledVector(dir, d).setY(lerp(4.2, 1.0, d / len));
       S.position.copy(at); S.quaternion.setFromUnitVectors(FRONT, V(dir.x, -.18, dir.z).normalize()); this.chain(at);
@@ -323,10 +327,10 @@ export class Krol extends Boss {
   /** Szarpnięcie: łańcuch zamiata nisko wycinek areny w stronę, w którą gracz uciekał. Oplecionego koralu nie puszcza: wyrywa go i ciągnie. */
   *yank(from, a, at, side, cover) {
     const { fx, player } = this.G, S = this.thrown, len = from.distanceTo(V(at.x, 0, at.z)), sweep = this.hot ? 2.8 : 2.4, wait = this.hot ? .7 : .85;
-    this.go('ciag', 8); this.mark(from, { r: len + 1, arc: sweep / 2, angle: a + side * sweep / 2, dur: wait, color: [1.5, .5, .1], low: !cover }); // low: łańcuch idzie nisko, wystarczy podskoczyć
+    this.go('ciag', 8); this.krolRuch?.zapiera(wait); this.mark(from, { r: len + 1, arc: sweep / 2, angle: a + side * sweep / 2, dur: wait, color: [1.5, .5, .1], low: !cover }); // low: łańcuch idzie nisko, wystarczy podskoczyć
     yield* this.pause(wait, () => { this.chain(at); if (cover) this.spark(.4, this.dt, V(cover.x, 3, cover.z), { n: 3, color: [2, .8, .6], speed: 4, life: .4 }); });
     if (cover) { cover.r = 0; cover.life = 1e9; play('crumble'); fx.shake(.4); } // koral wyrwany: już nie zasłania
-    play('chain'); play('slash'); let hit = false, prev = a;
+    play('chain'); play('slash'); this.krolRuch?.zamiata(side, sweep, .55, a); let hit = false, prev = a;
     for (let t = 0, D = .55; t < D;) {
       const dt = yield; t += dt; const k = Math.min(1, t / D), e = k * k * (3 - 2 * k), ang = a + side * sweep * e, r = len * (1 - .9 * Math.max(0, (k - .75) / .25));
       at.set(from.x + Math.sin(ang) * r, 1.0, from.z + Math.cos(ang) * r); S.position.copy(at); S.quaternion.setFromUnitVectors(FRONT, V(Math.sin(ang + side * 1.2), -.2, Math.cos(ang + side * 1.2)).normalize()); this.chain(at); this.face(ang, dt, 12);
@@ -341,15 +345,15 @@ export class Krol extends Boss {
   /** Przyciągnięcie: napina łańcuch, sunie po nim przez wodę do halabardy i ląduje uderzeniem, które rozchodzi się po dnie. */
   *haul(from, at, dir) {
     const { fx, player } = this.G, to = this.inside(at.x - dir.x * 2.5, at.z - dir.z * 2.5, 3), dist = from.distanceTo(to), a = Math.atan2(dir.x, dir.z), speed = 36, R = 10;
-    this.go('ciag', 10); play('chain'); this.mark(from, { w: 7.2, len: dist, angle: a, dur: .6 }); this.mark(to, { r: R, dur: .6 + dist / speed, color: [1.5, .5, .1], low: true });
+    this.go('ciag', 10); this.krolRuch?.zapiera(.6); play('chain'); this.mark(from, { w: 7.2, len: dist, angle: a, dur: .6 }); this.mark(to, { r: R, dur: .6 + dist / speed, color: [1.5, .5, .1], low: true });
     yield* this.pause(.6, () => { this.chain(at); this.spark(.5, this.dt, this.chainFrom(), { n: 2, color: [1.6, 1.2, .6], speed: 3, life: .3 }); });
-    this.go('rzut', 20); play('skid'); let hit = false;
+    this.go('rzut', 20); this.krolRuch?.sunieZ(); play('skid'); let hit = false;
     for (let d = 0; d < dist;) {
       const dt = yield; d = Math.min(dist, d + speed * dt); this.pos.copy(from).addScaledVector(dir, d); this.chain(at); this.face(a, dt, 14);
       this.spark(1, dt, this.pos.clone().setY(.3), { n: 4, color: [.6, 1.8, 1.9], speed: 6, up: 3, life: .4 });
       if (!hit && Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 3.6 && player.pos.y < 3) hit = !!player.hurt(this.heavy(16), this.pos, 30);
     }
-    this.stow(); this.go('wbija', 30); play('boom'); fx.shake(.6); fx.ring(to, [.5, 1.8, 1.9], R, .5);
+    this.stow(); this.go('wbija', 30); this.krolRuch?.laduje_Z(); play('boom'); fx.shake(.6); fx.ring(to, [.5, 1.8, 1.9], R, .5);
     if (Math.hypot(player.pos.x - to.x, player.pos.z - to.z) < R && player.pos.y < 1.1) player.hurt(this.heavy(15), to, 30);
     yield* this.pause(.75);
   }
@@ -358,7 +362,7 @@ export class Krol extends Boss {
     const { fx, player } = this.G, A = V(anchor.x, 0, anchor.z), R = Math.max(9, this.pos.distanceTo(A)), a0 = Math.atan2(this.pos.x - A.x, this.pos.z - A.z);
     const pa = Math.atan2(player.pos.x - A.x, player.pos.z - A.z), side = wrap(pa - a0) > 0 ? 1 : -1, span = this.hot ? 2.3 : 2.0, dur = this.hot ? 2.4 : 2.8;
     this.mark(A, { r: R + 1, arc: span / 2 + .05, angle: a0 + side * span / 2, dur, color: [1.5, .5, .1], low: true });
-    this.go('ciag', 8); play('chain');
+    this.go('ciag', 8); this.krolRuch?.obchodzi(side, dur); play('chain');
     for (let t = 0; t < dur;) {
       const dt = yield; t += dt; const k = Math.min(1, t / dur), ang = a0 + side * span * k;
       const want = this.inside(A.x + Math.sin(ang) * R, A.z + Math.cos(ang) * R, 3); this.moveTo(want.x, want.z, 30, dt); this.face(Math.atan2(A.x - this.pos.x, A.z - this.pos.z), dt, 8);
@@ -366,9 +370,10 @@ export class Krol extends Boss {
       // trafia, gdy lina przejdzie przez gracza stojącego na ziemi
       const ab = A.clone().sub(this.rope.a), q = clamp(V(player.pos.x - this.rope.a.x, 0, player.pos.z - this.rope.a.z).dot(ab) / ab.lengthSq(), 0, 1), c = this.rope.a.clone().addScaledVector(ab, q);
       if (Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < 1.2 && player.pos.y < .45 && q > .05) player.hurt(this.heavy(12), c, 20); // łańcuch wisi tuż nad wodą: każdy skok nad nim wystarcza
+      this.spark(.5, this.dt, this.pos.clone().setY(.4), { n: 3, color: [.7, 1.8, 1.9], speed: 5, up: 3, gravity: 14, life: .45 }); // woda spod stóp: sunie bokiem
       this.spark(.3, this.dt, c.setY(.6), { n: 2, color: [.6, 1.6, 1.7], speed: 3, life: .3 });
     }
-    this.rope = null; play('chain'); this.stow(); this.go('garda', 9); yield* this.pause(.5);
+    this.rope = null; play('chain'); this.stow(); this.krolRuch?.lapie(); this.go('garda', 9); yield* this.pause(.5);
   }
   /** Koral, za którym chowa się gracz: stoi między nim a Królem, tuż przy graczu. */
   cover() {
@@ -386,10 +391,10 @@ export class Krol extends Boss {
   chain(to, h = this.chainFrom(), L = this.links) {
     const d = h.distanceTo(to), sag = Math.min(.9, d * .03), pts = [];
     for (let i = 0; i <= 12; i++) { const k = i / 12, p = h.clone().lerp(to, k); p.y = Math.max(.12, p.y - Math.sin(Math.PI * k) * sag); pts.push(p); }
-    layLinks(L, pts); L.visible = true; this.hang.visible = false;
+    layLinks(L, pts); L.visible = true; this.hang.visible = false; if (L === this.links) this.linaDo = to.clone(); // tam biegnie łańcuch, więc tam ciągnie pięści (krol_topielec.js)
   }
   chainFrom() { return this.J.handL.getWorldPosition(V()); }
-  stow() { if (this.thrown) { this.G.scene.remove(this.thrown); this.thrown = null; } this.J.bron.visible = true; this.links.visible = this.links2.visible = false; this.knots = null; }
+  stow() { if (this.thrown) { this.G.scene.remove(this.thrown); this.thrown = null; } this.J.bron.visible = true; this.links.visible = this.links2.visible = false; this.knots = this.linaDo = null; }
   /** Wolny łańcuch między lewym nadgarstkiem a końcem drzewca: zwisa, kołysze się przy krokach i leży na wodzie. */
   dangle(dt) {
     if (this.thrown || this.unarmed || !this.mesh.visible || this.form === 'P' && !(this.morph?.from === 'Z' && this.morph.k < .45)) { this.hang.visible = false; this.knots = null; return; } // łańcuch ma tylko zatopiony
@@ -433,21 +438,21 @@ export class Krol extends Boss {
   }
   /** Jedno cięcie po łuku (HALF = pół kąta; Math.PI = pełne koło). hold: zastyga w górze, a znacznik wypełnia się o tyle dłużej. Zwraca, gdzie celował. */
   *swing(side, aim, { R = 22, HALF = 2.3, wind = 1, hold = 0, D = .55, dmg = 18, track = true } = {}) {
-    const { fx, player } = this.G, full = HALF > 3; this.go(side > 0 ? 'zamL' : 'zamP', 7); play('draw');
+    const { fx, player } = this.G, full = HALF > 3; this.go(side > 0 ? 'zamL' : 'zamP', 7); this.krolRuch?.zbiera(side, wind, hold, aim, full); play('draw');
     const e = this.mark(this.pos, { r: R, arc: full ? 0 : HALF, angle: aim, dur: wind + hold, hold: D });
     yield* this.pause(wind + hold, (dt, t) => {
       if (track && t < wind * .6) aim += wrap(this.toPlayer() - aim) * (1 - Math.exp(-2.5 * dt));
       if (t < wind) this.face(aim - side * (full ? 2.6 : .7), dt, full ? 9 : 5); else { this.tilt.z = Math.sin(t * 55) * .012; this.spark(.4, this.dt, this.handPos(), { n: 2, color: [.6, 1.8, 1.9], speed: 2, gravity: 10, life: .5 }); } // zastygł w górze: drży, z ostrza kapie woda
-      e.obj.position.set(this.pos.x, e.obj.position.y, this.pos.z); e.obj.rotation.y = aim;
+      e.obj.position.set(this.pos.x, e.obj.position.y, this.pos.z); e.obj.rotation.y = aim; this.krolRuch?.celuj(aim);
       if (t > wind - .25 && t < wind) this.spark(.5, this.dt, this.handPos(), { n: 2, color: [.6, 1.8, 1.9], speed: 3, life: .4 });
     });
-    this.tilt.z = 0; play('slash'); play('glewia'); fx.shake(.25);
+    this.tilt.z = 0; this.krolRuch?.tnieZ(side, aim, D, full); play('slash'); play('glewia'); fx.shake(.25);
     const sheet = this.sheet(R, HALF, aim, side), O = this.pos.clone(), from = aim - side * HALF, step = V(Math.sin(aim), 0, Math.cos(aim)), cut = new Set(); let prev = from, hit = false, moved = 0; // O: środek łuku, tam gdzie stał znacznik
     for (let t = 0; t < D;) {
       const dt = yield; t += dt; const k = Math.min(1, t / D), ease = k * k * k * (k * (k * 6 - 15) + 10), th = from + side * 2 * HALF * ease;
       this.angle = full ? th - side * .6 : aim - side * .7 + side * 1.4 * ease; // całe ciało idzie za ostrzem
       if (!full) { const go = 2.4 * ease - moved; moved += go; this.pos.addScaledVector(step, go); this.pos.copy(this.inside(this.pos.x, this.pos.z, 3)); }
-      const rel = th - this.angle; this.want = { ...POSE.Z.zamP, b: [Math.sin(rel), .04, Math.cos(rel)], hr: [Math.sin(rel) * 4.6 - .8, 8.2, Math.cos(rel) * 4.6 + .6] }; this.pose = 'ciecie'; this.snap = 30;
+      const rel = th - this.angle; this.want = { ...POSE.Z.zamP, b: [Math.sin(rel), .04, Math.cos(rel)], hr: [Math.sin(rel) * 4.6 - .8, 8.2, Math.cos(rel) * 4.6 + .6] }; this.pose = 'ciecie'; this.snap = 30; if (this.krolRuch) this.krolRuch.postep = ease;
       sheet.material.uniforms.uK.value = ease; sheet.position.set(O.x, 1.6, O.z);
       const tip = V(O.x + Math.sin(th) * R * .92, 1.2, O.z + Math.cos(th) * R * .92); this.spark(1, dt, tip, { n: 3, color: [1.2, 2.2, 2.2], speed: 6, up: 4, gravity: 14, life: .45 });
       const inArc = (x, z) => { const dx = x - O.x, dz = z - O.z, pa = th + wrap(Math.atan2(dx, dz) - th); return Math.hypot(dx, dz) < R + .3 && pa >= Math.min(prev, th) - .04 && pa <= Math.max(prev, th) + .04; };
@@ -456,7 +461,7 @@ export class Krol extends Boss {
       for (const c of this.coral) if (c.r && !cut.has(c) && inArc(c.x, c.z)) { cut.add(c); this.shatter([c], .45); } // przecięty koral pęka i za chwilę rozsypuje się odłamkami
       prev = th;
     }
-    sheet.userData.fade = true; this.go(side > 0 ? 'zamP' : 'zamL', 8); // dobiega do końca ruchu, z którego od razu bierze następny zamach
+    sheet.userData.fade = true; this.go(side > 0 ? 'zamP' : 'zamL', 8); this.krolRuch?.niesie(side, full); // dobiega do końca ruchu, z którego od razu bierze następny zamach
     return aim;
   }
   /**
@@ -466,11 +471,11 @@ export class Krol extends Boss {
   *cleave() {
     const { fx, player, hud } = this.G, a = this.toPlayer(), dir = V(Math.sin(a), 0, Math.cos(a)), side = V(dir.z, 0, -dir.x), from = this.pos.clone().setY(0), len = this.edge(from, dir, 1), W = 5.5, B = 4.5, wind = .85, back = .6;
     hud.attack('Cięcie z góry: zejdź z linii, a potem wróć na nią, zanim woda się zamknie!', 2.2);
-    this.go('unosi', 7); play('charge');
+    this.go('unosi', 7); this.krolRuch?.dzwiga(wind, a); play('charge');
     this.mark(from, { w: W, len, angle: a, dur: wind });
     for (const s of [-1, 1]) this.mark(from.clone().addScaledVector(side, s * (W + B) / 2), { w: B, len, angle: a, dur: wind + back, color: [1.5, .6, .2] });
     yield* this.pause(wind, (dt) => this.face(a, dt, 8));
-    this.go('wbija', 32); play('boom'); play('slash'); fx.shake(.65); let hit = false;
+    this.go('wbija', 32); this.krolRuch?.rozcina(); play('boom'); play('slash'); fx.shake(.65); let hit = false;
     const offOf = () => { const dx = player.pos.x - from.x, dz = player.pos.z - from.z; return [dx * dir.x + dz * dir.z, Math.abs(dx * side.x + dz * side.z)]; };
     // dwie ściany wody stają wzdłuż linii, za frontem cięcia, a po chwili walą się na zewnątrz, na pomarańczowe pasy
     const st = { d: 0, fall: -1 };
@@ -533,8 +538,8 @@ export class Krol extends Boss {
    */
   *rafa(quick = false) {
     const { fx, player, hud } = this.G, force = quick ? null : this.take('rafa');
-    this.go('unosi', 6); yield* this.pause(quick ? .5 : .75, (dt) => this.face(this.toPlayer(), dt, 4));
-    this.go('wbija', 18); play('thud'); play('crumble'); fx.shake(.45); fx.ring(this.pos, [.5, 1.6, 1.5], 7, .5);
+    this.go('unosi', 6); this.krolRuch?.kotwiczy(quick ? .5 : .75, this.toPlayer()); yield* this.pause(quick ? .5 : .75, (dt) => this.face(this.toPlayer(), dt, 4));
+    this.go('wbija', 18); this.krolRuch?.wbity(quick ? .3 : 1.8); play('thud'); play('crumble'); fx.shake(.45); fx.ring(this.pos, [.5, 1.6, 1.5], 7, .5);
     const standing = this.coral.filter((c) => c.r);
     if (!quick && standing.length && (force === 'wybuch' || !force && standing.length >= 2 && Math.random() < .55)) { hud.attack('Rafa pęka: uciekaj od koralu!', 1.8); this.shatter(standing, .95); }
     const base = this.toPlayer(), offs = quick ? [-.7, -.25, .25, .7] : this.hot ? [-1.05, -.7, -.35, 0, .35, .7, 1.05] : [-.8, -.4, 0, .4, .8], turn = quick ? 0 : this.hot ? .26 : .22, gap = quick ? .07 : .1, lead = quick ? .45 : .62;
@@ -597,7 +602,7 @@ export class Krol extends Boss {
     const D = this.prey.pos.clone().sub(this.pos).setY(0); if (D.lengthSq() < .5) D.set(Math.sin(this.angle), 0, Math.cos(this.angle)); D.normalize();
     const p0 = this.prey.pos; if (this.coral.filter((c) => c.r && Math.hypot(c.x - p0.x, c.z - p0.z) < 11).length < 2) yield* this.shelter(D); // zasłona musi być w zasięgu biegu
     const back = force === 'wraca' || !force && Math.random() < (this.hot ? .75 : .5);
-    this.go('unosi', 4); play('charge');
+    this.go('unosi', 4); this.krolRuch?.sciaga(1.6, Math.atan2(D.x, D.z)); play('charge');
     yield* this.wave(D, this.pos.x * D.x + this.pos.z * D.z - 3, 1.6, true);
     if (back) { // fala odbija się od ściany i wraca przez całą arenę
       hud.attack('Fala wraca: przejdź na drugą stronę koralu!', 2); this.go('garda', 6);
@@ -615,7 +620,7 @@ export class Krol extends Boss {
     // cień każdego koralu: jasny pas za nim, aż fala przejdzie
     for (const c of this.coral) if (c.r) this.mark(V(c.x, 0, c.z), { w: c.r * 2.4, len: SH, angle: a, dur: wind + Math.max(0, (c.x * D.x + c.z * D.z - s0)) / speed, color: [.25, 1.2, 1.8] });
     if (wind) yield* this.pause(wind, (dt) => { this.face(a, dt, 6); this.spark(.6, this.dt, this.pos.clone().addScaledVector(D, -4).setY(.3), { n: 2, color: [.5, 1.6, 1.8], speed: 3, life: .6 }); });
-    if (slam) { this.go('wbija', 22); play('boom'); play('splash'); fx.shake(.7); fx.ring(this.pos, [.5, 1.8, 1.9], 12, .6); } else play('splash');
+    if (slam) { this.go('wbija', 22); this.krolRuch?.pcha(); play('boom'); play('splash'); fx.shake(.7); fx.ring(this.pos, [.5, 1.8, 1.9], 12, .6); } else play('splash');
     const wall = this.tideWall; wall.visible = true; wall.rotation.y = a; let s = s0, hit = false, wading = false, soaked = false; const passed = new Set();
     while (s < s1) {
       const dt = yield; const was = s; s += speed * dt;
@@ -639,7 +644,7 @@ export class Krol extends Boss {
   /** Rząd koralu w poprzek drogi fali, kilka kroków przed graczem: wyrasta z dna po uderzeniu halabardą. */
   *shelter(D) {
     const { fx, player } = this.G, p = this.prey.pos, side = V(D.z, 0, -D.x), spots = [];
-    this.go('wbija', 14); yield* this.pause(.35, (dt) => this.face(Math.atan2(D.x, D.z), dt, 6)); play('thud'); play('crumble'); fx.shake(.4);
+    this.go('wbija', 14); this.krolRuch?.stuka(.35); yield* this.pause(.35, (dt) => this.face(Math.atan2(D.x, D.z), dt, 6)); play('thud'); play('crumble'); fx.shake(.4);
     for (const k of [-1, 0, 1]) { const at = this.inside(p.x - D.x * 5 + side.x * k * 7 + (Math.random() - .5) * 2, p.z - D.z * 5 + side.z * k * 7 + (Math.random() - .5) * 2, 3); if (Math.hypot(at.x - this.pos.x, at.z - this.pos.z) > 4.5) { spots.push(at); this.mark(at, { r: 1.9, dur: .6, color: [1.5, .6, .3] }); } }
     yield* this.pause(.6); for (const at of spots) { this.grow(at, true); fx.burst(at, { n: 18, color: [2, .8, .6], speed: 7, up: 5, gravity: 16, life: .5 }); if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 1.9 && player.pos.y < 2.6) player.hurt(this.heavy(10), at, 14); }
   }
@@ -655,7 +660,7 @@ export class Krol extends Boss {
     const p = this.prey.pos, d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z), force = this.take('dwor');
     if (force === 'korytarz' || !force && d > 10 && Math.random() < (this.hot ? .65 : .5)) return yield* this.corridor();
     const { fx, player } = this.G, dur = this.hot ? 6 : 5, every = this.hot ? .2 : .24;
-    this.go('dwor', 6); play('rip'); yield* this.pause(.8, (dt) => this.face(this.toPlayer(), dt, 4));
+    this.go('dwor', 6); this.krolRuch?.dwor(); play('rip'); yield* this.pause(.8, (dt) => this.face(this.toPlayer(), dt, 4));
     const grabs = []; let n = 0;
     for (let t = 0, next = 0; t < dur + 1.6;) {
       const dt = yield; t += dt; this.face(this.toPlayer(), dt, 3);
@@ -671,7 +676,7 @@ export class Krol extends Boss {
   /** Korytarz: dwa rzędy rąk wzdłuż linii od Króla przez gracza, każdy z dwiema lukami. Ręce stoją jak ściana, a potem leci kotwica. */
   *corridor() {
     const { fx, player, hud } = this.G; hud.attack('Dwór topielców: wyjdź z korytarza przez lukę!', 2.2);
-    this.go('dwor', 6); play('rip'); yield* this.pause(.6, (dt) => this.face(this.toPlayer(), dt, 5));
+    this.go('dwor', 6); this.krolRuch?.dwor(true); play('rip'); yield* this.pause(.6, (dt) => this.face(this.toPlayer(), dt, 5));
     const from = this.pos.clone().setY(0), dir = this.prey.pos.clone().sub(from).setY(0).normalize(), side = V(dir.z, 0, -dir.x), len = this.edge(from, dir, 1.5), half = 3.3, stand = 3.6;
     const pAlong = V(this.prey.pos.x - from.x, 0, this.prey.pos.z - from.z).dot(dir);
     for (const s of [-1, 1]) {
@@ -687,27 +692,27 @@ export class Krol extends Boss {
     play('carve'); yield* this.pause(1.1, (dt) => this.face(Math.atan2(dir.x, dir.z), dt, 6));
     // kotwica wzdłuż korytarza: tam i z powrotem po tej samej linii
     this.go('zamierz', 9); const at = yield* this.hurl(from, dir, len, 2 * half - 1.2, .8);
-    this.go('ciag', 10); yield* this.pause(.4, () => this.chain(at)); play('chain'); let hit = false;
+    this.go('ciag', 10); this.krolRuch?.zwija(.4); yield* this.pause(.4, () => this.chain(at)); play('chain'); let hit = false;
     const S = this.thrown, back = at.clone();
     for (let d = from.distanceTo(V(at.x, 0, at.z)); d > 1;) {
       const dt = yield; d = Math.max(1, d - 55 * dt); back.copy(from).addScaledVector(dir, d).setY(1.2); S.position.copy(back); this.chain(back);
       const dx = player.pos.x - from.x, dz = player.pos.z - from.z, along = dx * dir.x + dz * dir.z, off = Math.abs(dx * dir.z - dz * dir.x);
       if (!hit && Math.abs(along - d) < 2.4 && off < half - .6 && player.pos.y < 3.2) hit = !!player.hurt(this.heavy(14), back, 25);
     }
-    this.stow(); this.go('czeka', 6); yield* this.pause(.5);
+    this.stow(); this.krolRuch?.lapie(); this.go('czeka', 6); yield* this.pause(.5);
   }
   /** Ręce topielców: wyskakują z wody, łapią i się chowają. stand: ile stoją, zanim się schowają. */
   arms(at, stand = .5, k = 1.55) { // k: skala kępy rąk (1.55 = koło 3 m; słupy korytarza mają 1)
-    const m = this.reef.arms.clone(), dur = stand + .4; m.position.copy(at); m.rotation.y = Math.random() * TAU;
+    const m = this.reef.arms.clone(), dur = stand + .4, f0 = (at.x * 1.7 + at.z * 2.3) % TAU; m.position.copy(at); m.rotation.y = Math.random() * TAU;
     this.G.fx.burst(at.clone().setY(.4), { n: 16, color: [.6, 1.6, 1.6], speed: 5, up: 5, gravity: 14, life: .5 });
-    return this.G.fx.mesh(m, dur, (k, dt, o, e) => { const t = k * dur, up = Math.min(1, t / .13), down = Math.max(0, (t - stand) / .4); m.position.y = -3 * (1 - up) - 3 * down * down; m.scale.set(k, k * (.4 + .6 * up), k); m.rotation.y += Math.sin(t * 9) * .01; });
+    return this.G.fx.mesh(m, dur, (k, dt, o, e) => { const t = k * dur, up = Math.min(1, t / .13), down = Math.max(0, (t - stand) / .4); m.position.y = -3 * (1 - up) - 3 * down * down; const e1 = 1 - (1 - up) * (1 - up), g = up * (1 - down); m.scale.set(k, k * (.4 + .6 * e1 + .12 * Math.sin(Math.min(1, t / .34) * Math.PI)), k); m.rotation.y += Math.sin(t * 9) * .01; m.rotation.x = Math.sin(t * 5.3 + f0) * .13 * g; m.rotation.z = Math.cos(t * 4.1 + f0 * 2) * .13 * g; }); // sięgają w górę ponad miarę, a potem macają na boki, każda kępa inaczej
   }
   *rest() {
-    this.G.hud.attack('Król wspiera się na halabardzie: atakuj!', 1.8); this.go('oddech', 6);
+    this.G.hud.attack('Król wspiera się na halabardzie: atakuj!', 1.8); this.go('oddech', 6); this.krolRuch?.oddycha(this.hot ? 1.8 : 2.3);
     yield* this.pause(this.hot ? 1.8 : 2.3, (dt) => this.face(this.toPlayer(), dt, .8)); this.go('czeka', 6); yield* this.pause(.3);
   }
   *stagger() {
-    const { fx, hud, shards } = this.G; this.clearAttacks(); this.stunned = true; this.poise = this.maxPoise; this.go('kleczy', 10); play('krol');
+    const { fx, hud, shards } = this.G; this.clearAttacks(); this.stunned = true; this.poise = this.maxPoise; this.go('kleczy', 10); this.krolRuch?.oglusz(3.5); play('krol');
     fx.shake(.8); fx.ring(this.pos, [4, 3, 1], 13, .7); fx.light(this.center, 0xffcc55, 500, .6); hud.attack('Ogłuszony! Uderzaj!', 3.2, true); play('stagger'); this.G.hitstop(.16); shards.spawn(3);
     yield* this.wait(3.5, (k) => { this.poise = this.maxPoise * (1 - k); });
     this.stunned = false; this.poise = 0; this.maxPoise *= 1.25; this.toughT = 12; this.go('czeka', 5); yield* this.pause(.7);
@@ -716,11 +721,11 @@ export class Krol extends Boss {
   *transition(n) {
     if (n === 3) return yield* this.rozbicie();
     const { fx, hud, orbs, player } = this.G; this.clearAttacks(); orbs.clear(); this.stunned = false; this.invuln = true; this.poise = 0; this.bag = [];
-    this.go('kleczy', 8); play('stagger'); fx.shake(.8); player.heal(5); hud.attack(n === 2 ? 'Faza II: Tafla' : 'Faza III: Pęknięta tafla', 2.6, true);
+    this.go('kleczy', 8); this.krolRuch?.osuwa(1.4); play('stagger'); fx.shake(.8); player.heal(5); hud.attack(n === 2 ? 'Faza II: Tafla' : 'Faza III: Pęknięta tafla', 2.6, true);
     yield* this.pause(1.4, (dt) => { this.spark(.5, this.dt, this.pos.clone().setY(.3), { n: 3, color: [.6, 2.2, 2.4], speed: 6, up: 6, life: .7 }); });
     this.go('czeka', 5); yield* this.pause(.5);
     // uderza drzewcem w posadzkę i woda staje się taflą: od tego miejsca widać w niej złotą salę sprzed zatonięcia
-    this.go('unosi', 7); play('glewia'); yield* this.pause(.75, (dt) => this.face(this.toPlayer(), dt, 4)); this.go('wbija', 34); yield* this.pause(.12);
+    this.go('unosi', 7); this.krolRuch?.wznosiD(.75); play('glewia'); yield* this.pause(.75, (dt) => this.face(this.toPlayer(), dt, 4)); this.go('wbija', 34); this.krolRuch?.uderzaD(); yield* this.pause(.12);
     const at = this.J.bron.localToWorld(V(0, 0, -5.4)).setY(0); this.G.world.tafla?.open(at.x, at.z, 55); fx.shake(.9); play('pekniecie'); play('stagger');
     fx.burst(at.clone().setY(.3), { n: 70, color: [1.8, 1.5, .9], speed: 10, up: 6, gravity: 14, life: .9 }); fx.ring(at, [1.4, 1.1, .6], 20, .9); fx.ring(at, [.6, 2, 2.2], 9, .6);
     yield* this.pause(.7);
@@ -739,17 +744,17 @@ export class Krol extends Boss {
     const { fx, hud, orbs, player, world } = this.G, T = world.tafla; this.clearAttacks(); orbs.clear(); this.stunned = false; this.invuln = true; this.poise = 0; this.bag = []; this.since = 2; this.done = new Set();
     if (this.away && T) { this.side = T.here; this.place(); this.pos.copy(this.around(12, 0)); fx.burst(this.pos.clone().setY(.4), { n: 60, color: [1.8, 1.5, .9], speed: 10, up: 8, gravity: 14, life: .8 }); } // był po drugiej stronie: wychodzi do gracza
     hud.attack('Faza III: Pęknięta tafla', 2.6, true); player.heal(5); this.maxPoise *= 1.5; // Klatka trudniej się chwieje
-    this.go('kleczy', 8); play('stagger'); fx.shake(.8);
+    this.go('kleczy', 8); this.krolRuch?.kleczyR(1.3); play('stagger'); fx.shake(.8);
     yield* this.pause(1.3, (dt, t) => { this.face(this.toPlayer(), dt, 2); this.spark(.5, this.dt, this.center.clone().add(V((Math.random() - .5) * 3, (Math.random() - .5) * 5, (Math.random() - .5) * 3)), { n: 3, color: [2.6, 1.9, .7], speed: 5, size: .3, life: .45 }); if (t > 1 && this.ile(.2, dt)) play('pekniecie'); });
-    this.go('unosi', 7); play('charge'); yield* this.pause(.7, (dt) => this.face(this.toPlayer(), dt, 4));
-    this.go('wbija', 34); yield* this.pause(.12);
+    this.go('unosi', 7); this.krolRuch?.wznosiR(.7); play('charge'); yield* this.pause(.7, (dt) => this.face(this.toPlayer(), dt, 4));
+    this.go('wbija', 34); this.krolRuch?.uderzaR(); yield* this.pause(.12);
     const at = this.J.bron.localToWorld(V(0, 0, -5.4)).setY(0);
     fx.shake(1); play('boom'); play('pekniecie'); play('stagger'); T?.flash(); this.G.hitstop(.15);
     if (T) { T.close(this.G); this.side = 'toni'; this.place(); } this.breakHall(); if (this.wir) this.wir.visible = false; // w jednym świecie nie ma już przejść
     this.scarFloor(at); this.glassSpray(at, 60, 13); fx.light(at.clone().setY(2), 0xffe0a0, 500, .8);
     for (const R of [6, 12, 18, 24]) this.later(R * .025, () => { this.lightWall(at, null, 6, R); fx.ring(at.clone().setY(.1), [2.2, 1.7, .7], R, .5); });
     // złota zbroja pęka i odpada płatami, a spod niej wychodzi Topielec
-    this.morphTo('T', 1.6); this.armorFall();
+    this.morphTo('T', 1.6); this.krolRuch?.scala(1.7); this.armorFall();
     yield* this.pause(1.7, (dt) => this.face(this.toPlayer(), dt, 3));
     this.go('garda', 6); hud.attack('C albo środkowy przycisk myszy: ostrze albo kostur z zaklęciami', 4, true); this.G.melee.mode3 = null;
     yield* this.pause(.5); this.invuln = false;
@@ -762,10 +767,12 @@ export class Krol extends Boss {
     for (let i = 0; i < 14; i++) {
       const m = this.plateMesh(.7 + Math.random() * .6), a = Math.random() * TAU, v = V(Math.sin(a) * (4 + Math.random() * 6), 4 + Math.random() * 7, Math.cos(a) * (4 + Math.random() * 6)), spin = V(Math.random(), Math.random(), Math.random()).multiplyScalar(9);
       m.position.copy(c).add(V((Math.random() - .5) * 3, (Math.random() - .3) * 5, (Math.random() - .5) * 3));
-      fx.mesh(m, 2.2, (k, dt) => { v.y -= 22 * dt; m.position.addScaledVector(v, dt); if (m.position.y < .1) { m.position.y = .1; v.set(v.x * .5, Math.abs(v.y) * .25, v.z * .5); } m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt; m.scale.setScalar(k > .75 ? 1 - (k - .75) * 4 : 1); });
+      fx.mesh(m, 2.2, (k, dt) => { v.y -= 22 * dt; m.position.addScaledVector(v, dt); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt; m.scale.setScalar(k > .75 ? 1 - (k - .75) * 4 : 1); if (this.nadZiemia(m)) { v.set(v.x * .5, Math.abs(v.y) * .25, v.z * .5); spin.multiplyScalar(.6); } });
     }
     fx.burst(c, { n: 80, color: [2.6, 1.9, .7], speed: 12, up: 4, gravity: 10, size: .35, life: .8 });
   }
+  /** Podnosi płat tak, żeby żaden róg nie wchodził w posadzkę; true, gdy by wszedł. */
+  nadZiemia(m) { const g = m.children[0].geometry; if (!g.boundingBox) g.computeBoundingBox(); m.updateMatrix(); const b = g.boundingBox, e = m.matrix.elements, c = b.getCenter(V()), h = b.getSize(V()).multiplyScalar(.5), low = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13] - Math.abs(e[1]) * h.x - Math.abs(e[5]) * h.y - Math.abs(e[9]) * h.z; if (low >= .04) return false; m.position.y += .04 - low; return true; }
   /** Płat zbroi Pękniętego: jasna stal ze złotym brzegiem i świecącą rysą. k: skala. */
   plateMesh(k = 1) {
     this.plateKit ??= plateKit(); const K = this.plateKit, v = K.vars[(this.plateN = (this.plateN ?? 0) + 1) % K.vars.length], m = new THREE.Group();
@@ -777,10 +784,10 @@ export class Krol extends Boss {
 
   /** Odrzut: płaty zbroi zbierają się wokół niego i wybuchają falą (krótki znacznik, da się odskoczyć albo odbić); potem chwila na kontrę. */
   *odrzut() {
-    const { fx, player } = this.G, R = 8, wind = .42; this.go('unosi', 18); play('charge');
+    const { fx, player } = this.G, R = 8, wind = .42; this.go('unosi', 18); this.krolRuch?.tuli(wind); play('charge');
     const e = this.mark(this.pos.clone().setY(0), { r: R, dur: wind }); if (this.J.plyty) this.J.plyty.scale.setScalar(.7);
     yield* this.pause(wind, (dt) => { this.face(this.toPlayer(), dt, 6); e.obj.position.set(this.pos.x, e.obj.position.y, this.pos.z); });
-    this.go('dwor', 34); play('boom'); fx.shake(.4); fx.ring(this.pos.clone().setY(.1), [2.4, 1.8, .7], R, .35); this.lightWall(this.pos, null, 5, R * .6); if (this.J.plyty) this.J.plyty.scale.setScalar(1.6);
+    this.go('dwor', 34); this.krolRuch?.rozrywa(); play('boom'); fx.shake(.4); fx.ring(this.pos.clone().setY(.1), [2.4, 1.8, .7], R, .35); this.lightWall(this.pos, null, 5, R * .6); if (this.J.plyty) this.J.plyty.scale.setScalar(1.6);
     if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < R && player.pos.y < 3) { if (this.strike(14, this.pos, 40) === true) { const d = player.pos.clone().sub(this.pos).setY(0).normalize(); player.vel.x += d.x * 14; player.vel.z += d.z * 14; } }
     yield* this.pause(.25); if (this.J.plyty) this.J.plyty.scale.setScalar(1); this.go('oddech', 6); yield* this.pause(this.parried ? 1.1 : .6, (dt) => this.face(this.toPlayer(), dt, 2)); this.parried = false; // po wybuchu chwilę łapie oddech: tu jest okno na ciosy
   }
@@ -799,9 +806,9 @@ export class Krol extends Boss {
   *lunge(wind, W = 3.2, dmg = 16) {
     const { fx, player } = this.G, to = this.ahead(.3), dir = V(to.x - this.pos.x, 0, to.z - this.pos.z); if (dir.lengthSq() < 1) dir.set(Math.sin(this.angle), 0, Math.cos(this.angle)); dir.normalize();
     const a = Math.atan2(dir.x, dir.z), from = this.pos.clone().setY(0), len = clamp(this.edge(from, dir, 3), 5, 20); let glint = false;
-    this.go('sztychW', 9); this.mark(from, { w: W, len: len + 2.5, angle: a, dur: wind }); play('draw');
+    this.go('sztychW', 9); this.krolRuch?.mierzyT(wind, a); this.mark(from, { w: W, len: len + 2.5, angle: a, dur: wind }); play('draw');
     yield* this.pause(wind, (dt, t) => { this.face(a, dt, 12); if (!glint && t > wind - .2) { glint = true; const p = this.tipPos(); fx.light(p, 0xffd890, 70, .22); fx.burst(p, { n: 16, color: [3, 2.4, 1.1], speed: 3, size: .4, life: .3 }); } });
-    this.go('wypad', 48); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.15); let hit = false, imgs = 0;
+    this.go('wypad', 48); this.krolRuch?.pchnij(from, dir, len, .17); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.15); let hit = false, imgs = 0;
     for (let t = 0, D = .17; t < D;) {
       const dt = yield; t += dt; this.pass(); const k = Math.min(1, t / D); if (k > imgs * .4 && imgs < 3) { this.afterImage(); imgs++; }
       this.pos.copy(from).addScaledVector(dir, len * (1 - (1 - k) ** 2)); this.face(a, dt, 25);
@@ -830,23 +837,23 @@ export class Krol extends Boss {
    * Płat lecący po prostej od `from` w kierunku `dir`, wirując i zostawiając złotą smugę; trafia, kogo minie, a na końcu rozbija się w iskry.
    * gather: najpierw tyle sekund płat odrywa się z orbity (src) i wpada do dłoni (hand()), wirując coraz szybciej, i dopiero potem leci.
    */
-  shootPlate(from, dir, len, speed = 55, dmg = 11, { gather = 0, src = null, hand = null, size = 1.5 } = {}) {
-    const { fx, player } = this.G, m = this.plateMesh(size), reach = 1.6 * size / 1.5, flyY = .75 + size * .75, tilt = .28 * Math.min(1, 1.5 / size), wing = 1.2 * size / 1.5, /* wielka płyta leci wyżej i płaściej, żeby krawędzią nie orała posadzki */ fly = len / speed, side = V(dir.z, 0, -dir.x), trail = bladeTrail([1.3, .8, .25], [2.8, 2.1, 1.0], 12); let hit = false, launched = !gather, spin = 0, from0 = from.clone();
+  shootPlate(from, dir, len, speed = 55, dmg = 11, { gather = 0, src = null, hand = null, widac = null, size = 1.5 } = {}) {
+    const { fx, player } = this.G, m = this.plateMesh(size), reach = 1.6 * size / 1.5, flyY = .75 + size * .75, tilt = .28 * Math.min(1, 1.5 / size), wing = 1.2 * size / 1.5, /* wielka płyta leci wyżej i płaściej, żeby krawędzią nie orała posadzki */ fly = len / speed, side = V(dir.z, 0, -dir.x), trail = bladeTrail([1.3, .8, .25], [2.8, 2.1, 1.0], 12); let hit = false, launched = !gather, spin = 0, from0 = from.clone(); const P = (src ?? from).clone(), od = V(); // P: tor, od niego liczy się trafienie; od: o ile obok widać dłoń, z której płat wychodzi
     this.G.scene.add(trail.mesh); m.position.copy(src ?? from);
     const end = () => { if (hit) return; const at = m.position.clone(); fx.burst(at, { n: 26, color: [2.6, 1.9, .8], speed: 8, size: .28, life: .4 }); fx.burst(at, { n: 8, color: [.9, 1, 1.1], speed: 5, up: 3, gravity: 14, size: .35, life: .6 }); play('plyta'); };
     fx.mesh(m, gather + fly + .25, (k, dt) => {
       const t = k * (gather + fly + .25);
       if (t < gather) { // odrywa się z orbity i wpada do dłoni: coraz szybciej wiruje, rysa jaśnieje
-        const q = t / gather, e = q * q * (3 - 2 * q), h = hand?.() ?? from; m.position.lerpVectors(src ?? from, h, e); spin += dt * (4 + 26 * q); m.rotation.set(.6 * (1 - e), spin, .4 * Math.sin(t * 20) * (1 - e));
+        const q = t / gather, e = q * q * (3 - 2 * q), h = hand?.() ?? from; P.lerpVectors(src ?? from, h, e); if (widac) od.copy(widac()).sub(h); m.position.copy(P).addScaledVector(od, e); spin += dt * (4 + 26 * q); m.rotation.set(.6 * (1 - e), spin, .4 * Math.sin(t * 20) * (1 - e));
         this.spark(.4, this.dt, m.position, { n: 1, color: [2.6, 1.9, .7], speed: 1, size: .25, life: .2 }); return;
       }
-      if (!launched) { launched = true; from0 = m.position.clone(); play('swist'); fx.burst(from0, { n: 14, color: [2.6, 1.9, .7], speed: 5, size: .3, life: .3 }); }
+      if (!launched) { launched = true; from0 = P.clone(); play('swist'); fx.burst(from0, { n: 14, color: [2.6, 1.9, .7], speed: 5, size: .3, life: .3 }); }
       const f = Math.min(1, (t - gather) / fly), on = f < 1;
-      if (on) { m.position.copy(from0).addScaledVector(dir, len * f).setY(from0.y + (flyY - from0.y) * Math.min(1, f * 3)); spin += dt * 24 * Math.min(1, 1.5 / size + .3); m.rotation.set(tilt, spin, Math.sin(spin * .5) * tilt * .7); } // wiruje płasko, lekko się kołysząc
+      if (on) { P.copy(from0).addScaledVector(dir, len * f).setY(from0.y + (flyY - from0.y) * Math.min(1, f * 3)); m.position.copy(P).addScaledVector(od, Math.max(0, 1 - f * 3)); spin += dt * 24 * Math.min(1, 1.5 / size + .3); m.rotation.set(tilt, spin, Math.sin(spin * .5) * tilt * .7); } // wiruje płasko, lekko się kołysząc
       else if (m.visible) { m.visible = false; end(); }
       trail.update(on, m.position.clone().addScaledVector(side, -wing), m.position.clone().addScaledVector(side, wing), dt);
       if (k >= 1) trail.mesh.parent?.remove(trail.mesh);
-      if (on && !hit && dt && Math.hypot(player.pos.x - m.position.x, player.pos.z - m.position.z) < reach && player.pos.y < flyY + 1.7) { hit = !!player.hurt(dmg, m.position.clone().setY(0), 12); if (hit) { fx.burst(m.position, { n: 30, color: [2.6, 1.9, .8], speed: 9, size: .3, life: .4 }); m.visible = false; } }
+      if (on && !hit && dt && Math.hypot(player.pos.x - P.x, player.pos.z - P.z) < reach && player.pos.y < flyY + 1.7) { hit = !!player.hurt(dmg, P.clone().setY(0), 12); if (hit) { fx.burst(m.position, { n: 30, color: [2.6, 1.9, .8], speed: 9, size: .3, life: .4 }); m.visible = false; } }
     });
   }
   /**
@@ -855,13 +862,13 @@ export class Krol extends Boss {
    */
   *grad() {
     const { fx } = this.G, n = this.hot ? 8 : 6, gap = this.hot ? .17 : .2, wind = .38; this.parried = false;
-    if (this.J.plyty) this.J.plyty.visible = false; this.go('rzut', 16); play('pekniecie'); fx.burst(this.center, { n: 40, color: [2.6, 1.9, .7], speed: 9, life: .5 });
+    if (this.J.plyty) this.J.plyty.visible = false; this.go('rzut', 16); this.krolRuch?.gradT(n, gap, wind); play('pekniecie'); fx.burst(this.center, { n: 40, color: [2.6, 1.9, .7], speed: 9, life: .5 });
     const side = Math.random() < .5 ? 1 : -1;
     for (let i = 0; i < n; i++) {
       const O = this.pos.clone().setY(0), to = this.ahead(.22 + Math.random() * .2), dir = V(to.x - O.x, 0, to.z - O.z); if (dir.lengthSq() < 1) continue; dir.normalize();
       const a = Math.atan2(dir.x, dir.z), len = this.edge(O, dir, 1), left = i % 2 === 1; this.mark(O, { w: 2.2, len, angle: a, dur: wind });
       const o = Math.random() * TAU, src = this.center.clone().add(V(Math.sin(o) * 3.2, 1 + Math.random() * 2, Math.cos(o) * 3.2)); // płat odrywa się z orbity wokół niego
-      this.shootPlate(this.center.clone(), dir, len, 58, 11, { gather: wind, src, hand: () => (left ? this.J.handL : this.J.handR).getWorldPosition(V()).add(V(0, .6, 0)) });
+      this.shootPlate(this.center.clone(), dir, len, 58, 11, { gather: wind, src, hand: () => this.dlon(left ? 'L' : 'R').add(V(0, .6, 0)), widac: () => (left ? this.J.handL : this.J.handR).getWorldPosition(V()).add(V(0, .6, 0)) });
       this.go(left ? 'rzutAw' : 'rzutBw', 22); this.later(wind - .06, () => { if (this.last === 'grad') this.go(left ? 'rzutA' : 'rzutB', 55); }); // zamach z płatem w dłoni, a w chwili wypuszczenia rzut
       yield* this.pause(gap, (dt) => { this.face(this.toPlayer(), dt, 10); const p = this.prey.pos, b = Math.atan2(this.pos.x - p.x, this.pos.z - p.z) + side * .8; this.moveTo(p.x + Math.sin(b) * 13, p.z + Math.cos(b) * 13, 8, dt); });
     }
@@ -879,9 +886,9 @@ export class Krol extends Boss {
   /** Jeden skok topielca na gracza: przyczajenie, lot z celowaniem prawie do końca, upadek z wybuchem i rozpryskiem płatów. quick: bez długiego przyczajenia. */
   *leap(quick = false) {
     const { fx, player } = this.G;
-    this.go('przyczaj', 18); play('draw'); yield* this.pause(quick ? .16 : .28, (dt, t) => { this.face(this.toPlayer(), dt, 10); this.tilt.z = Math.sin(t * 60) * .01; }); this.tilt.z = 0;
+    this.go('przyczaj', 18); this.krolRuch?.przysiadT(quick ? .16 : .28, this.toPlayer()); play('draw'); yield* this.pause(quick ? .16 : .28, (dt, t) => { this.face(this.toPlayer(), dt, 10); this.tilt.z = Math.sin(t * 60) * .01; }); this.tilt.z = 0;
     const from = this.pos.clone(), R = 5.5, H = 10, D = .8; let at = this.inside(this.prey.pos.x, this.prey.pos.z, 3), imgs = 0; const e = this.mark(at.clone(), { r: R, dur: D });
-    this.go('wzlot', 26); this.lockFeet = true; this.trailOn = D; play('glewia'); fx.burst(from.clone().setY(.2), { n: 30, color: [.6, 1.8, 1.9], speed: 8, up: 5, life: .5 }); fx.ring(from.clone().setY(.1), [.6, 2, 2.2], 4, .35);
+    this.go('wzlot', 26); this.krolRuch?.skokT(D); this.lockFeet = true; this.trailOn = D; play('glewia'); fx.burst(from.clone().setY(.2), { n: 30, color: [.6, 1.8, 1.9], speed: 8, up: 5, life: .5 }); fx.ring(from.clone().setY(.1), [.6, 2, 2.2], 4, .35);
     for (let t = 0; t < D;) {
       const dt = yield; t += dt; const k = Math.min(1, t / D);
       if (k < .62) { at.lerp(this.inside(this.prey.pos.x, this.prey.pos.z, 3), 1 - Math.exp(-6 * dt)); e.obj.position.set(at.x, e.obj.position.y, at.z); }
@@ -890,7 +897,7 @@ export class Krol extends Boss {
       if (k >= .62 && this.pose !== 'spad') { this.go('spad', 30); play('glewia'); }
       if (k > .62 && imgs < 3 && k > .62 + imgs * .1) { this.afterImage(); imgs++; }
     }
-    this.lift = 0; this.settle(); this.go('uderz', 50); play('boom'); play('splash'); fx.shake(.8); this.G.hitstop(.09);
+    this.lift = 0; this.settle(); this.go('uderz', 50); this.krolRuch?.uderzT(); play('boom'); play('splash'); fx.shake(.8); this.G.hitstop(.09);
     fx.ring(at.clone().setY(.1), [.6, 2, 2.2], R, .4); fx.ring(at.clone().setY(.1), [2.4, 1.8, .7], R * .6, .35); fx.burst(at.clone().setY(.4), { n: 70, color: [.8, 2.2, 2.4], speed: 13, up: 10, gravity: 16, life: .8 }); this.lightWall(at, null, 6, R * .7);
     if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < R && player.pos.y < 3.5) this.strike(15, at);
     const n = 6, a0 = Math.random() * TAU; // płaty rozpryskują się z miejsca upadku
@@ -904,10 +911,10 @@ export class Krol extends Boss {
    */
   *kolowrot() {
     const { fx, player } = this.G, R = 6, D = this.hot ? 1.8 : 1.5, speed = this.hot ? 10.5 : 9.5; this.parried = false;
-    this.go('krag', 12); play('draw'); const e = this.mark(this.pos.clone().setY(0), { r: R, dur: .5, hold: D });
+    this.go('krag', 12); this.krolRuch?.rozkreca(.5, this.toPlayer() + 1.2); play('draw'); const e = this.mark(this.pos.clone().setY(0), { r: R, dur: .5, hold: D });
     yield* this.pause(.5, (dt) => this.face(this.toPlayer() + 1.2, dt, 8));
     if (this.J.plyty) this.J.plyty.visible = false; const saws = [0, 1, 2, 3].map(() => { const m = this.plateMesh(1.2); this.G.scene.add(m); return m; }); this.flying = saws.map((m) => ({ e: { set dead(v) { m.parent?.remove(m); } } }));
-    this.trailOn = D; play('glewia'); let hits = 0, cool = 0, spin = this.angle;
+    this.trailOn = D; this.krolRuch?.kolowrot_T(D); play('glewia'); let hits = 0, cool = 0, spin = this.angle;
     for (let t = 0; t < D && !this.parried;) {
       const dt = yield; t += dt; cool -= dt; spin += dt * 15; this.angle = spin; this.want = POSE.T.krag; this.pose = 'krag'; this.snap = 30;
       const p = this.prey.pos; this.moveTo(p.x, p.z, speed, dt); e.obj.position.set(this.pos.x, e.obj.position.y, this.pos.z);
@@ -917,8 +924,8 @@ export class Krol extends Boss {
     }
     for (const m of saws) m.parent?.remove(m); this.flying = []; if (this.J.plyty) this.J.plyty.visible = true;
     if (!this.parried) { // uderzenie na koniec
-      const at = this.pos.clone().setY(0); this.go('unosi', 18); this.mark(at, { r: 8, dur: .35 }); yield* this.pause(.35, (dt) => this.face(this.toPlayer(), dt, 8));
-      this.go('wbija', 40); play('boom'); fx.shake(.5); fx.ring(at.clone().setY(.1), [2.4, 1.8, .7], 8, .35); this.lightWall(at, null, 5, 5);
+      const at = this.pos.clone().setY(0); this.go('unosi', 18); this.krolRuch?.mlot(.35); this.mark(at, { r: 8, dur: .35 }); yield* this.pause(.35, (dt) => this.face(this.toPlayer(), dt, 8));
+      this.go('wbija', 40); this.krolRuch?.wali(); play('boom'); fx.shake(.5); fx.ring(at.clone().setY(.1), [2.4, 1.8, .7], 8, .35); this.lightWall(at, null, 5, 5);
       if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 8 && player.pos.y < 3) this.strike(15, at);
     }
     this.go('garda', 8); yield* this.opening(.55);
@@ -930,19 +937,19 @@ export class Krol extends Boss {
    */
   *wcielenia() {
     const { fx, player } = this.G; this.parried = false;
-    this.go('unosi', 10); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 6));
+    this.go('unosi', 10); this.krolRuch?.rozdziera(.3); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 6));
     const P = this.prey.pos.clone().setY(0), base = Math.atan2(this.pos.x - P.x, this.pos.z - P.z), spots = [base + 2.1, base - 2.1].map((a) => this.inside(P.x + Math.sin(a) * 10, P.z + Math.cos(a) * 10, 3));
     // wodne odbicie: wielki zamach
-    const w = this.ghostPosed('zamL', .4, [.2, .8, 1.0]); w.position.set(spots[0].x, w.userData.y, spots[0].z); const aW = Math.atan2(P.x - spots[0].x, P.z - spots[0].z); w.rotation.set(0, aW + .9, 0, 'YXZ'); this.G.scene.add(w); this.mirrors.push(w);
+    const w = this.ghostPosed('zamL', .4, [.2, .8, 1.0]); w.position.set(spots[0].x, w.userData.y, spots[0].z); const aW = Math.atan2(P.x - spots[0].x, P.z - spots[0].z); w.rotation.set(0, aW + .9, 0, 'YXZ'); this.G.scene.add(w); this.mirrors.push(w); if (this.krolRuch?.kopiaT(w, 'woda', aW)) { w.rotation.y = aW; w.userData.nowa = true; }
     // złote odbicie: wypad
-    const g = this.ghostPosed('sztychW', .42); g.position.set(spots[1].x, g.userData.y, spots[1].z); const aG = Math.atan2(P.x - spots[1].x, P.z - spots[1].z); g.rotation.set(0, aG, 0, 'YXZ'); this.G.scene.add(g); this.mirrors.push(g);
+    const g = this.ghostPosed('sztychW', .42); g.position.set(spots[1].x, g.userData.y, spots[1].z); const aG = Math.atan2(P.x - spots[1].x, P.z - spots[1].z); g.rotation.set(0, aG, 0, 'YXZ'); this.G.scene.add(g); this.mirrors.push(g); this.krolRuch?.kopiaT(g, 'zloto', aG);
     for (const s of spots) { fx.burst(s.clone().setY(.4), { n: 40, color: s === spots[0] ? [.6, 2, 2.2] : [2.4, 1.9, .9], speed: 8, up: 8, gravity: 14, life: .6 }); fx.ring(s.clone().setY(.05), [1.6, 1.6, 1.4], 4, .4); }
     const RW = 13, HW = 1.15; this.mark(spots[0], { r: RW, arc: HW, angle: aW, dur: .75 });
     const dirG = V(Math.sin(aG), 0, Math.cos(aG)), lenG = Math.min(24, this.edge(spots[1], dirG, 2)); this.mark(spots[1], { w: 3, len: lenG, angle: aG, dur: .95 });
     this.later(.95, () => this.cloneLunge(g, spots[1].clone(), dirG, lenG));
     this.later(.75, () => { // wodne cięcie: odbicie obraca się z bronią, płachta wody za ostrzem
       play('slash'); fx.shake(.25); const sh = this.sheet(RW, HW, aW, -1); sh.position.set(spots[0].x, 1.6, spots[0].z); let prev = aW + HW, hit = false;
-      this.own(fx.mesh(new THREE.Object3D(), .45, (k, dt) => { const e = Math.min(1, k / .7), ease = e * e * (3 - 2 * e), th = aW + HW - 2 * HW * ease; w.rotation.y = th; sh.material.uniforms.uK.value = ease;
+      this.own(fx.mesh(new THREE.Object3D(), .45, (k, dt) => { const e = Math.min(1, k / .7), ease = e * e * (3 - 2 * e), th = aW + HW - 2 * HW * ease; if (w.userData.nowa) w.userData.th = th; else w.rotation.y = th; sh.material.uniforms.uK.value = ease;
         const pa = aW + wrap(Math.atan2(player.pos.x - spots[0].x, player.pos.z - spots[0].z) - aW);
         if (!hit && dt && Math.hypot(player.pos.x - spots[0].x, player.pos.z - spots[0].z) < RW && pa <= prev + .05 && pa >= th - .05 && player.pos.y < 3.4) hit = !!player.hurt(14, spots[0], 20); prev = th;
         w.userData.mat.opacity = k < .7 ? .4 : .4 * (1 - (k - .7) / .3); if (k >= 1) { sh.userData.fade = true; w.parent?.remove(w); const i = this.mirrors.indexOf(w); if (i >= 0) { this.mirrors.splice(i, 1); w.userData.mat.dispose(); } } }));
@@ -958,8 +965,8 @@ export class Krol extends Boss {
    */
   *wirToni() {
     const { fx, player } = this.G, C = this.inside(this.prey.pos.x, this.prey.pos.z, 6), R = 10, D = this.hot ? 2.6 : 2.2, pull = this.hot ? 6 : 5; this.parried = false;
-    this.go('unosi', 9); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 6));
-    this.go('wbija', 36); play('boom'); play('splash'); fx.shake(.5); fx.ring(this.pos.clone().setY(.1), [.6, 2, 2.2], 6, .4);
+    this.go('unosi', 9); this.krolRuch?.nadW(.3); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 6));
+    this.go('wbija', 36); this.krolRuch?.miesza(D); play('boom'); play('splash'); fx.shake(.5); fx.ring(this.pos.clone().setY(.1), [.6, 2, 2.2], 6, .4);
     const whirlM = new THREE.Mesh(new THREE.CircleGeometry(R, 80).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 0 } }, // lej: ciemna woda ze smugami wirującymi do środka
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `uniform float uT, uA; varying vec2 vP; void main(){ float r = length(vP) / ${R.toFixed(1)}, a = atan(vP.y, vP.x), s = sin(a * 4. + log(max(r, .02)) * 9. + uT * 5.), band = smoothstep(.55, 1., s), rim = smoothstep(.86, .97, r) * (1. - smoothstep(.97, 1., r));
@@ -978,7 +985,7 @@ export class Krol extends Boss {
       sawHit -= dt; this.spark(.5, this.dt, V(C.x + (Math.random() - .5) * R, .3, C.z + (Math.random() - .5) * R), { n: 2, color: [.5, 1.6, 1.8], speed: 3, up: 2, life: .4 });
       if ((geyT -= dt) <= 0 && t < D - .7) { geyT = .7; this.mark(C, { r: 3, dur: .5 }); this.later(.5, () => { fx.burst(C.clone().setY(.4), { n: 40, color: [.8, 2.2, 2.4], speed: 6, up: 16, gravity: 18, life: .9, spread: .3 }); play('splash'); if (Math.hypot(player.pos.x - C.x, player.pos.z - C.z) < 3 && player.pos.y < 4) player.hurt(10, C, 14); }); }
     }
-    this.mark(C, { r: 6.5, dur: .55 }); this.go('unosi', 16); yield* this.pause(.55);
+    this.mark(C, { r: 6.5, dur: .55 }); this.go('unosi', 16); this.krolRuch?.wyrywaT(.55); yield* this.pause(.55);
     play('boom'); fx.shake(.6); fx.burst(C.clone().setY(.5), { n: 90, color: [.8, 2.2, 2.4], speed: 12, up: 18, gravity: 16, life: 1 }); this.lightWall(C, null, 8, 4); fx.ring(C.clone().setY(.1), [.6, 2, 2.2], 6.5, .4);
     if (Math.hypot(player.pos.x - C.x, player.pos.z - C.z) < 6.5 && player.pos.y < 4) player.hurt(16, C, 24);
     for (const m of saws) m.parent?.remove(m); this.flying = []; if (this.J.plyty) this.J.plyty.visible = true;
@@ -994,9 +1001,9 @@ export class Krol extends Boss {
     for (let i = 0; i < 3 && !this.parried; i++) {
       const from = this.pos.clone().setY(0), P = this.ahead(.2), dir = V(P.x - from.x, 0, P.z - from.z); if (dir.lengthSq() < 1) dir.set(Math.sin(this.angle), 0, Math.cos(this.angle)); dir.normalize();
       const a = Math.atan2(dir.x, dir.z), len = clamp(from.distanceTo(P) + 8, 8, this.edge(from, dir, 3)), wind = i ? .38 : .55, W = 3.4; let hit = false;
-      this.go('ped', 20); this.mark(from, { w: W, len, angle: a, dur: wind }); play('draw');
+      this.go('ped', 20); this.krolRuch?.start3(wind, a, i); this.mark(from, { w: W, len, angle: a, dur: wind }); play('draw');
       yield* this.pause(wind, (dt) => this.face(a, dt, 14));
-      this.go('wypad', 50); this.lockFeet = true; this.trailOn = .4; play('dash'); play('slash'); fx.shake(.15); let imgs = 0;
+      this.go('wypad', 50); this.krolRuch?.mija(from, dir, len, .16, i); this.lockFeet = true; this.trailOn = .4; play('dash'); play('slash'); fx.shake(.15); let imgs = 0;
       for (let t = 0, D = .16; t < D;) {
         const dt = yield; t += dt; this.pass(); const k = Math.min(1, t / D); this.pos.copy(from).addScaledVector(dir, len * (1 - (1 - k) ** 2)); this.face(a, dt, 25); if (k > imgs * .3 && imgs < 3) { this.afterImage(); imgs++; }
         const dx = player.pos.x - from.x, dz = player.pos.z - from.z, along = dx * dir.x + dz * dir.z, off = Math.abs(dx * dir.z - dz * dir.x);
@@ -1010,8 +1017,8 @@ export class Krol extends Boss {
     }
     // wszystkie linie wybuchają naraz
     for (const [A, B] of lines) this.mark(A, { w: 3, len: A.distanceTo(B), angle: Math.atan2(B.x - A.x, B.z - A.z), dur: .5, color: [1.5, .5, .1] });
-    this.go('unosi', 14); yield* this.pause(.5, (dt) => this.face(this.toPlayer(), dt, 5));
-    this.go('wbija', 40); play('boom'); play('pekniecie'); fx.shake(.55); let hit = false;
+    this.go('unosi', 14); this.krolRuch?.berlo_T(.5); yield* this.pause(.5, (dt) => this.face(this.toPlayer(), dt, 5));
+    this.go('wbija', 40); this.krolRuch?.berloW(); play('boom'); play('pekniecie'); fx.shake(.55); let hit = false;
     for (const [A, B] of lines) { this.lightWall(A, B, 6); this.glassSpray(A.clone().lerp(B, .5), 8, 7); }
     for (let t = 0; t < .4 && !hit; t += yield) /* ściany parzą, póki są jasne: wejście w nie chwilę po wybuchu też boli */
       for (const [A, B] of lines) {
@@ -1023,12 +1030,12 @@ export class Krol extends Boss {
   /** Łańcuch z płatami: płaty zbroi nawleczone na łańcuch, a on kręci nim nisko przez całe koło wokół siebie, coraz szybciej. Przeskakuje się go. */
   *lancuch() {
     const { fx, player } = this.G, R = 17, turns = 2.2, wind = .5, D = this.hot ? 1.2 : 1.35; this.parried = false;
-    this.go('zamierz', 7); play('chain'); const J = this.J; if (J.plyty) J.plyty.visible = false;
+    this.go('zamierz', 7); this.krolRuch?.zarzuca(wind); play('chain'); const J = this.J; if (J.plyty) J.plyty.visible = false;
     const O = () => this.pos.clone().setY(0); this.mark(O(), { r: R + 1, inner: .17, dur: wind, color: [1.5, .5, .1], low: true });
     const plates = [.5, .68, .84, 1].map(() => this.plateMesh(1)); for (const m of plates) this.G.scene.add(m); this.flying = plates.map((m) => ({ e: { set dead(v) { m.parent?.remove(m); } } }));
     const place = (ang, r) => { const o = O(), end = V(o.x + Math.sin(ang) * r, .9, o.z + Math.cos(ang) * r); this.chain(end); plates.forEach((m, i) => { const k = [.5, .68, .84, 1][i]; m.position.set(o.x + Math.sin(ang) * r * k, .9, o.z + Math.cos(ang) * r * k); m.rotation.set(0, ang + Math.PI / 2, .3); }); return end; };
     const a0 = this.angle; yield* this.pause(wind, (dt, t) => { place(a0 - 1.2 + t * 1.5, R * Math.min(1, t / wind) * .7); this.face(this.toPlayer(), dt, 3); });
-    this.go('ciag', 10); play('glewia'); let lastHit = -9, prevA = a0, travel = 0; const sm3 = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    this.go('ciag', 10); this.krolRuch?.kreciT(D); play('glewia'); let lastHit = -9, prevA = a0, travel = 0; const sm3 = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     for (let t = 0; t < D;) { // kręci w jedną stronę, zwalnia i nagle zawraca: kto skakał w rytm, musi skoczyć jeszcze raz
       const dt = yield; t += dt; const k = Math.min(1, t / D), ang = a0 + TAU * turns * (k < .55 ? .6 * sm3(k / .55) : .6 - sm3((k - .55) / .45)); this.angle = ang; travel += Math.abs(ang - prevA);
       const end = place(ang, R); this.spark(.8, this.dt, end, { n: 3, color: [2.4, 1.8, .7], speed: 4, life: .35 });
@@ -1037,7 +1044,7 @@ export class Krol extends Boss {
       prevA = ang;
     }
     // na koniec puszcza łańcuch: płaty lecą prosto w gracza jeden za drugim
-    const aim = this.toPlayer(), o0 = O(), dirA = V(Math.sin(aim), 0, Math.cos(aim)), lenA = this.edge(o0, dirA, 1.5); this.mark(o0, { w: 2.8, len: lenA, angle: aim, dur: .45 }); this.go('rzut', 14); this.face(aim, 1, 20);
+    const aim = this.toPlayer(), o0 = O(), dirA = V(Math.sin(aim), 0, Math.cos(aim)), lenA = this.edge(o0, dirA, 1.5); this.mark(o0, { w: 2.8, len: lenA, angle: aim, dur: .45 }); this.go('rzut', 14); this.krolRuch?.biczT(.32, aim); this.face(aim, 1, 20);
     yield* this.pause(.32, () => place(aim, 3)); play('glewia'); let hitA = false;
     for (let t = 0; t < .5;) { const dt = yield; t += dt; plates.forEach((m, i) => { const r = Math.max(0, (t - i * .06) / .44) * lenA; m.position.set(o0.x + dirA.x * r, 1.3, o0.z + dirA.z * r); m.rotation.y += dt * 18;
       if (!hitA && r > 0 && Math.hypot(player.pos.x - m.position.x, player.pos.z - m.position.z) < 1.8 && player.pos.y < 3) hitA = !!player.hurt(13, o0, 16); }); }
@@ -1050,8 +1057,8 @@ export class Krol extends Boss {
    */
   *podloga() {
     const { fx, player, hud } = this.G; this.parried = false;
-    yield* this.zryw(this.inside(0, 0, 3)); this.go('unosi', 10); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 4));
-    this.go('wbija', 30); play('boom'); fx.shake(.5);
+    yield* this.zryw(this.inside(0, 0, 3)); this.go('unosi', 10); this.krolRuch?.nadW(.3); play('charge'); yield* this.pause(.3, (dt) => this.face(this.toPlayer(), dt, 4));
+    this.go('wbija', 30); this.krolRuch?.bijeP([.7, 1.35, 2.0], 2.1); play('boom'); fx.shake(.5);
     const rings = [[21, ARENA_R + 1], [14, 21], [9, 14]], sunk = [], O = V(0, 0, 0);
     rings.forEach(([a, b], i) => {
       this.later(.05 + i * .65, () => this.mark(O, { r: b, inner: a / b, dur: .65 }));
@@ -1087,7 +1094,7 @@ export class Krol extends Boss {
     const gold = (p, n = 2, sp = 2) => fx.burst(p, { n, color: [2.6, 1.9, .7], speed: sp, size: .3, life: .4 });
     hud.attack('Ostatnia audiencja: Król wstępuje na tron. Odbijaj jego wyroki!', 3.6, true); world.setDark(.55); play('boom');
     // 1. drży, pęka i rozpada się w złote płaty, które łukiem lecą na miejsce tronu
-    this.go('przyczaj', 8); yield* this.pause(.6, (dt, t) => { this.tilt.z = Math.sin(t * 60) * .025; { const c = this.ile(.7, dt); if (c) gold(this.center.clone().add(V((Math.random() - .5) * 4, (Math.random() - .5) * 5, (Math.random() - .5) * 4)), 2 * c); } });
+    this.go('przyczaj', 8); this.krolRuch?.rozpadA(.6); yield* this.pause(.6, (dt, t) => { this.tilt.z = Math.sin(t * 60) * .025; { const c = this.ile(.7, dt); if (c) gold(this.center.clone().add(V((Math.random() - .5) * 4, (Math.random() - .5) * 5, (Math.random() - .5) * 4)), 2 * c); } });
     this.tilt.z = 0; const from = this.center.clone(); this.mesh.visible = false;
     fx.burst(from, { n: 90, color: [2.6, 1.9, .7], speed: 15, up: 4, size: .35, life: .8 }); fx.light(from, 0xffcc66, 300, .5); fx.shake(.6); play('pekniecie'); play('shard');
     for (let i = 0; i < 28; i++) this.flyPlate(from, seat.clone().add(V((Math.random() - .5) * 12, 3 + Math.random() * 18, -4 + Math.random() * 3)), .8 + Math.random() * .7, .75 + Math.random() * .8);
@@ -1096,13 +1103,13 @@ export class Krol extends Boss {
     yield* this.pause(1.2, (dt, t) => { const k = Math.min(1, t / 1.05); th.scale.y = .02 + .98 * (1 - (1 - k) ** 3); this.spark(.5, this.dt, V(seat.x + (Math.random() - .5) * 16, .3, seat.z + 6 * Math.random()), { n: 3, color: [.6, .7, .7], speed: 4, up: 3, gravity: 10, life: .6 }); fx.shake(.04); });
     th.scale.y = 1; play('boom'); fx.shake(.4);
     // 3. składa się na tronie i rośnie razem z bronią
-    this.angle = 0; this.giant = 1; this.go('tron', 60); for (const f of this.feet) f.free = true; sit(); this.mesh.visible = true;
+    this.angle = 0; this.giant = 1; this.go('tron', 60); for (const f of this.feet) f.free = true; sit(); this.animate(0); this.krolRuch?.zasiadaA(1.4, 2.2); this.mesh.visible = true;
     fx.burst(this.center, { n: 70, color: [2.6, 1.9, .7], speed: 10, size: .35, life: .6 }); play('stagger');
     yield* this.pause(1.4, (dt, t) => { const k = Math.min(1, t / 1.2), e = k * k * (3 - 2 * k); this.giant = 1 + (G2 - 1) * e; sit(); { const c = this.ile(.6, dt); if (c) gold(this.center.clone().add(V((Math.random() - .5) * 6 * this.giant, (Math.random() - .3) * 5 * this.giant, (Math.random() - .5) * 3)), 2 * c, 3); } fx.shake(.03 + .05 * e); });
     this.giant = G2; sit(); fx.shake(.8); fx.ring(V(0, 0, Tz + 7), [2.6, 1.9, .7], 26, .9); play('boom'); play('krol');
     yield* this.pause(.8);
     // 4. wstaje i schodzi przed tron
-    this.go('czeka', 4); for (const f of this.feet) f.free = true; hud.attack('Wyroki: przeskakuj zamachy, odbijaj resztę!', 2.4);
+    this.go('czeka', 4); if (!this.krolRuch?.on) for (const f of this.feet) f.free = true; this.krolRuch?.wstajeA(V(0, 0, Tz + 10), .9); hud.attack('Wyroki: przeskakuj zamachy, odbijaj resztę!', 2.4);
     const z0 = this.pos.z, l0 = this.lift; yield* this.pause(.9, (dt, t) => { const e = THREE.MathUtils.smoothstep(t / .8, 0, 1); this.pos.z = z0 + (Tz + 10 - z0) * e; this.lift = l0 * (1 - e); this.face(this.toPlayer(), dt, 4); });
     this.lift = 0; this.lockFeet = true; // olbrzym nie drepcze: stopy suną po posadzce, nie wierzga nimi przy każdym kroku
     yield* this.wyrokZamach(); yield* this.wyrokUderzenia(); yield* this.wyrokPchniecie(); yield* this.wyrokGrad();
@@ -1112,7 +1119,7 @@ export class Krol extends Boss {
   /** Płat zbroi leci łukiem z `from` do `to`, wirując (rozpad Króla, rozbity tron). */
   flyPlate(from, to, k, dur) {
     const m = this.plateMesh(k), mid = from.clone().lerp(to, .5).add(V((Math.random() - .5) * 10, 8 + Math.random() * 8, (Math.random() - .5) * 6)), spin = V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(14), a = V(), b = V();
-    this.G.fx.mesh(m, dur, (q, dt) => { const e = q * q * (3 - 2 * q); a.lerpVectors(from, mid, e); b.lerpVectors(mid, to, e); m.position.lerpVectors(a, b, e); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt;
+    this.G.fx.mesh(m, dur, (q, dt) => { const e = q * q * (3 - 2 * q); a.lerpVectors(from, mid, e); b.lerpVectors(mid, to, e); m.position.lerpVectors(a, b, e); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt; this.nadZiemia(m);
       this.spark(.3, this.dt, m.position, { n: 1, color: [2.6, 1.9, .7], speed: .5, size: .25, life: .25 }); if (q >= 1) this.G.fx.burst(to, { n: 6, color: [2.6, 1.9, .7], speed: 3, size: .3, life: .3 }); });
   }
   /** Wyrok I: dwa zamachy przez całą salę, tam i z powrotem. Przeskakuje się je albo odbija. */
@@ -1127,8 +1134,8 @@ export class Krol extends Boss {
     const { fx, player } = this.G;
     for (let i = 0; i < 2; i++) {
       const wind = i ? .55 : .75, O = this.pos.clone().setY(0); let a = this.toPlayer();
-      const e = this.mark(O, { w: 5.6, len: this.edge(O, V(Math.sin(a), 0, Math.cos(a)), 1), angle: a, dur: wind }); this.go('unosi', 9); play('draw');
-      yield* this.pause(wind, (dt, t) => { if (t < wind - .2) { a += wrap(this.toPlayer() - a) * (1 - Math.exp(-4 * dt)); e.obj.rotation.y = a; } this.face(a, dt, 10); });
+      const e = this.mark(O, { w: 5.6, len: this.edge(O, V(Math.sin(a), 0, Math.cos(a)), 1), angle: a, dur: wind }); this.go('unosi', 9); this.krolRuch?.uderzaA(i, wind, a); play('draw');
+      yield* this.pause(wind, (dt, t) => { if (t < wind - .2) { a += wrap(this.toPlayer() - a) * (1 - Math.exp(-4 * dt)); e.obj.rotation.y = a; this.krolRuch?.celujA(a); } this.face(a, dt, 10); });
       this.go('wbija', 45); play('boom'); play('pekniecie'); fx.shake(.7); this.G.hitstop(.05);
       const d = V(Math.sin(a), 0, Math.cos(a)), A = O.clone().addScaledVector(d, 4), B = O.clone().addScaledVector(d, this.edge(O, d, 1));
       this.lightWall(A, B, 8); this.crackGlow(A, B); for (let k = 1; k < 5; k++) this.glassSpray(A.clone().lerp(B, k / 5), 6, 8);
@@ -1140,9 +1147,9 @@ export class Krol extends Boss {
   /** Wyrok III: błyskawiczne pchnięcie przez całą salę tam, dokąd gracz biegnie. Odbicie albo Szczelina w samą porę. */
   *wyrokPchniecie() {
     const { fx, player } = this.G, O = this.pos.clone().setY(0), P = this.ahead(.3), d = V(P.x - O.x, 0, P.z - O.z).normalize(), a = Math.atan2(d.x, d.z), len = this.edge(O, d, 1);
-    this.mark(O, { w: 3.4, len, angle: a, dur: .45 }); this.go('garda', 14); play('draw');
+    this.mark(O, { w: 3.4, len, angle: a, dur: .45 }); this.go('garda', 14); this.krolRuch?.mierzyA(.45, a); play('draw');
     yield* this.pause(.45, (dt) => this.face(a, dt, 14));
-    this.go('wypad', 50); this.trailOn = .4; play('dash'); play('slash'); fx.shake(.4);
+    this.go('wypad', 50); this.krolRuch?.pchaA(a); this.trailOn = .4; play('dash'); play('slash'); fx.shake(.4);
     const A = O.clone().addScaledVector(d, 3), B = O.clone().addScaledVector(d, len); this.lightWall(A, B, 3.5); this.crackGlow(A, B);
     const dx = player.pos.x - O.x, dz = player.pos.z - O.z, along = dx * d.x + dz * d.z, off = Math.abs(dx * d.z - dz * d.x);
     if (along > 0 && off < 2.2 && player.pos.y < 3.5) this.strike(16, O.clone().addScaledVector(d, along), 30);
@@ -1154,7 +1161,7 @@ export class Krol extends Boss {
     for (let i = 0; i < 5; i++) {
       const p = fan.filter((f) => f.visible)[Math.floor(Math.random() * fan.filter((f) => f.visible).length)], src = p ? p.getWorldPosition(V()) : this.center.clone().setY(18); if (p) p.visible = false;
       const P = this.ahead(.55), dir = V(P.x - src.x, 0, P.z - src.z), len = dir.length() + 8; dir.normalize();
-      this.go(i % 2 ? 'rzutB' : 'rzutA', 14); this.face(Math.atan2(dir.x, dir.z), 1, 6);
+      this.go(i % 2 ? 'rzutB' : 'rzutA', 14); if (!i) this.krolRuch?.gradA(5, .34, .45); this.face(Math.atan2(dir.x, dir.z), 1, 6);
       this.mark(V(src.x, 0, src.z), { w: 3.6, len, angle: Math.atan2(dir.x, dir.z), dur: .45 });
       this.shootPlate(src, dir, len, 42, 14, { gather: .45, src, hand: () => src, size: 3.2 });
       yield* this.pause(i < 4 ? .34 : .9);
@@ -1164,11 +1171,11 @@ export class Krol extends Boss {
   /** Finał: siedem ciosów w przyspieszającym rytmie dzwonu, w miejsce, gdzie stoi gracz. Krąg goni gracza do ostatniej chwili: zostaje odbicie. */
   *siedemWyrokow() {
     const { fx, hud, player } = this.G, gaps = [.9, .76, .66, .58, .52, .47, .43], R = 5; let got = 0;
-    hud.attack('Siedem wyroków: odbijaj w rytm dzwonu!', 2.6, true); this.go('unosi', 6); yield* this.pause(.7, (dt) => this.face(this.toPlayer(), dt, 4));
+    hud.attack('Siedem wyroków: odbijaj w rytm dzwonu!', 2.6, true); this.go('unosi', 6); this.krolRuch?.wznosiA(.7); yield* this.pause(.7, (dt) => this.face(this.toPlayer(), dt, 4));
     for (let i = 0; i < 7; i++) {
       const g = gaps[i], at = V(player.pos.x, 0, player.pos.z); play('dzwon'); fx.light(this.center, 0xffcc66, 140, .3);
-      const e = this.mark(at, { r: R, dur: g, color: [1.6, .5, .12] }); this.go('unosi', 16);
-      yield* this.pause(g, (dt, t) => { if (t < g - .14) { at.lerp(V(player.pos.x, 0, player.pos.z), 1 - Math.exp(-14 * dt)); e.obj.position.set(at.x, e.obj.position.y, at.z); } this.face(Math.atan2(at.x - this.pos.x, at.z - this.pos.z), dt, 10); });
+      const e = this.mark(at, { r: R, dur: g, color: [1.6, .5, .12] }); this.go('unosi', 16); this.krolRuch?.wyrok7(i, g, this.toPlayer());
+      yield* this.pause(g, (dt, t) => { if (t < g - .14) { at.lerp(V(player.pos.x, 0, player.pos.z), 1 - Math.exp(-14 * dt)); e.obj.position.set(at.x, e.obj.position.y, at.z); } this.face(Math.atan2(at.x - this.pos.x, at.z - this.pos.z), dt, 10); this.krolRuch?.celujA(Math.atan2(at.x - this.pos.x, at.z - this.pos.z)); });
       this.go('wbija', 60); play('boom'); play('pekniecie'); fx.shake(.35 + i * .05);
       this.lightWall(at, at, 7, R); this.lightWall(this.pos.clone().setY(0), at, 3); fx.ring(at, [2.6, 1.9, .7], R + 1.5, .4); this.glassSpray(at, 8, 7);
       if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < R + .3 && player.pos.y < 4.5 && this.strike(14, at, 10) === 'parry') { got++; hud.number(player.center.clone().setY(player.pos.y + 3.4), `${got} / 7`, '#ffd98a', true); play('perfect'); }
@@ -1184,7 +1191,7 @@ export class Krol extends Boss {
       fx.burst(th.position.clone().setY(8), { n: 80, color: [2.6, 1.9, .7], speed: 14, up: 4, size: .4, life: .8 }); play('crumble');
       fx.mesh(new THREE.Object3D(), 1.5, (k, dt) => { th.position.y = -k * k * 14; this.spark(.5, dt, V(th.position.x + (Math.random() - .5) * 16, .3, th.position.z + Math.random() * 6), { n: 3, color: [.6, .7, .7], speed: 4, up: 3, gravity: 10, life: .6 }); if (k >= 1) this.dropThrone(); });
     }
-    this.go(won ? 'kleczy' : 'czeka', 8); const g0 = this.giant;
+    this.go(won ? 'kleczy' : 'czeka', 8); if (won) this.krolRuch?.pekaTron(.8); else this.krolRuch?.schodziA(.8); const g0 = this.giant;
     yield* this.pause(.8, (dt, t) => { const e = THREE.MathUtils.smoothstep(t / .7, 0, 1); this.giant = g0 + (1 - g0) * e; this.spark(.6, this.dt, this.center, { n: 2, color: [2.6, 1.9, .7], speed: 4, size: .3, life: .4 }); });
     this.giant = 1; world.setDark(0); this.invuln = this.aud = false;
     if (won) yield* this.stagger(); else { this.go('czeka', 6); yield* this.opening(.8); }
@@ -1211,12 +1218,12 @@ export class Krol extends Boss {
     const { scene, models } = this.G, g = this.mesh = new THREE.Group(); scene.add(g);
     this.swayT = { value: 0 }; this.eyes = {}; this.cut = {};
     const kit = (cut) => { const m = { tusz: new THREE.MeshBasicMaterial({ color: 0x07090c }), zarT: new THREE.MeshBasicMaterial({ color: new THREE.Color(.8, 3.2, 2.8) }) }; for (const r of RYSY) m[r] = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, .6) }); for (const k in COLORS) m[k] = toon({ color: COLORS[k], hatch: !FLAT.includes(k) }); if (cut) for (const k in m) carve(m[k], cut, k !== 'tusz'); return m; };
-    const mats = kit(), sets = {}; // każda postać ma własne materiały, żeby w przemianie jedna mogła znikać, a druga się wyłaniać
+    this.matNames = new Map(); const mats = kit(), sets = {}; // każda postać ma własne materiały, żeby w przemianie jedna mogła znikać, a druga się wyłaniać
     this.rigs = {};
     for (const o of [...models.krol.children]) {
       const [head, mat] = o.name.split('_'), [form, key] = head.split('-'), R = (this.rigs[form] ??= { rig: new THREE.Group(), J: {} });
       const U = this.cut[form] ??= { uCutY: { value: -1e3 }, uCutS: { value: 1 }, uCutOn: { value: 0 }, uCutT: this.swayT, uCutC: { value: new THREE.Color(.55, 2.0, 2.2) } }, M = sets[form] ??= kit(U); this.eyes[form] = M.zarT;
-      const m = new THREE.Mesh(o.geometry, M[mat] ?? M.zbroja); m.castShadow = !['tusz', 'zarT', ...RYSY].includes(mat); if (RYSY.includes(mat)) ((this.rysy ??= {})[mat] ??= []).push(m);
+      if (M[mat]) this.matNames.set(M[mat], mat); const m = new THREE.Mesh(o.geometry, M[mat] ?? M.zbroja); m.castShadow = !['tusz', 'zarT', ...RYSY].includes(mat); if (RYSY.includes(mat)) ((this.rysy ??= {})[mat] ??= []).push(m);
       if (['uarm', 'farm', 'thigh', 'shin', 'foot'].includes(key)) for (const s of 'RL') (R.J[key + s] ??= new THREE.Group()).add(s === 'R' ? m : m.clone());
       else (R.J[key] ??= new THREE.Group()).add(m);
     }
@@ -1241,6 +1248,7 @@ export class Krol extends Boss {
     const wall = waterWall(1); wall.visible = false; scene.add(wall); // wzór ścian z Cięcia z góry: bryła i shader są gotowe przed walką
     this.trail = bladeTrail(); scene.add(this.trail.mesh); this.trailOn = 0; this.after = []; this.mirrors = [];
     this.feet = [-1, 1].map((sx) => ({ sx, at: V(), from: V(), t: 1, dur: .3, y: 0, yaw: 0, free: true }));
+    this.capeGap = CAPE_GAP; this.krolRuch = new Ruch(this, { P: { ...RIG.P, grip: GRIP.P }, Z: { ...RIG.Z, grip: GRIP.Z }, T: { ...RIG.T, grip: GRIP.T } }, ['P', 'Z', 'T']); this.krolRuch.set(true); // nowe ruchy (krol_ruch.js); stare można włączyć w treningu
     this.setForm('Z');
   }
 
@@ -1278,10 +1286,10 @@ export class Krol extends Boss {
   /** Skok w taflę: wybija się, obraca głową w dół i wpada w posadzkę; po drugiej stronie wychodzi głową do nieba i ląduje. */
   *nurkuje(change = false, quiet = false) {
     const { fx, hud } = this.G, T = this.G.world.tafla; if (!change && !quiet) hud.attack('Król skacze w taflę: skocz za nim w wir albo zanurkuj gdziekolwiek (Spacja w powietrzu)!', 3.4);
-    this.go('garda', 6); yield* this.pause(change ? .15 : .3, (dt) => this.face(this.toPlayer(), dt, 5));
-    if (this.form === 'P' && !change) { this.go('skok', 16); yield* this.pause(.22); } // przysiad przed wybiciem
+    this.go('garda', 6); yield* this.pause((change && this.krolRuch?.doSkokuZ(.15, this.toPlayer()), change ? .15 : .3), (dt) => this.face(this.toPlayer(), dt, 5));
+    if (this.form === 'P' && !change) { this.go('skok', 16); this.krolRuch?.doSkoku(.22, this.toPlayer()); yield* this.pause(.22); } // przysiad przed wybiciem
     this.go('nurek', 14); play('glewia'); this.lockFeet = true; this.trailOn = 1.4;
-    if (change || this.form !== 'P') { this.morphTo('P', 1.15); this.morph.track = true; fx.ring(this.pos, [.6, 2, 2.2], 6, .6); } // przemiana trwa tyle, ile lot do tafli
+    if (change || this.form !== 'P') { this.morphTo('P', 1.15); this.morph.track = true; this.krolRuch?.skaczeM(); fx.ring(this.pos, [.6, 2, 2.2], 6, .6); } else this.krolRuch?.skacze(); // przemiana trwa tyle, ile lot do tafli
     fx.ring(this.pos, [1.4, 1.1, .6], 5, .5); fx.burst(this.pos.clone().setY(.3), { n: 30, color: this.form === 'P' ? [2.2, 1.8, .8] : [.6, 2.0, 2.2], speed: 7, up: 5, gravity: 14, life: .7 });
     let vy = 17, crossed = false, imgs = 0; this.lift = 0; this.flip = 0; const hole = T.pierce(this.pos.x, this.pos.z, 4.6, 1.6); // tafla otwiera się pod nim jeszcze w locie
     for (;;) {
@@ -1291,13 +1299,13 @@ export class Krol extends Boss {
         if (vy < -8 && imgs < 2 && this.ile(.3, dt)) { this.afterImage(); imgs++; }
         if (H + this.lift < 0) { // środek przeszedł przez taflę
           crossed = true; const at = this.pos.clone().setY(.2); this.side = this.side === 'toni' ? 'gold' : 'toni'; this.place(); // zawsze na drugą stronę od siebie: gdy gracz był pierwszy, Król ląduje u niego
-          this.lift = -2 * H - this.lift; vy = Math.min(-vy, 16); this.flip = Math.PI - this.flip;
+          this.lift = -2 * H - this.lift; vy = Math.min(-vy, 16); this.flip = Math.PI - this.flip; this.krolRuch?.wynurza();
           fx.burst(at, { n: 80, color: [1.8, 1.5, .9], speed: 11, up: 7, gravity: 16, life: 1 }); fx.burst(at, { n: 40, color: this.form === 'P' ? [1.6, 1.8, 1.9] : [.6, 2.0, 2.2], speed: 7, up: 9, gravity: 14, life: .9 }); fx.ring(at, [1.4, 1.1, .6], 7, .7); fx.shake(.5); play('pekniecie');
           this.fled = false; this.exile = Math.min(this.exile ?? 0, 1); if (this.away) this.openWir(at.x, at.z); this.crossFx(at, 1.2); // wyszedł u gracza: nie ma dokąd skakać, a stary wir sam się zamknie
         }
       } else {
         this.flip = Math.max(0, this.flip - dt * 3.2);
-        if (vy < 0 && this.lift <= 0) { this.lift = 0; this.flip = 0; this.go('garda', 12); this.settle(); play('stagger'); fx.shake(.3); fx.ring(this.pos.clone().setY(0), [1.8, 1.4, .6], 5, .4); break; }
+        if (vy < 0 && this.lift <= 0) { this.lift = 0; this.flip = 0; this.go('garda', 12); this.krolRuch?.laduje(); this.settle(); play('stagger'); fx.shake(.3); fx.ring(this.pos.clone().setY(0), [1.8, 1.4, .6], 5, .4); break; }
       }
     }
     yield* this.pause(.6);
@@ -1311,8 +1319,8 @@ export class Krol extends Boss {
       for (let t = 0; t < 1.6 && this.pos.distanceTo(stand) > .6 && this.away; t += yield) { this.moveTo(stand.x, stand.z, 11, this.dt); this.face(Math.atan2(at.x - this.pos.x, at.z - this.pos.z), this.dt, 9); }
       if (!this.away) return;
       const hit = this.inside(player.pos.x, player.pos.z, 1.5); this.mark(hit, { r: 2.3, dur: .95, color: [1.6, 1.2, .45] }); play('krysztal');
-      this.go('dzgaUp', 9); for (let t = 0; t < .6; t += yield) this.face(Math.atan2(hit.x - this.pos.x, hit.z - this.pos.z), this.dt, 8);
-      this.go('dzga', 30); yield* this.pause(.35);
+      this.go('dzgaUp', 9); this.krolRuch?.nadTafla(.6, 'przebicie'); for (let t = 0; t < .6; t += yield) this.face(Math.atan2(hit.x - this.pos.x, hit.z - this.pos.z), this.dt, 8);
+      this.go('dzga', 30); this.krolRuch?.wTafle('przebicie', [.85]); yield* this.pause(.35);
       this.thrust(hit); yield* this.pause(.9 * this.rush); this.go('garda', 8); yield* this.pause((n % 3 === 2 ? 1.1 : .45) * this.rush);
     }
   }
@@ -1327,7 +1335,7 @@ export class Krol extends Boss {
   }
   // ============================================================ faza II: Pęknięty
   /** Cios w gracza; odbity przerywa serię (Król odrzuca głowę, a ty masz chwilę na kontrę). */
-  strike(dmg, from, poise = 26) { const r = this.G.player.hurt(dmg, from, poise); if (r === 'parry') { this.recoil = 1; this.parried = true; } return r; }
+  strike(dmg, from, poise = 26) { const r = this.G.player.hurt(dmg, from, poise); if (r === 'parry') { this.recoil = 1; this.parried = true; this.krolRuch?.odbity(); } return r; }
   /** Po ataku w zwarciu: chwila, w której można go bić; po odbitym ciosie dłuższa. */
   *opening(t = .5) {
     if (this.phase > 2 && !this.parried) { const p = this.prey.pos; if (Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 7.5 && Math.random() < .4) return yield* this.odrzut(); } // faza III: kto stoi blisko w okienku, dostaje odrzut zamiast darmowych ciosów
@@ -1341,7 +1349,7 @@ export class Krol extends Boss {
   *zryw(to, { lateral = null, D = .17 } = {}) {
     const { fx } = this.G, from = this.pos.clone(), dir = V(to.x - from.x, 0, to.z - from.z), len = dir.length(); if (len < .8) return; dir.normalize();
     const a = Math.atan2(dir.x, dir.z), A = this.angle, side = dir.x * Math.cos(A) - dir.z * Math.sin(A), bok = lateral ?? Math.abs(side) > .55; // bokiem, gdy ruch idzie w poprzek tego, gdzie patrzy
-    this.go(bok ? (side > 0 ? 'zwodL' : 'zwodP') : 'ped', 34); this.lockFeet = true; yield* this.pause(.07, (dt) => { if (!bok) this.face(a, dt, 18); }); // mikro-przyczajenie: widać, że zaraz skoczy
+    this.go(bok ? (side > 0 ? 'zwodL' : 'zwodP') : 'ped', 34); this.krolRuch?.zryw(from, dir.clone().multiplyScalar(len), D, bok); this.lockFeet = true; yield* this.pause(.07, (dt) => { if (!bok) this.face(a, dt, 18); }); // mikro-przyczajenie: widać, że zaraz skoczy
     play('dash'); fx.burst(from.clone().setY(.2), { n: 18, color: [2.2, 1.7, .7], speed: 6, up: 3, life: .4 }); fx.ring(from.clone().setY(0), [1.6, 1.2, .5], 2.6, .3); this.trailOn = D + .12;
     let imgs = 0;
     for (let t = 0; t < D;) { const dt = yield; t += dt; this.pass(); const k = Math.min(1, t / D); this.pos.copy(from).addScaledVector(dir, len * (1 - (1 - k) ** 3)); if (bok) this.face(this.toPlayer(), dt, 16); else this.face(a, dt, 30); if (k > imgs * .38 && imgs < 2) { this.afterImage(); imgs++; } }
@@ -1375,15 +1383,15 @@ export class Krol extends Boss {
     for (let i = 0; i < n; i++) { yield* this.zryw(this.around(8 + Math.random() * 3, s * (.65 + Math.random() * .45)), { lateral: true, D: .15 }); s = -s; yield* this.pause(.04 + Math.random() * .08); }
     const P = this.prey.pos, from = this.pos.clone().setY(0), dir = V(P.x - from.x, 0, P.z - from.z); const d = dir.length() || 1; dir.divideScalar(d);
     const a = Math.atan2(dir.x, dir.z), len = Math.min(d + 7, this.edge(from, dir, 3)), W = 4.6;
-    this.go('zamL', 30); this.mark(from, { w: W, len: len + 1, angle: a, dur: .36 }); play('draw');
+    this.go('zamL', 30); this.krolRuch?.kosa(.36, a); this.mark(from, { w: W, len: len + 1, angle: a, dur: .36 }); play('draw');
     yield* this.pause(.36, (dt) => this.face(a + .8, dt, 20));
-    this.go('zamP', 46); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.2); let hit = false, imgs = 0;
+    this.go('zamP', 46); this.krolRuch?.tnie(from, dir, len, .2); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.2); let hit = false, imgs = 0;
     for (let t = 0, D = .2; t < D;) {
       const dt = yield; t += dt; this.pass(); const k = Math.min(1, t / D); this.pos.copy(from).addScaledVector(dir, len * (1 - (1 - k) ** 2)); this.angle = a + .8 - 1.6 * k; if (k > imgs * .35 && imgs < 3) { this.afterImage(); imgs++; }
       const dx = player.pos.x - from.x, dz = player.pos.z - from.z, along = dx * dir.x + dz * dir.z, off = Math.abs(dx * dir.z - dz * dir.x);
       if (!hit && along > -1 && along < len * k + 2.5 && off < W / 2 + .3 && player.pos.y < 3.6) { hit = !!this.strike(17, this.pos); if (hit) this.G.hitstop(.07); }
     }
-    this.lightArc(this.pos, 7, 1.2, a - Math.PI, 1, .25); this.crackGlow(from.clone().addScaledVector(dir, 2), this.pos.clone().setY(0));
+    this.lightArc(this.pos, 7, 1.2, a - Math.PI, this.krolRuch?.on ? this.krolRuch.strona ?? 1 : 1, .25); this.crackGlow(from.clone().addScaledVector(dir, 2), this.pos.clone().setY(0));
     for (let t = 0; t < .22; t += yield) { this.pass(); this.pos.addScaledVector(dir, this.dt * 10 * (1 - t / .22)); this.spark(.7, this.dt, this.pos.clone().setY(.2), { n: 3, color: [2, 1.6, .7], speed: 4, up: 2, life: .35 }); }
     this.go('garda', 12); this.settle(); yield* this.opening(.5);
   }
@@ -1395,9 +1403,9 @@ export class Krol extends Boss {
       if (i) yield* this.zryw(this.around(9 + Math.random() * 3, (Math.random() < .5 ? 1 : -1) * (.8 + Math.random() * .5)), { lateral: true, D: .15 }); // między wypadami zwód bokiem: następny wypad z innej strony
       const to = this.ahead(.3), dir = V(to.x - this.pos.x, 0, to.z - this.pos.z); if (dir.lengthSq() < 1) dir.set(Math.sin(this.angle), 0, Math.cos(this.angle)); dir.normalize();
       const a = Math.atan2(dir.x, dir.z), from = this.pos.clone().setY(0), len = clamp(this.edge(from, dir, 3), 5, 20), W = 3.2, wind = i ? .42 : .62; let glint = false;
-      this.go('sztychW', 9); this.mark(from, { w: W, len: len + 2.5, angle: a, dur: wind }); play('draw');
+      this.go('sztychW', 9); this.krolRuch?.przyczaj(wind, a, i === n - 1); this.mark(from, { w: W, len: len + 2.5, angle: a, dur: wind }); play('draw');
       yield* this.pause(wind, (dt, t) => { this.face(a, dt, 12); if (!glint && t > wind - .2) { glint = true; const p = this.tipPos(); fx.light(p, 0xffd890, 70, .22); fx.burst(p, { n: 16, color: [3, 2.4, 1.1], speed: 3, size: .4, life: .3 }); } });
-      this.go('wypad', 48); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.15); let hit = false, imgs = 0;
+      this.go('wypad', 48); this.krolRuch?.wypad(from, dir, len, .17); this.lockFeet = true; this.trailOn = .5; play('dash'); play('slash'); fx.shake(.15); let hit = false, imgs = 0;
       for (let t = 0, D = .17; t < D;) {
         const dt = yield; t += dt; this.pass(); const k = Math.min(1, t / D); if (k > imgs * .4 && imgs < 3) { this.afterImage(); imgs++; }
         this.pos.copy(from).addScaledVector(dir, len * (1 - (1 - k) ** 2)); this.face(a, dt, 25);
@@ -1415,13 +1423,13 @@ export class Krol extends Boss {
   *obrot() {
     const { fx, player } = this.G; this.parried = false;
     { const p = this.prey.pos, d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z); if (d > 12) yield* this.zryw(this.around(9, (Math.random() - .5) * .8)); }
-    this.go('skok', 14); play('draw'); yield* this.pause(.34, (dt) => this.face(this.toPlayer(), dt, 8));
+    this.go('skok', 14); this.krolRuch?.spreza(.34, this.toPlayer()); play('draw'); yield* this.pause(.34, (dt) => this.face(this.toPlayer(), dt, 8));
     // pierwszy skok wysoki, potem odbija się od krateru jeszcze raz (w drugiej połowie życia dwa razy), niżej i szybciej, zawsze w gracza
     const jumps = this.hot ? 3 : 2;
     for (let j = 0; j < jumps && !this.parried; j++) {
       const first = !j, from = this.pos.clone(), R = first ? 7.5 : 6, H = first ? 9 : 6, D = first ? 1.1 : .8, aimTo = first ? .62 : .5; let at = this.inside(this.prey.pos.x, this.prey.pos.z, 4); const e = this.mark(at.clone(), { r: R, dur: D });
       play('glewia'); fx.burst(from.clone().setY(.2), { n: 30, color: [2, 1.6, .7], speed: 8, up: 4, life: .5 }); fx.ring(from.clone().setY(0), [1.6, 1.2, .5], 5, .4);
-      const a0 = this.angle; this.trailOn = D + .1; this.lockFeet = true;
+      this.go('krag', 30); this.krolRuch?.wir(D, j === 1); const a0 = this.angle; this.trailOn = D + .1; this.lockFeet = true;
       for (let t = 0; t < D;) {
         const dt = yield; t += dt; const k = Math.min(1, t / D);
         if (k < aimTo) { const p = this.inside(this.prey.pos.x, this.prey.pos.z, 4); at.lerp(p, 1 - Math.exp(-(first ? 4 : 6) * dt)); e.obj.position.set(at.x, e.obj.position.y, at.z); } // celuje, dopóki nie zacznie spadać
@@ -1429,12 +1437,12 @@ export class Krol extends Boss {
         this.angle = a0 + TAU * (first ? 3 : 2) * (1 - (1 - k) ** 1.5); this.want = POSE.P.krag; this.pose = 'krag'; this.snap = 30;
         this.spark(.7, this.dt, this.tipPos(), { n: 3, color: [2.6, 2, .9], speed: 5, life: .35 });
       }
-      this.lift = 0; this.go('dzga', 45); this.settle(); play('boom'); play('pekniecie'); fx.shake(first ? .8 : .55); fx.light(at.clone().setY(3), 0xffd890, first ? 320 : 220, .4); this.G.hitstop(.08);
+      this.lift = 0; this.go('dzga', 45); this.krolRuch?.krater(j === 1); this.settle(); play('boom'); play('pekniecie'); fx.shake(first ? .8 : .55); fx.light(at.clone().setY(3), 0xffd890, first ? 320 : 220, .4); this.G.hitstop(.08);
       fx.ring(at.clone().setY(0), [2, 1.5, .6], R, .45); fx.burst(at.clone().setY(.4), { n: first ? 80 : 50, color: [2.6, 2, .8], speed: 14, up: 7, gravity: 14, life: .8 });
       for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + Math.random() * .4; this.crackGlow(at, at.clone().add(V(Math.sin(a) * R * .8, 0, Math.cos(a) * R * .8))); }
       if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < R && player.pos.y < 3.5) this.strike(first ? 18 : 12, at);
       this.ripple(at, first ? 15 : 18, 14); // każda fala do przeskoczenia; kolejne szybsze
-      if (j < jumps - 1 && !this.parried) { this.go('skok', 22); yield* this.pause(.24, (dt) => this.face(this.toPlayer(), dt, 10)); } // ugina się w kraterze i od razu się odbija
+      if (j < jumps - 1 && !this.parried) { this.go('skok', 22); this.krolRuch?.spreza(.24, this.toPlayer()); yield* this.pause(.24, (dt) => this.face(this.toPlayer(), dt, 10)); } // ugina się w kraterze i od razu się odbija
     }
     yield* this.pause(.5); this.go('garda', 8); yield* this.opening(.6);
   }
@@ -1445,7 +1453,7 @@ export class Krol extends Boss {
    */
   *odlamki() {
     const { fx, player } = this.G, N = this.hot ? 12 : 10, O = this.aura?.userData.orbit; this.parried = false;
-    this.go('unosi', 7); play('charge');
+    this.go('unosi', 7); this.krolRuch?.berlo(.8); play('charge');
     const geo = new THREE.OctahedronGeometry(1, 0).scale(.42, 2.1, .42), eg = new THREE.EdgesGeometry(geo);
     const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 1.3, 1.45), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const edge = new THREE.LineBasicMaterial({ color: new THREE.Color(2.8, 2.1, .8), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1470,7 +1478,7 @@ export class Krol extends Boss {
         this.mark(to, { r: 1.9, dur: .5 }); this.dropBlade(q.b.position.clone(), to, blade(), glass, edge); }
     }
     // korona spada: Król uderza drzewcem, korona leci w dół wokół gracza i zaciska się do środka
-    this.go('unosi', 10); yield* this.pause(.25); this.go('wbija', 34); play('pekniecie'); fx.shake(.3); S.follow = false; S.rate = 2.5;
+    this.go('unosi', 10); this.krolRuch?.napina(.25); yield* this.pause(.25); this.go('wbija', 34); this.krolRuch?.straca(.5, 1.05); play('pekniecie'); fx.shake(.3); S.follow = false; S.rate = 2.5;
     const C = S.C.clone(), R0 = S.R; this.mark(C, { r: R0 + 1.2, inner: (R0 - 1.2) / (R0 + 1.2), dur: .5 });
     for (let t = 0; t < .5; t += yield) { const k = Math.min(1, t / .5); S.Y = 11 - 10.1 * k * k; }
     fx.shake(.55); play('boom'); this.G.hitstop(.06); fx.ring(C.clone().setY(.1), [2.4, 1.8, .7], R0, .4); this.lightWall(C, null, 6, R0);
@@ -1505,36 +1513,36 @@ export class Krol extends Boss {
    */
   *echo() {
     const { fx, player } = this.G, n = this.hot ? 6 : 4; this.parried = false;
-    this.go('wzywa', 9); play('draw'); play('pekniecie'); yield* this.pause(.35, (dt) => this.face(this.toPlayer(), dt, 8)); // prostuje się i unosi dłoń: sala luster jest jego
+    this.go('wzywa', 9); this.krolRuch?.wezwij(); play('draw'); play('pekniecie'); yield* this.pause(.35, (dt) => this.face(this.toPlayer(), dt, 8)); // prostuje się i unosi dłoń: sala luster jest jego
     { const h = this.J.handL.getWorldPosition(V()); fx.light(h, 0xffd890, 60, .3); fx.burst(h, { n: 24, color: [3, 2.4, 1.1], speed: 5, size: .35, life: .4 }); }
     const P0 = this.prey.pos.clone().setY(0), base = Math.atan2(this.pos.x - P0.x, this.pos.z - P0.z), clones = [];
     for (let i = 0; i < n; i++) {
       const a = base + (i + .5) / n * TAU, at = this.inside(P0.x + Math.sin(a) * 10.5, P0.z + Math.cos(a) * 10.5, 3), g = this.ghostPosed('sztychW', .6); // odbicia stają do wypadu, on sam nie
-      g.position.set(at.x, this.mesh.position.y - 12, at.z); g.rotation.set(this.mesh.rotation.x, Math.atan2(P0.x - at.x, P0.z - at.z), 0, 'YXZ'); this.G.scene.add(g); this.mirrors.push(g);
+      g.position.set(at.x, this.mesh.position.y - 12, at.z); g.rotation.set(this.mesh.rotation.x, Math.atan2(P0.x - at.x, P0.z - at.z), 0, 'YXZ'); this.G.scene.add(g); this.mirrors.push(g); this.krolRuch?.kopia(g, i);
       clones.push({ g, at, y0: g.userData.y }); fx.burst(at.clone().setY(.3), { n: 30, color: [2.4, 1.9, .9], speed: 7, up: 7, gravity: 14, life: .6 }); fx.ring(at.clone().setY(0), [1.8, 1.4, .6], 4, .4);
     }
     fx.light(P0.clone().setY(4), 0xffd890, 140, .4);
     for (let t = 0; t < .45; t += yield) { const k = Math.min(1, t / .4); for (const c of clones) c.g.position.y = c.y0 - 12 * (1 - k) ** 2; this.face(this.toPlayer(), this.dt, 6); }
     for (let i = 0; i < n; i++) { // wypady po kolei, każdy przez miejsce, w którym gracz stoi, gdy pojawia się linia
       const c = clones[i], P = this.prey.pos, from = c.g.position.clone().setY(0), dir = V(P.x - from.x, 0, P.z - from.z); if (dir.lengthSq() < 1) continue; dir.normalize();
-      const a = Math.atan2(dir.x, dir.z), len = Math.min(23, this.edge(from, dir, 2)); c.g.rotation.y = a;
+      const a = Math.atan2(dir.x, dir.z), len = Math.min(23, this.edge(from, dir, 2)); if (!this.krolRuch?.kopiaRusza(c.g, a)) c.g.rotation.y = a;
       this.mark(from, { w: 3, len, angle: a, dur: .5 }); play('krysztal'); fx.burst(c.g.position.clone().setY(5), { n: 10, color: [3, 2.4, 1.1], speed: 3, size: .4, life: .3 });
       this.later(.5, () => this.cloneLunge(c.g, from, dir, len));
-      this.go('wskaz', 26); { const h = this.J.handL.getWorldPosition(V()); fx.burst(h, { n: 8, color: [3, 2.4, 1.1], speed: 3, size: .3, life: .25 }); } // nakaz dłonią: to odbicie rusza
+      this.go('wskaz', 26); this.krolRuch?.nakaz(); { const h = this.J.handL.getWorldPosition(V()); fx.burst(h, { n: 8, color: [3, 2.4, 1.1], speed: 3, size: .3, life: .25 }); } // nakaz dłonią: to odbicie rusza
       yield* this.pause(this.hot ? .24 : .3, (dt, t) => { this.face(this.toPlayer(), dt, 6); if (t > .13 && this.pose === 'wskaz') this.go('wzywa', 14); });
     }
     yield* this.pause(.65);
     // finał: Król i dwa żywe odbicia (lustrzane) z trzech stron gracza tną jednocześnie
     const P = this.prey.pos.clone(), aP = Math.atan2(this.pos.x - P.x, this.pos.z - P.z), aimK = Math.atan2(P.x - this.pos.x, P.z - this.pos.z), R = 12, HALF = .5, wind = 1.0, ends = [];
-    this.go('zamL', 7); play('draw');
+    this.go('zamL', 7); this.krolRuch?.trzy(wind, aimK); play('draw');
     for (const s of [-1, 1]) {
-      const b = aP + s * TAU / 3, E = this.inside(P.x + Math.sin(b) * 9, P.z + Math.cos(b) * 9, 3), g = this.ghostOf(true); g.scale.x = -1; this.G.scene.add(g); this.mirrors.push(g);
+      const b = aP + s * TAU / 3, E = this.inside(P.x + Math.sin(b) * 9, P.z + Math.cos(b) * 9, 3), g = this.ghostOf(true); g.scale.x = -1; this.G.scene.add(g); this.mirrors.push(g); this.krolRuch?.zywa(g, s < 0 ? .09 : .15, wind - .12);
       ends.push({ g, E, aim: Math.atan2(P.x - E.x, P.z - E.z) }); this.mark(E.clone(), { r: R, arc: HALF, angle: ends.at(-1).aim, dur: wind }); fx.burst(E.clone().setY(.3), { n: 50, color: [2.6, 2, .9], speed: 9, up: 8, gravity: 14, life: .8 }); fx.ring(E, [1.8, 1.4, .6], 5, .5);
     }
     this.mark(this.pos.clone().setY(0), { r: R, arc: HALF, angle: aimK, dur: wind });
-    const place = (q, lift) => { q.g.position.set(q.E.x, this.mesh.position.y - lift, q.E.z); q.g.rotation.set(this.mesh.rotation.x, q.aim - (this.angle - aimK), -this.mesh.rotation.z, 'YXZ'); };
+    const place = (q, lift) => { q.g.position.set(q.E.x, this.mesh.position.y - lift, q.E.z); q.g.rotation.set(this.mesh.rotation.x, q.aim - ((q.g.userData.kat ?? this.angle) - aimK), -this.mesh.rotation.z, 'YXZ'); };
     yield* this.pause(wind, (dt, t) => { this.face(aimK + .9, dt, 6); for (const q of ends) place(q, 12 * (1 - Math.min(1, t / .45)) ** 2); });
-    this.go('zamP', 34); this.trailOn = .55; play('slash'); play('glewia'); fx.shake(.35); this.lightArc(this.pos, R, HALF, aimK, -1, .36); for (const q of ends) this.lightArc(q.E, R, HALF, q.aim, 1, .36);
+    this.go('zamP', 34); this.krolRuch?.scina(.36, aimK); this.trailOn = .55; play('slash'); play('glewia'); fx.shake(.35); this.lightArc(this.pos, R, HALF, aimK, -1, .36); for (const q of ends) this.lightArc(q.E, R, HALF, q.aim, 1, .36);
     const O = [[this.pos.clone(), aimK, HALF, -1], ...ends.map((q) => [q.E, q.aim, -HALF, 1])]; let hit = false, prev = O.map((o) => o[2]);
     for (let t = 0, D = .36; t < D;) {
       const dt = yield; t += dt; const k = Math.min(1, t / D), e = k * k * (3 - 2 * k); this.angle = aimK + .9 - 1.8 * e; for (const q of ends) place(q, 0);
@@ -1546,7 +1554,7 @@ export class Krol extends Boss {
   }
   /** Wypad odbicia: przelatuje przez linię w 0,18 s, rani po drodze i gaśnie na końcu. */
   cloneLunge(g, from, dir, len) {
-    const { fx, player } = this.G, y = g.position.y; let hit = false; play('dash');
+    const { fx, player } = this.G, y = g.position.y; let hit = false; play('dash'); this.krolRuch?.kopiaWypad(g, .18);
     this.own(fx.mesh(new THREE.Object3D(), .5, (k, dt) => {
       const t = k * .5, q = Math.min(1, t / .18); g.position.copy(from).addScaledVector(dir, len * (1 - (1 - q) ** 2)).setY(y);
       if (q < 1) this.spark(.8, dt, g.position.clone().setY(4), { n: 3, color: [2.4, 1.9, .9], speed: 3, life: .3 });
@@ -1561,25 +1569,25 @@ export class Krol extends Boss {
   /** Wyrok: wzlatuje nad gracza, wisi z glewią nad głową ostrzem w dół i spada, wbijając ją w posadzkę; od uderzenia biegną świecące rysy, a potem wyrywa glewię obrotem dookoła. */
   *pekniecie() {
     const { fx, player } = this.G; this.parried = false;
-    this.go('skok', 12); play('charge'); yield* this.pause(.4, (dt) => this.face(this.toPlayer(), dt, 6));
+    this.go('skok', 12); this.krolRuch?.przysiega(.4, this.toPlayer()); play('charge'); yield* this.pause(.4, (dt) => this.face(this.toPlayer(), dt, 6));
     // wzlot nad gracza, zawiśnięcie z glewią nad głową ostrzem w dół (cel idzie za graczem), potem spada w 0,4 s tam, gdzie cel stanął
     const from = this.pos.clone(), R = 5.5, H = 13, UP = .5, HANG = this.hot ? .3 : .38, FALL = .4; let to = this.inside(this.prey.pos.x, this.prey.pos.z, 4);
     const e = this.mark(to.clone(), { r: R, dur: UP + HANG + FALL }), follow = (dt, rate) => { to.lerp(this.inside(this.prey.pos.x, this.prey.pos.z, 4), 1 - Math.exp(-rate * dt)); e.obj.position.set(to.x, e.obj.position.y, to.z); };
-    this.go('nurek', 18); this.lockFeet = true; play('glewia'); this.trailOn = UP + HANG + FALL; fx.burst(from.clone().setY(.2), { n: 30, color: [2, 1.6, .7], speed: 8, up: 4, life: .5 }); fx.ring(from.clone().setY(0), [1.6, 1.2, .5], 5, .4);
+    this.go('nurek', 18); this.krolRuch?.wyrokLot(UP, HANG, FALL); this.lockFeet = true; play('glewia'); this.trailOn = UP + HANG + FALL; fx.burst(from.clone().setY(.2), { n: 30, color: [2, 1.6, .7], speed: 8, up: 4, life: .5 }); fx.ring(from.clone().setY(0), [1.6, 1.2, .5], 5, .4);
     const look = () => Math.atan2(this.prey.pos.x - this.pos.x, this.prey.pos.z - this.pos.z);
     for (let t = 0; t < UP;) { const dt = yield; t += dt; const k = Math.min(1, t / UP); follow(dt, 3); this.lift = H * (1 - (1 - k) ** 2); this.pos.lerpVectors(from, to, k * k * (3 - 2 * k)); this.face(look(), dt, 8); if (k > .5 && this.pose !== 'dzgaUp') this.go('dzgaUp', 20); }
     play('charge'); { const p = this.tipPos(); fx.light(p, 0xffe0a0, 120, .3); fx.burst(p, { n: 24, color: [3, 2.4, 1.1], speed: 4, size: .4, life: .35 }); }
     for (let t = 0; t < HANG;) { const dt = yield; t += dt; follow(dt, 5); this.pos.lerp(to, 1 - Math.exp(-10 * dt)); this.lift = H + Math.sin(t / HANG * Math.PI) * .6; this.face(look(), dt, 10); } // wisi nad graczem i sunie za nim
     const top = this.pos.clone(); this.go('dzga', 30); play('glewia'); e.obj.position.set(to.x, e.obj.position.y, to.z);
     for (let t = 0; t < FALL;) { const dt = yield; t += dt; const k = Math.min(1, t / FALL); this.lift = H * (1 - k * k); this.pos.lerpVectors(top, to, k); if (k > .3 && this.ile(.6, dt)) this.afterImage(); }
-    this.lift = 0; this.go('dzga', 45); this.settle(); play('boom'); play('pekniecie'); play('stagger'); fx.shake(.95); fx.light(to.clone().setY(3), 0xffe0a0, 420, .5); this.G.hitstop(.1);
+    this.lift = 0; this.go('dzga', 45); this.krolRuch?.wyrokWbity(); this.settle(); play('boom'); play('pekniecie'); play('stagger'); fx.shake(.95); fx.light(to.clone().setY(3), 0xffe0a0, 420, .5); this.G.hitstop(.1);
     fx.ring(to.clone().setY(0), [2.2, 1.6, .6], R + 1, .5); fx.burst(to.clone().setY(.5), { n: 100, color: [2.8, 2.1, .9], speed: 15, up: 9, gravity: 14, life: .9 });
     if (Math.hypot(player.pos.x - to.x, player.pos.z - to.z) < R && player.pos.y < 3.5) this.strike(20, to);
     const n = this.hot ? 7 : 6, base = this.toPlayer(); for (let i = 0; i < n; i++) this.crackRun(to, base + i / n * TAU, i % 3 === 0, i % 2 === 0);
     // wyrwanie: kto podbiegł bić wbitego Króla, dostaje obrót glewią dookoła (da się odbić albo odskoczyć)
-    yield* this.pause(.3); const RW = 8.5; this.mark(this.pos.clone().setY(0), { r: RW, dur: .5 }); this.go('zamL', 10); play('draw');
+    yield* this.pause(.3); const RW = 8.5; this.mark(this.pos.clone().setY(0), { r: RW, dur: .5 }); this.go('zamL', 10); this.krolRuch?.wydziera(.5, this.toPlayer()); play('draw');
     yield* this.pause(.5, (dt) => this.face(this.toPlayer() + .9, dt, 8));
-    this.go('krag', 40); this.trailOn = .4; play('slash'); play('glewia'); fx.shake(.3); this.lightArc(this.pos, RW, Math.PI, this.angle, 1, .3);
+    this.go('krag', 40); this.krolRuch?.odkos(.3); this.trailOn = .4; play('slash'); play('glewia'); fx.shake(.3); this.lightArc(this.pos, RW, Math.PI, this.angle, 1, .3);
     { const a0 = this.angle; for (let t = 0; t < .3;) { const dt = yield; t += dt; this.angle = a0 - TAU * Math.min(1, t / .3) ** .8; } }
     if (Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < RW + .3 && player.pos.y < 3.4) this.strike(14, this.pos);
     this.go('garda', 10); yield* this.opening(.6);
@@ -1602,18 +1610,23 @@ export class Krol extends Boss {
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }), g = this.mesh.clone(true);
     g.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); const forms = Object.keys(this.rigs); g.children.forEach((c, i) => { c.visible = forms[i] === (this.form === 'Z' ? 'P' : this.form); }); // kopia bieżącej postaci (w fazie I złota, jak w fazie II)
     if (live) { const src = [], dst = []; this.mesh.traverse((o) => src.push(o)); g.traverse((o) => dst.push(o)); g.userData.pairs = src.slice(1).map((o, i) => [o, dst[i + 1]]); }
-    g.userData.mat = mat; return g;
+    if (!live) this.krolRuch?.cialo?.freeze(g); g.userData.mat = mat; return g;
   }
   /** Kopia w zadanej pozie, choć sam Król stoi inaczej: na chwilę ustawia szkielet w tej pozie, kopiuje go i wraca (g.userData.y: wysokość środka kopii). */
   ghostPosed(name, opacity, color) {
-    const Z = POSE[this.form][name] ?? POSE.P[name], now = {}, want = this.want, pose = this.pose, feet = this.feet.map((f) => [f.at.clone(), f.yaw]), a = this.angle, sn = Math.sin(a), cs = Math.cos(a);
+    if (this.krolRuch) this.krolRuch.mute = true; const Z = POSE[this.form][name] ?? POSE.P[name], now = {}, want = this.want, pose = this.pose, feet = this.feet.map((f) => [f.at.clone(), f.yaw]), a = this.angle, sn = Math.sin(a), cs = Math.cos(a);
     for (const k of KEYS) { now[k] = this.now[k]; if (Z[k]) this.now[k] = [...Z[k]]; } this.want = Z;
     this.feet.forEach((f, i) => { const g = i ? Z.fl : Z.fr; f.at.set(this.pos.x + (cs * g[0] + sn * g[2]) * this.S, 0, this.pos.z + (-sn * g[0] + cs * g[2]) * this.S); f.yaw = a + g[3]; });
     this.animate(0); const g = this.ghostOf(false, opacity, color); g.userData.y = this.mesh.position.y;
-    for (const k of KEYS) this.now[k] = now[k]; this.want = want; this.pose = pose; this.feet.forEach((f, i) => { f.at.copy(feet[i][0]); f.yaw = feet[i][1]; }); this.animate(0);
+    for (const k of KEYS) this.now[k] = now[k]; this.want = want; this.pose = pose; this.feet.forEach((f, i) => { f.at.copy(feet[i][0]); f.yaw = feet[i][1]; }); if (this.krolRuch) this.krolRuch.mute = false; this.animate(0);
     return g;
   }
   /** Złoty powidok w miejscu, gdzie Król właśnie był (przy wypadach). */
+  /** Powidok, który nic nie robi, blednie przy kamerze, na samym Królu i wtedy, gdy stoi między nim a graczem. */
+  blednie(p) {
+    const o = this.G.camera.position, m = this.pos, d = Math.hypot(p.x - o.x, p.z - o.z), X = m.x - o.x, Z = m.z - o.z, D = Math.hypot(X, Z) || 1, przed = D - ((p.x - o.x) * X + (p.z - o.z) * Z) / D, bok = Math.abs((p.x - o.x) * Z - (p.z - o.z) * X) / D, k = THREE.MathUtils.smoothstep(d, 6, 14), zas = clamp((przed + 1) / 3, 0, 1) * clamp((5 - bok) / 2.5, 0, 1);
+    return k * (1 - .85 * zas) * lerp(.25, 1, clamp((Math.hypot(p.x - m.x, p.z - m.z) - 1.5) / 4, 0, 1));
+  }
   afterImage() { const g = this.ghostOf(false, .5); g.position.copy(this.mesh.position); g.rotation.copy(this.mesh.rotation); g.userData.t = 0; g.userData.a = this.form === 'T' ? .14 : .32; /* Klatka jest większa: słabszy powidok, żeby nie zlewał się w biel */ (this.mesh.parent ?? this.G.scene).add(g); this.after.push(g); }
   /** Łuk światła za ostrzem przy szerokim cięciu: rośnie od początku do końca zamachu i gaśnie (zamiast wodnej płachty z fazy I). */
   lightArc(O, R, half, aim, side, D) {
@@ -1653,17 +1666,17 @@ export class Krol extends Boss {
   /** Cień pod taflą: z drugiej strony Król idzie za graczem, a na jego posadzce widać ciemny cień; potem wybucha trzema ostrzami. */
   *cien() {
     const { fx, player } = this.G, sh = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uT: { value: 0 } },
+      transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uP: { value: this.krolRuch?.on ? 1 : 0 } },
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xz / 3.4; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uT; varying vec2 vP; void main(){ float r = length(vP), a = smoothstep(1., .35, r) * .75;
+      fragmentShader: `uniform float uT, uP; varying vec2 vP; void main(){ float r = length(vP), a = smoothstep(1., .35, r) * .75 * mix(1., smoothstep(.35, .85, r) * .88 + .12, uP);   // uP: środek prześwituje, więc widać pod taflą samego Króla
         float rim = smoothstep(.72, .9, r) * smoothstep(1., .92, r) * (.65 + .35 * sin(uT * 9. + atan(vP.y, vP.x) * 5.));   // świecąca obwódka: widać ją na ciemnej posadzce
         gl_FragColor = vec4(mix(vec3(.02, .015, .0), vec3(2.2, 1.6, .6), rim), max(a, rim)); }` }));
     const e = this.shade = fx.mesh(sh, 99, (k, dt) => { sh.material.uniforms.uT.value += dt; });
     this.go('garda', 8); const dur = this.hot ? 2.6 : 3.2;
     for (let t = 0; t < dur && this.away;) { const dt = yield; t += dt; const p = player.pos; this.moveTo(p.x, p.z, 10.5, dt); this.face(this.toPlayer(), dt, 6); sh.position.set(this.pos.x, .07, this.pos.z); this.spark(.25, this.dt, this.pos.clone().setY(.2), { n: 2, color: [1.8, 1.3, .5], speed: 2, up: 2, life: .5 }); }
     if (!this.away) { e.dead = true; return; }
-    const at = this.pos.clone().setY(0); this.mark(at, { r: 4.4, dur: .6 }); play('krysztal'); this.go('dzgaUp', 10); yield* this.pause(.6); e.dead = true;
-    this.go('dzga', 30); for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + this.angle; this.thrust(at.clone().add(V(Math.sin(a) * 1.9, 0, Math.cos(a) * 1.9)), true); }
+    const at = this.pos.clone().setY(0); this.mark(at, { r: 4.4, dur: .6 }); play('krysztal'); this.go('dzgaUp', 10); this.krolRuch?.nadTafla(.6, 'cien'); yield* this.pause(.6); e.dead = true;
+    this.go('dzga', 30); this.krolRuch?.wTafle('cien'); for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + this.angle; this.thrust(at.clone().add(V(Math.sin(a) * 1.9, 0, Math.cos(a) * 1.9)), true); }
     if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 4.4 && player.pos.y < 3.2) player.hurt(18, at, 14);
     yield* this.pause(.9 * this.rush); this.go('garda', 8); yield* this.pause(.4 * this.rush);
   }
@@ -1673,10 +1686,10 @@ export class Krol extends Boss {
    * biegną od miejsca uderzenia aż do krawędzi i strzelają ścianami światła, potem pękają kręgi wokół; w drugiej połowie życia jeszcze raz promienie, przesunięte.
    */
   *siatka() {
-    const { fx, player } = this.G; this.go('dzgaUp', 8); play('charge');
+    const { fx, player } = this.G; this.go('dzgaUp', 8); this.krolRuch?.nadTafla(.55, 'siatka'); play('charge');
     yield* this.pause(.55, (dt) => this.face(this.toPlayer(), dt, 4));
     const O = this.inside(player.pos.x + (Math.random() - .5) * 3, player.pos.z + (Math.random() - .5) * 3, 3);
-    this.go('dzga', 30); play('pekniecie'); play('boom'); fx.shake(.45); fx.ring(O.clone().setY(.1), [2.2, 1.7, .7], 3.5, .4); fx.light(O.clone().setY(1), 0xffd890, 160, .3); this.glassSpray(O, 18, 7);
+    this.go('dzga', 30); this.krolRuch?.wTafle('siatka', this.hot ? [.85, 2.25, 2.6] : [.85, 2.25]); play('pekniecie'); play('boom'); fx.shake(.45); fx.ring(O.clone().setY(.1), [2.2, 1.7, .7], 3.5, .4); fx.light(O.clone().setY(1), 0xffd890, 160, .3); this.glassSpray(O, 18, 7);
     const a0 = Math.random() * TAU, rays = this.hot ? 9 : 7;
     this.rays(O, a0, rays, .85); this.webRings(O, 1.45);
     if (this.hot) this.rays(O, a0 + Math.PI / rays, rays, 2.6);
@@ -1869,7 +1882,7 @@ export class Krol extends Boss {
     Object.assign(this, { maxHp: 10500, phase: 1, poise: 0, maxPoise: 400, poiseT: 0, toughT: 0, stunned: false, invuln: false, stolen: null, castCd: 99, stealCd: 99, harassT: 1e9, duet: null, cueT: 0, feints: 0, lesson: null, evadeCd: 0, guardCd: 99, readCd: 0, rage: 0, angle: 0, mouth: 0, mouthTo: 0, flash: 0, spread: 0, spreadTo: 0, recoil: 0, script: null, last: null, prev: null, bag: [], combo: 3, idle: .6, hover: 5.2, hoverTo: 5.2, air: 0, spin: 0 });
     this.hp = this.maxHp; this.radius = 2.6; this.evade = null; this.roam = { x: 0, z: 0 }; this.pos.set(0, 0, -12); this.tilt.set(0, 0, 0); this.forgetHabits();
     this.G.hud.lesson(''); this.G.hud.attack(''); this.G.world.setMood(0);
-    this.dropThrone?.(); this.giant = 1; if (this.audDone) this.G.world.setDark(0, true); this.audDone = false; this.dropScars(); this.since = 2; this.done = new Set(); this.exile = this.hopT = 0; this.fled = false; if (this.form !== 'Z') this.setForm('Z'); this.G.world.tafla?.close(this.G); if (this.G.world.sala?.broken) { this.G.world.sala.shatter(false); this.G.world.look('sala'); } this.side = 'toni'; this.dove = false; this.lift = this.flip = 0; this.place(); if (this.wir) this.wir.visible = false; for (const q of this.spikes ?? []) q.visible = false; this.go('czeka', 20); for (const c of this.reefs) this.G.scene.remove(c.m); this.coral.length = this.reefs.length = 0; this.animate(0);
+    this.dropThrone?.(); this.giant = 1; if (this.audDone) this.G.world.setDark(0, true); this.audDone = false; this.dropScars(); this.since = 2; this.done = new Set(); this.exile = this.hopT = 0; this.fled = false; if (this.form !== 'Z' || this.morph) this.setForm('Z'); if (this.aura) { this.aura.userData.U.uA.value = 0; this.aura.visible = false; } this.G.world.tafla?.close(this.G); if (this.G.world.sala?.broken) { this.G.world.sala.shatter(false); this.G.world.look('sala'); } this.side = 'toni'; this.dove = false; this.lift = this.flip = 0; this.place(); if (this.wir) this.wir.visible = false; for (const q of this.spikes ?? []) q.visible = false; this.go('czeka', 20); for (const c of this.reefs) this.G.scene.remove(c.m); this.coral.length = this.reefs.length = 0; this.animate(0);
   }
   clearAttacks() { super.clearAttacks(); this.dropOwned(); this.evict = this.ambush = null; this.endAudience(); if (this.lockFeet) this.settle?.(); this.dropGhost?.(); if (this.halo) { this.halo.dead = true; this.halo = null; } this.crownS = null; if (this.ripples) this.ripples.length = 0; if (this.aura) { this.aura.userData.orbit.position.y = 0; this.aura.userData.orbit.scale.setScalar(1); } this.lift = this.flip = 0; if (this.shade) { this.shade.dead = true; this.shade = null; } if (this.aura) this.aura.userData.orbit.visible = true; this.stow?.(); if (this.tideWall) this.tideWall.visible = false; this.tide = this.rope = null; for (const q of this.posts ?? []) if (q.e) q.e.dead = true; if (this.posts) this.posts.length = 0; this.court = 0; if (this.jobs) this.jobs.length = 0; for (const c of this.coral ?? []) this.drop(c); this.dropPlates?.(); this.go?.('czeka'); }
 
@@ -1943,13 +1956,13 @@ export class Krol extends Boss {
     if (dt) { if (Math.hypot(dx, dz) > 7) { this.move.set(0, 0, 0); for (const f of this.feet) f.free = true; } else this.move.lerp(V(dx / dt, 0, dz / dt), 1 - Math.exp(-20 * dt)); this.was.copy(this.pos); }
     const speed = this.move.length(), side = (this.move.x * cs - this.move.z * sn) / (speed || 1), ahead = (this.move.x * sn + this.move.z * cs) / (speed || 1);
     if (dt) { const l = Math.min(1, speed / 24), e = 1 - Math.exp(-9 * dt); this.lean.x += (ahead * l - this.lean.x) * e; this.lean.z += (side * l - this.lean.z) * e; }
-    const lunge = this.pose === 'wypad' || this.lockFeet, out = []; // w zrywie, wypadzie i skoku stopy trzymają pozę (chód przy 60 m/s stawiałby je kilkanaście metrów naprzód)
+    const lunge = this.pose === 'wypad' || this.lockFeet && !(this.aud && this.krolRuch?.nowe), /* w nowych ruchach olbrzym naprawdę przestawia nogi */ out = []; // w zrywie, wypadzie i skoku stopy trzymają pozę (chód przy 60 m/s stawiałby je kilkanaście metrów naprzód)
     // krok: noga ~4,5 m, więc krok jest długi i rośnie z prędkością; stopa ląduje przed ciałem i stoi, aż ciało ją minie o pół kroku
     const walk = speed > .8, dir = walk ? this.move.clone().divideScalar(speed) : V(), Ls = heavy ? clamp(1.6 + speed * .5, 2.4, 4.6) : clamp(1.3 + speed * .42, 2, 5.2);
     // nogi chodzą na zmianę: jedna rusza, gdy druga ląduje, więc krok trwa tyle, ile ciało potrzebuje na przejście ~0,9 długości kroku
     const swing = heavy ? clamp(Ls / Math.max(speed, .1) * .9, .55, 1.0) : clamp(Ls / Math.max(speed, .1) * .85, .28, .55);
     this.feet.forEach((f, i) => {
-      const g = i ? n.fl : n.fr, gz = walk ? lerp(g[2], (n.fr[2] + n.fl[2]) / 2, .85) : g[2]; // w marszu stopy nie stoją jedna przed drugą, tylko równo
+      const g = this.krolRuch?.stopy(i) ?? (i ? n.fl : n.fr), gz = walk ? lerp(g[2], (n.fr[2] + n.fl[2]) / 2, .85) : g[2]; // w marszu stopy nie stoją jedna przed drugą, tylko równo
       const goal = V(this.pos.x + (cs * g[0] + sn * gz) * S, 0, this.pos.z + (-sn * g[0] + cs * gz) * S); if (this.footSnap) goal.z = this.footSnap(goal.x, goal.z, a); // schody: stopa staje na środku stopnia
       if (f.free) { f.free = false; f.at.copy(goal); f.yaw = a + g[3]; f.t = 1; }
       const other = this.feet[1 - i], off = f.at.distanceTo(goal), turn = Math.abs(wrap(f.yaw - a - g[3]));
@@ -1972,7 +1985,7 @@ export class Krol extends Boss {
   }
 
   animate(dt) {
-    this.dt = dt; this.stepMorph(dt); this.S = SCALE[this.form] * (this.giant ?? 1); const n = this.now, S = this.S, t = this.G.time, heavy = this.form === 'Z', ease = (k) => 1 - Math.exp(-k * dt);
+    this.dt = dt; this.stepMorph(dt); if (!this.morph) this.S = SCALE[this.form] * (this.giant ?? 1); /* w przemianie wzrost płynie w stepMorph */ const n = this.now, S = this.S, t = this.G.time, heavy = this.form === 'Z', ease = (k) => 1 - Math.exp(-k * dt);
     this.flash = Math.max(0, this.flash - dt * 4); this.recoil = Math.max(0, this.recoil - dt * 3.5);
     const om = this.snap * 1.75, ex = Math.exp(-om * dt), want = this.want;
     for (const q of KEYS) { const to = want[q] ?? (q === 'hl' ? n.hl : null); if (!to) continue; for (let i = 0; i < n[q].length; i++) { const x = n[q][i] - to[i], v = this.rate[q], m = (v[i] + om * x) * dt; v[i] = (v[i] - om * m) * ex; n[q][i] = to[i] + (x + m) * ex; } }
@@ -1981,13 +1994,14 @@ export class Krol extends Boss {
     const breathe = Math.sin(t * (heavy ? 1.1 : 1.8)) * (heavy ? .12 : .07), py = n.p[1] - this.recoil * .8 + (step - (this.move.length() > .8 ? .55 : 0)) * (heavy ? .3 : .2) + breathe, high = py * S + 1.1;
     this.center.set(this.pos.x, high + (this.lift ?? 0), this.pos.z); this.mesh.position.copy(this.center); if (this.away) this.center.y *= -1; // z tej strony tafli jest pod nią
     this.mesh.rotation.set(this.tilt.x + (this.flip ?? 0), this.angle, this.tilt.z, 'YXZ');
-    for (const f of this.morph ? [this.morph.from, this.form] : [this.form]) this.poseRig(f, n, py, high, fr, fl, L, t, heavy, ease);
+    this.krolRuch?.before(); for (const f of this.morph ? [this.morph.from, this.form] : [this.form]) this.poseRig(f, n, py, high, fr, fl, L, t, heavy, ease); this.krolRuch?.step(dt, fr, fl);
     this.eyes.Z.color.setRGB(.8 + this.flash * 2, 3.2 + Math.sin(t * 2) * .4, 2.8); if (this.eyes.P) this.eyes.P.color.setRGB(3.2, 2.8, 1.8);
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .3, this.flash * .1, this.flash * .08);
-    this.swayT.value = t; this.mesh.updateMatrixWorld(); this.dangle(dt);
+    this.swayT.value = t; this.mesh.updateMatrixWorld(); if ((this.thrown || this.form === 'T' && this.links.visible) && this.linaDo && this.krolRuch?.nowe) this.chain(this.linaDo); /* łańcuch wychodzi z dzisiejszej dłoni, nie z poprzedniej klatki */ this.dangle(dt);
     if (this.trail && dt) { this.trailOn = Math.max(0, this.trailOn - dt); this.trail.update(this.trailOn > 0 && this.mesh.visible, this.J.bron.localToWorld(V(0, 0, this.form === 'P' ? 9.2 : 8.4)), this.tipPos(), dt); }
+    this.krolRuch?.kopie(dt);
     for (const g of this.mirrors ?? []) if (g.userData.pairs) for (const [a, b] of g.userData.pairs) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; } // żywe odbicia powtarzają każdy ruch
-    for (const g of [...this.after]) { g.userData.t += dt; g.userData.mat.opacity = (g.userData.a ?? .32) * (1 - g.userData.t / .3) ** 1.5; if (g.userData.t >= .3) { g.parent?.remove(g); g.userData.mat.dispose(); this.after.splice(this.after.indexOf(g), 1); } }
+    for (const g of [...this.after]) { g.userData.t += dt; g.userData.mat.opacity = (g.userData.a ?? .32) * (1 - g.userData.t / .3) ** 1.5 * (this.krolRuch?.on ? this.blednie(g.position) : 1); if (g.userData.t >= .3) { g.parent?.remove(g); g.userData.mat.dispose(); this.after.splice(this.after.indexOf(g), 1); } }
   }
   /** Ustawia szkielet jednej postaci według wspólnej pozy (w przemianie obie postacie ruszają się razem). */
   poseRig(form, n, py, high, fr, fl, L, t, heavy, ease) {

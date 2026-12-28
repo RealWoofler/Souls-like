@@ -1,4 +1,4 @@
-import { paintFloor } from './malowanie.js?v=8f37c416';
+import { paintFloor } from './malowanie.js?v=a45a8ec4';
 
 // Podłoga Malgora malowana poza głównym wątkiem: obrazki wracają już odwrócone, tak jak Three.js odwraca zwykłe płótno.
 try {

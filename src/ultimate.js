@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=8f37c416';
-import { play } from './audio.js?v=8f37c416';
-import { Demon, gash } from './demon.js?v=8f37c416';
-import { Chains } from './chains.js?v=8f37c416';
-import { perFrame } from './iskry.js?v=8f37c416';
+import { shared } from './fx.js?v=a45a8ec4';
+import { play } from './audio.js?v=a45a8ec4';
+import { Demon, gash } from './demon.js?v=a45a8ec4';
+import { Chains } from './chains.js?v=a45a8ec4';
+import { perFrame } from './iskry.js?v=a45a8ec4';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];
@@ -430,7 +430,7 @@ export class Ultimate {
     if (this.mode === 'cut') {
       player.glow.intensity = 1.5; // z tak bliska światło kostura prześwietla twarz
       pos.copy(p).addScaledVector(fwd, 3.3 - t * .5).addScaledVector(right, 1.5 - t * .7).setY(1.35 + t * .2);
-      look.copy(p).setY(1.96); fov = 40 - ease(Math.min(1, t / .9)) * 15; // najazd na maskę
+      look.copy(p).setY(2.36); fov = 46 - ease(Math.min(1, t / .9)) * 9; // najazd na ogień z karku, obok świeci kamień w kosturze
     } else if (this.mode === 'launch') { // z ziemi w górę, za lecącym Malgorem
       const k = ease(THREE.MathUtils.clamp((t - .2) / .75, 0, 1));
       pos.set(0, 1.2 + k * 11, 0).addScaledVector(fwd, -17 - k * 2).addScaledVector(right, 7 * (1 - k));

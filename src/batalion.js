@@ -5,19 +5,20 @@ const VERT = `varying vec3 vN; varying float vD, vY; varying vec3 vP;
   void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.), m = viewMatrix * w; vY = position.y; vP = -m.xyz; vD = -m.z; vN = normalize(mat3(viewMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * m; }`;
 const FRAG = `varying vec3 vN; varying float vD, vY; varying vec3 vP;
   void main(){
-    float fade = smoothstep(3.5, 9., vD) * smoothstep(0., 1.6, vY);                              // nogi rozpływają się w mgłę, a tuż przy kamerze znika cały
-    if (fract(dot(floor(gl_FragCoord.xy), vec2(.5, .25))) * .9 > fade) discard;
+    float fade = smoothstep(0., 1.6, vY), blisko = smoothstep(4.5, 9., vD); // nogi rozpływają się w mgłę, a przy kamerze cały płynnie blednie
+    if (blisko < .02 || fract(dot(floor(gl_FragCoord.xy), vec2(.5, .25))) * .9 > fade) discard;
     float rim = 1. - abs(dot(normalize(vN), normalize(vP)));
     vec3 c = mix(vec3(.018, .008, .045), vec3(.075, .035, .17), step(.55, vN.y * .5 + .5)); c = mix(c, vec3(.62, .34, 1.35), smoothstep(.80, .93, rim));
-    gl_FragColor = vec4(c, 1.);
+    gl_FragColor = vec4(c, blisko);
+    gl_FragDepth = 1. - (1. - gl_FragCoord.z) * mix(.1, 1., blisko); // im bliżej kamery, tym głębiej się cofa: obrys gaśnie razem z nim, a mag i boss zostają przed nim
   }`;
 
 /** Widmowy batalion: kopie Dyrygenta zastygłe w dwóch pozach. Wszyscy żołnierze rysują się za jednym zamachem, więc może ich być wielu. */
 export class Battalion {
   /** poses: gotowe bryły, np. { garda, pchniecie }. */
   constructor(scene, poses) {
-    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG }); this.sets = {}; this.group = new THREE.Group(); scene.add(this.group); this.dummy = new THREE.Object3D();
-    for (const k in poses) { const m = this.sets[k] = new THREE.InstancedMesh(poses[k], this.mat, MAX); m.count = 0; m.frustumCulled = false; this.group.add(m); }
+    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true }); this.sets = {}; this.group = new THREE.Group(); scene.add(this.group); this.dummy = new THREE.Object3D();
+    for (const k in poses) { const m = this.sets[k] = new THREE.InstancedMesh(poses[k], this.mat, MAX); m.count = 0; m.frustumCulled = false; m.renderOrder = -1; this.group.add(m); }
   }
   clear() { for (const k in this.sets) this.sets[k].count = 0; }
   /** rise: 0 pod ziemią, 1 stoi. Po ustawieniu wszystkich trzeba wywołać show(). */

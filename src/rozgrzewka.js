@@ -1,15 +1,21 @@
 import * as THREE from 'three';
-import { Fx } from './fx.js?v=8f37c416';
-import { Boss, clawMarks } from './boss.js?v=8f37c416';
-import { stolen } from './kradzione.js?v=8f37c416';
-import { Spells, suction, fallingRock } from './spells.js?v=8f37c416';
-import { sunMesh, darkPillar } from './zacmienie.js?v=8f37c416';
-import { geyser } from './zywa_arena.js?v=8f37c416';
-import { gash } from './demon.js?v=8f37c416';
-import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=8f37c416';
-import { drum, ripple, poglos } from './fale.js?v=8f37c416';
-import { openRift } from './rift.js?v=8f37c416';
-import * as bite from './nadgryzione.js?v=8f37c416';
+import { Fx } from './fx.js?v=a45a8ec4';
+import { Boss, clawMarks } from './boss.js?v=a45a8ec4';
+import { stolen } from './kradzione.js?v=a45a8ec4';
+import { suction } from './spells.js?v=a45a8ec4';
+import { NIEBO } from './czar_niebo.js?v=a45a8ec4';
+import { SLONCE } from './czar_slonce.js?v=a45a8ec4';
+import { CISZA } from './czar_cisza.js?v=a45a8ec4';
+import { KOSCI } from './czar_kosci.js?v=a45a8ec4';
+import { SOBOWTOR } from './czar_sobowtor.js?v=a45a8ec4';
+import { LACZONE } from './czar_laczone.js?v=a45a8ec4';
+import { sunMesh, darkPillar } from './zacmienie.js?v=a45a8ec4';
+import { geyser } from './zywa_arena.js?v=a45a8ec4';
+import { gash } from './demon.js?v=a45a8ec4';
+import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=a45a8ec4';
+import { drum, ripple, poglos } from './fale.js?v=a45a8ec4';
+import { openRift } from './rift.js?v=a45a8ec4';
+import * as bite from './nadgryzione.js?v=a45a8ec4';
 
 /**
  * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.
@@ -42,19 +48,21 @@ export async function warm(G, id) {
 function samples(G) {
   const group = new THREE.Group(), v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), dir = v(0, 0, 1), C = [1, 1, 1];
   const fx = Object.assign(Object.create(Fx.prototype), { scene: group, effects: [], parts: [], lights: [], trauma: 0, burst() {}, light() {}, shake() {} });
-  const S = { fx, camera: G.camera, scene: group, world: { setLens() {} } };
+  const S = { fx, camera: G.camera, scene: group, world: { setLens() {}, setHaze() {} } };
+  const M = Object.assign(Object.create(G), { fx, scene: group, world: S.world }); // zaklęcia maga potrzebują jeszcze jego samego i bossa
   const list = [
+    ...[NIEBO, SLONCE, CISZA, KOSCI, SOBOWTOR, LACZONE].map((c) => () => c.probki(M, group)),
     () => fx.ring(v(), C, 3), () => fx.sphere(v(), C, 2), () => fx.lightning(v(), v(0, 0, 5), C),
     () => fx.telegraph(v(), { r: 3 }), () => fx.telegraph(v(), { r: 3, inner: .5 }), () => fx.telegraph(v(), { w: 2, len: 5 }),
     () => fx.telegraph(v(), { path: [v(), v(0, 0, 3), v(1, 0, 6)], w: 3 }),
-    () => suction(fx, v(), C), () => fallingRock(fx, v(), 1, 1), () => geyser(fx, 0, 0, 0, { color: C }),
+    () => suction(fx, v(), C), () => geyser(fx, 0, 0, 0, { color: C }),
     () => fx.mesh(gash(v(), v(1, 1, 1), .5, C), 1), () => fx.mesh(sunMesh(), 1), () => darkPillar(S, v(), 5, 8), () => fx.mesh(clawMarks(2, 6), 1),
     () => Boss.prototype.addWave.call({ waves: [], G: S }, v()),
     () => stolen.fence.call({ G: S, net: 1 }, v(), v(3, 0, 0), 1),
-    () => Spells.prototype.ignite.call({ combine() {}, G: S }, { t: 0, g: { position: v() } }),
     () => thrust(S, v(), dir, 6), () => arc(S, v(), dir), () => whirl(S, v(), 5, 0), () => plunge(S, v(), 5),
     () => string(S, v(), v(4, 0, 0), 1), () => drum(S, v(), 3), () => ripple(S, v(), 3.7, 9), () => poglos(S, v(), C, 5), () => beam(S, v(), 5, 1),
     () => openRift(S, v(), v(5, 0, 0), .3),
+    () => { for (const add of [true, false]) { const m = G.player.look.fire.copy((u) => u, add); m.geometry.userData.keep = true; group.add(m); } }, // ogień kopii maga
     () => bite.sunFall(fx, v(0, 5, 0), v(0, 0, 9), 1), () => bite.sunBreak(fx, v(), 9, 1), () => bite.throwSpear(fx, v(0, 5, 0), v(0, 1, 9), 1), () => bite.hungrySun(fx, v()), () => bite.hungryEnd(fx, v(), 8),
     () => bite.bolt(fx, v(0, 9, 0), v()), () => bite.post(fx, v(), 0, () => true), () => bite.rip(fx, v(), v(0, 0, 20), 2.5), () => bite.blade(fx, v(), dir, 1), () => bite.seal(fx, () => v()), () => bite.gush(fx, v(), 2.5),
   ];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { copyInk } from './ciecie.js?v=8f37c416';
-import { FACE, ink, quad } from './nadgryziony_tusz.js?v=8f37c416';
+import { copyInk } from './ciecie.js?v=a45a8ec4';
+import { FACE, ink, quad } from './nadgryziony_tusz.js?v=a45a8ec4';
 
 /**
  * Przemiany Malgora: skradzione zaklęcie zmienia mu skórę, futro i oczy, a z ciała wyrastają dodatki (łuki, dym, kolce, krople...).
@@ -136,7 +136,7 @@ export class Przemiana {
     this.fakes = [0, 1, 2].map(() => { const u = coat({ uId: { value: 4 }, uF: { value: 99 }, uI: { value: 1 }, uGold: { value: 0 }, uCue: U.uCue }); return { u, mats: set(u, true), mesh: null }; });
     b.mesh.updateMatrixWorld(true); const root = b.mesh.matrixWorld.clone().invert();
     // spóźniony cień Sobowtóra: cała sylwetka w jednej siatce
-    const shape = mergeGeometries(all.filter((o) => o.visible).map((o) => { const g = new THREE.BufferGeometry(), s = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry; g.setAttribute('position', s.attributes.position.clone()); return g.applyMatrix4(root.clone().multiply(o.matrixWorld)); })), flat = (c, side) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side });
+    const shape = mergeGeometries(all.filter((o) => o.visible).map((o) => { const g = new THREE.BufferGeometry(), s = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry; g.setAttribute('position', s.attributes.position.clone()); return g.applyMatrix4(root.clone().multiply(o.matrixWorld)); })), flat = (c, side = THREE.FrontSide) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side });
     this.late = new THREE.Group(); this.late.rotation.order = 'YXZ'; const line = new THREE.Mesh(shape, flat([.62, .012, .075], THREE.BackSide)); line.scale.setScalar(1.05); this.late.add(new THREE.Mesh(shape, flat([.010, 0, .022])), line); for (const m of this.late.children) m.frustumCulled = false; this.lateAt = V(); this.lateW = 0;
     for (const [m] of bare) dress(m, role(m), U, all.some((o) => o.material === m));
 
@@ -246,7 +246,7 @@ export class Przemiana {
   shadow(k, ease) {
     const { b, late } = this, was = this.lateW; this.lateW += (k - this.lateW) * ease(4); late.visible = this.lateW > .06; if (!late.visible) { this.lateYaw = b.angle; return; }
     const w = this.lateW, p = b.mesh.position, d0 = V().subVectors(p, this.G.camera.position).setY(0).normalize(), to = V(p.x + (d0.x * 2.9 + d0.z * 4.3) * w, p.y + .7 * w, p.z + (d0.z * 2.9 - d0.x * 4.3) * w); // zawsze po drugiej stronie Malgora niż kamera, więc go nie zasłania
-    if (was <= .06) this.lateAt.copy(b.mesh.position); this.lateAt.lerp(to, ease(6)); late.position.copy(this.lateAt);
+    if (was <= .06) this.lateAt.copy(b.mesh.position); this.lateAt.lerp(to, ease(6)); late.position.copy(this.lateAt); this.lateDno ??= (() => { const P = late.children[0].geometry.attributes.position; let m = 0; for (let i = 0; i < P.count; i++) m = Math.min(m, P.getY(i)); return -m * 1.05 + .3; })(); late.position.y = this.nad(late.position, this.lateDno * (.9 + .1 * w)).y; // cień Sobowtóra też stoi nad posadzką
     const d = b.angle - .22 * w - this.lateYaw; this.lateYaw += Math.atan2(Math.sin(d), Math.cos(d)) * ease(3.5); late.rotation.set(b.mesh.rotation.x * .6, this.lateYaw, b.mesh.rotation.z * .6); late.scale.setScalar(.9 + .1 * w);
     const line = late.children[1]; line.position.copy(late.position).sub(this.G.camera.position).setLength(.6).applyEuler(TMP.set(-late.rotation.x, -late.rotation.y, -late.rotation.z, 'ZXY')); // obrys stoi krok dalej od kamery, więc zostaje tylko na brzegu
   }
@@ -254,15 +254,18 @@ export class Przemiana {
   // ---------- co wyrasta z ciała. P: ile fali już przeszło, I: siła, L: punkt z układu ciała w świat
   claw(h, k) { return h.h.localToWorld(V([-1.1, -.35, .45, 1][k], -.8, 2.5)); }
   /** Kropla nabrzmiewa w punkcie at, odrywa się i spada. Znika nad podłogą. */
+  /** Punkt ozdoby łagodnie podniesiony nad posadzkę, co najmniej o m. */
+  nad(p, m) { const R = this.b.ruch; if (!R) return p; const y = R.podloga(p.x, p.z) + m, d = p.y - y; if (d > .6) return p; const q = p.clone(); q.y = y + (d + Math.sqrt(d * d + .02)) / 2; return q; }
   drop1(at, size, kind, dt, hang = .8) {
     const i = this.used++, q = this.drip[i]; if (!q || !at) return; q.t += dt;
-    if (q.t < hang) { q.p.copy(at); q.v = 0; this.drops.add(at.clone().setY(at.y - size * .5), size * sm(q.t, 0, hang), kind, .25); return; }
+    at = this.nad(at, .15 + size * 1.1); if (q.t < hang) { q.p.copy(at); q.v = 0; this.drops.add(at.clone().setY(at.y - size * .5), size * sm(q.t, 0, hang), kind, .25); return; }
     q.v += 17 * dt; q.p.y -= q.v * dt; const left = sm(q.p.y, .35, 1.3); this.drops.add(q.p, size * left, kind, .25); if (left <= 0) q.t = -hash(i + q.p.x) * .5;
   }
   arc(a, e, w, seed, { n = 8, amp = .5, forks = 0 } = {}) { // żywy piorun: wierzchołki drgają, ale nie przeskakują
     const t = this.G.time * 11, far = a.distanceTo(e), k = w * (1 - sm(far, 9, 13)) * (.7 + .5 * noise(t * .6 + seed * 9)), pts = [a]; if (k < .004) return; const z = Math.min(1, far / 4) * amp;
     for (let i = 1; i < n; i++) { const s = seed * 31 + i * 7.3, m = Math.sin(i / n * Math.PI); pts.push(a.clone().lerp(e, i / n).add(V((noise(t + s) - .5) * 2, (noise(t + s + 40) - .5) * 2 + m * .8, (noise(t + s + 80) - .5) * 2).multiplyScalar(z))); }
-    pts.push(e); this.ribbons.add(pts, ARC, () => k, { lean: .42, seed });
+    pts.push(e); for (let i = 0; i < pts.length; i++) pts[i] = this.nad(pts[i], .12 + w * .5); // iskry przy pazurach pełzną po posadzce, zamiast w nią wchodzić
+    this.ribbons.add(pts, ARC, () => k, { lean: .42, seed });
     for (let f = 0; f < forks; f++) { const q = pts[2 + f * 3]; if (!q) break; const s = seed * 17 + f * 5, g = k * .65 * sm(noise(t * .35 + s), .35, .7); if (g > .004) this.ribbons.add([q, q.clone().add(V((noise(t + s) - .5) * 1.6, .7, 0)), q.clone().add(V((noise(t + s + 9) - .5) * 3, 1.5, 0))], ARC, (u) => g * (1 - u * .9), { lean: .3 }); }
   }
   chain(P, I, dt, L) {
@@ -276,9 +279,9 @@ export class Przemiana {
     const c = this.b.mesh.position, n = Math.min(50, 14 + 30 * I); for (let i = 0; i < n; i++) { const [a, r, ph, z, kind, v] = this.ash[i], u = (t * .28 * v + ph) % 1; this.drops.add(V(c.x + Math.cos(a + u) * r, c.y - 2 + u * 9.5, c.z + Math.sin(a + u) * r * .8).addScaledVector(this.drag, -.5 * u), z * Math.sin(u * Math.PI) * P * Math.min(1, n - i), kind); }
   }
   hole(P, I, dt, L) {
-    const { sun, b } = this, cam = this.G.camera, t = this.G.time, c = L(0, 2.6, 0), up = V(0, 1, 0).applyQuaternion(cam.quaternion), right = V(1, 0, 0).applyQuaternion(cam.quaternion), size = 9.6 * P * (.55 + .45 * Math.min(1.12, I)) * (1 + .012 * Math.sin(t * 3)); sun.position.copy(c); sun.scale.setScalar(Math.max(.01, size));
+    const { sun, b } = this, cam = this.G.camera, t = this.G.time, c = L(0, 2.6, 0), up = V(0, 1, 0).applyQuaternion(cam.quaternion), right = V(1, 0, 0).applyQuaternion(cam.quaternion), size = 9.6 * P * (.55 + .45 * Math.min(1.12, I)) * (1 + .012 * Math.sin(t * 3)); c.y = this.nad(c, size + .1).y; sun.position.copy(c); sun.scale.setScalar(Math.max(.01, size));
     for (const r of this.rings) r.matrix.multiplyMatrices(b.upper.matrixWorld, r.userData.off).scale(V(1, 1, 1).multiplyScalar(.85 * sm(P, .5, 1)));
-    for (let i = 0; i < 30; i++) { const a = (hash(i + 19) - .08) * Math.PI * 1.15 + .1, u = (t * (.35 + .25 * hash(i)) + hash(i + 50)) % 1, r0 = size * .66 + (1 - u) * 4.6, w = (.05 + .04 * hash(i + 7)) * Math.sin(u * Math.PI) * P * clamp(I * 30 - i, 0, 1); if (w < .004) continue; const l = .16 + .1 * hash(i + 3), pts = [0, .5, 1].map((q) => { const s = a + q * l, r = r0 - q * 1.1; return c.clone().addScaledVector(right, Math.cos(s) * r).addScaledVector(up, Math.sin(s) * r); }); this.ribbons.add(pts, STRAND, (q) => w * (.12 + .88 * q), { lean: -4 }); }
+    for (let i = 0; i < 30; i++) { const a = (hash(i + 19) - .08) * Math.PI * 1.15 + .1, u = (t * (.35 + .25 * hash(i)) + hash(i + 50)) % 1, r0 = size * .66 + (1 - u) * 4.6, w = (.05 + .04 * hash(i + 7)) * Math.sin(u * Math.PI) * P * clamp(I * 30 - i, 0, 1); if (w < .004) continue; const l = .16 + .1 * hash(i + 3), pts = [0, .5, 1].map((q) => { const s = a + q * l, r = r0 - q * 1.1; return this.nad(c.clone().addScaledVector(right, Math.cos(s) * r).addScaledVector(up, Math.sin(s) * r), .2); }); this.ribbons.add(pts, STRAND, (q) => w * (.12 + .88 * q), { lean: -4 }); }
   }
   spears(P, I, dt, L) {
     const o = L(0, 0, 0), t = this.G.time;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=8f37c416';
-import { Ultimate } from './ultimate.js?v=8f37c416';
-import { gash } from './demon.js?v=8f37c416';
-import { perFrame } from './iskry.js?v=8f37c416';
+import { play } from './audio.js?v=a45a8ec4';
+import { Ultimate } from './ultimate.js?v=a45a8ec4';
+import { gash } from './demon.js?v=a45a8ec4';
+import { perFrame } from './iskry.js?v=a45a8ec4';
 
 /**
  * Siedem Kaźni przeciw Zatopionemu Królowi: Siedem luster. Mag stawia siedem szklanych tafli w kręgu wokół Króla
@@ -88,10 +88,10 @@ export class Lustra extends Ultimate {
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
     title.textContent = { cut: 'Siedem Kaźni', broken: 'Lustra pękły!' }[mode] || ''; title.className = mode;
     this.from = player.pos.clone();
-    if (mode === 'cut') { play('ultcharge'); fx.ring(player.pos, GLASS, 6, 1.2); boss.go('garda', 8); }
+    if (mode === 'cut') { play('ultcharge'); fx.ring(player.pos, GLASS, 6, 1.2); boss.go('garda', 8); boss.krolRuch?.lustraRosna(1.3); }
     if (mode === 'launch') { play('dash'); player.grounded = false; }
     if (mode === 'combo') { this.period = .95; this.beatStart(); }
-    if (mode === 'last') { this.period = 1.15; this.beatStart(); play('charge'); boss.go('unosi', 6); }
+    if (mode === 'last') { this.period = 1.15; this.beatStart(); play('charge'); boss.go('unosi', 6); boss.krolRuch?.lustroOslona(1.15); }
     if (mode === 'fall') { play('plunge'); }
     if (mode === 'slam') this.slam();
     if (mode === 'broken') this.breakOut();
@@ -102,7 +102,7 @@ export class Lustra extends Ultimate {
     this.red = this.mode === 'combo' && this.claws.includes(this.n);
     $('combo-key').textContent = this.red ? 'PPM' : 'LPM';
     $('combo-hint').textContent = this.red ? 'Król tnie w lustro: odbij prawym przyciskiem' : this.mode === 'last' ? 'Siódme lustro: spadnij słupem światła!' : 'Przeleć, gdy pierścień jest złoty';
-    if (this.red) { this.G.boss.go('zamierz', 9); play('draw'); } else if (this.mode === 'combo') this.G.boss.go('garda', 8);
+    if (this.red) { this.G.boss.go('zamierz', 9); this.G.boss.krolRuch?.lustroZamach(this.period * .55); play('draw'); } else if (this.mode === 'combo') this.G.boss.go('garda', 8);
   }
 
   update(dt) {
@@ -180,7 +180,7 @@ export class Lustra extends Ultimate {
         player.pose = { x: -.35 * (1 - hang), z: .75 * (1 - hang), y: 0, arm: .6 + hang * 1.7, twist: -.75 * hang * hang };
         this.mirrors[j].userData.mat.uniforms.uLit.value = Math.max(this.mirrors[j].userData.mat.uniforms.uLit.value, hang * .6);
         const to = Math.atan2(p.x, p.z); boss.angle += wrap(to - boss.angle) * (1 - Math.exp(-(this.red ? 6 : 2.4) * dt)); // Król obraca się za magiem, przy cięciu szybciej
-        if (this.red && this.beat > .55 && !this.swung) { this.swung = true; boss.go('rzut', 30); play('glewia'); }
+        if (this.red && this.beat > .55 && !this.swung) { this.swung = true; boss.go('rzut', 30); boss.krolRuch?.lustroBije(); play('glewia'); }
       }
       const q = this.judge(input);
       if (q !== null) { if (last) { this.power = q; this.mark(6, q); this.go('fall'); return; } this.swung = false; this.cut(q); }
@@ -206,7 +206,7 @@ export class Lustra extends Ultimate {
     fx.mesh(m, .5, (k, _, o, e) => { u.uTo.value = Math.min(1, .05 + e.t / .09); u.uFrom.value = Math.max(0, k * 1.5 - .6) * .9; u.uW.value = (1 - k) ** .7; m.userData.face(this.G.camera); });
     this.beam(a, b, q === 2 ? LIGHT : GOLD, q === 2 ? 1 : .6);
     play('carve'); boss.flash = q === 2 ? .6 : .4; boss.recoil = Math.min(1, boss.recoil + .5);
-    boss.tilt.z = (q === 2 ? .5 : .25) * (Math.random() < .5 ? 1 : -1); this.swing = q === 2 ? 1 : .5;
+    if (!boss.krolRuch?.lustroTnie(this.n, q, Math.atan2(b.x - a.x, b.z - a.z))) boss.tilt.z = (q === 2 ? .5 : .25) * (Math.random() < .5 ? 1 : -1); this.swing = q === 2 ? 1 : .5;
     fx.burst(mid, { n: q === 2 ? 80 : 40, color: LIGHT, speed: 18, size: .45, life: .6, gravity: 10 }); boss.glassSpray?.(mid, q === 2 ? 10 : 5, 9);
     fx.light(mid, q === 2 ? 0xfff0c0 : 0xffcc88, 220, .3); fx.shake(q === 2 ? .4 : .2); if (q === 2) this.G.hitstop(.05);
   }
@@ -241,7 +241,7 @@ export class Lustra extends Ultimate {
     fx.mesh(col, .9, (k) => { col.scale.set(4.5 * (1 - k * .8), 1, 4.5 * (1 - k * .8)); col.material.opacity = .8 * (1 - k); });
     fx.sphere(at, c.map((v) => v * .3), 10, .4); fx.ring(at, c, 30, .9); fx.ring(at, GLASS, 18, .6);
     fx.burst(at, { n: 300, color: c.map((v) => v * .7), speed: 30, size: .55, life: 1.2, drag: 1, up: 6 }); fx.light(V(0, 6, 0), 0xfff0c0, 600, .7);
-    this.shatter(); boss.go(boss.hp > 0 ? 'kleczy' : 'kleczy', 12); boss.flash = 1; boss.recoil = 1;
+    this.shatter(); boss.go(boss.hp > 0 ? 'kleczy' : 'kleczy', 12); boss.krolRuch?.lustroPada(SLAM); boss.flash = 1; boss.recoil = 1;
     this.deal(this.dmg + (great ? LAST_DMG : this.power ? WEAK_LAST : 0), this.miss < 2 && this.power > 0);
   }
 
@@ -255,7 +255,7 @@ export class Lustra extends Ultimate {
   /** Za dużo pomyłek: Król zatacza glewią pełne koło i rozbija lustra. Obrażenia z udanych przelotów zostają. */
   breakOut() {
     const { fx, player, boss, hud } = this.G;
-    boss.go('krag', 20); play('krol'); play('hurt'); fx.shake(1); fx.burst(player.center, { n: 120, color: [3.6, .4, .35], speed: 16 });
+    boss.go('krag', 20); boss.krolRuch?.lustroKrag(.6); play('krol'); play('hurt'); fx.shake(1); fx.burst(player.center, { n: 120, color: [3.6, .4, .35], speed: 16 });
     player.hp = Math.max(1, player.hp - BREAK_DMG); hud.hurt(); this.shatter(); this.deal(this.dmg, false);
   }
 

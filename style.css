@@ -88,14 +88,15 @@ body:has(#overlay:not([hidden])) #hud { opacity: 0; } /* pod menu i pauzą HUD z
 #life .hp { fill: none; stroke: #3bc4aa; stroke-width: 8; transition: stroke .3s; }
 #life .inner { fill: #150d0a; stroke: var(--g2); stroke-width: 1; }
 #medal.low #life .hp { stroke: #e2404f; }
-#mask-slot { position: absolute; left: 50%; top: 50%; width: 40px; transform: translate(-50%, -47%); filter: drop-shadow(0 2px 3px #000); }
-#mask { display: block; width: 100%; overflow: visible; }
-#mask .bone { fill: #e4e7f0; stroke: #0a0810; stroke-width: 7; stroke-linejoin: round; }
-#mask .paint { fill: none; stroke: #a62c42; stroke-width: 7; }
-#mask .eye { fill: #ff8a3c; stroke: #0a0810; stroke-width: 6; }
-#mask .hole { fill: url(#mask-fire); opacity: 0; }
-#mask .crack { fill: none; stroke: #0a0810; stroke-width: 8; stroke-linejoin: round; opacity: 0; }
-#mask .crack .hot { stroke: #ff7a2a; stroke-width: 3; }
+#znak-slot { position: absolute; left: 50%; top: 50%; width: 62px; transform: translate(-50%, -53%); filter: drop-shadow(0 2px 3px #000); }
+#znak { display: block; width: 100%; overflow: visible; }
+#znak path { stroke-linejoin: round; stroke-linecap: round; }
+#znak .rim { fill: #c39cff; stroke: #0a0614; stroke-width: 5; }
+#znak .core { fill: #0f0720; }
+#znak .coat { fill: #241a2c; stroke: #0a0614; stroke-width: 5; }
+#znak .collar { fill: #4d4456; stroke: #0a0614; stroke-width: 5; }
+#znak .pleat { fill: none; stroke: #e2dceb; stroke-width: 4; }
+#znak .rope { fill: none; stroke: #b0925c; stroke-width: 6; }
 #player-hp-text { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); min-width: 34px; padding: 0 7px; text-align: center;
   font: 700 12px/17px var(--serif); color: var(--ink); background: var(--pill); border-radius: 9px; box-shadow: 0 0 0 2px var(--ink); }
 #medal.low #player-hp-text { background: linear-gradient(#ffa394, #c8404a); }
@@ -306,14 +307,11 @@ body:has(#overlay:not([hidden])) #hud { opacity: 0; } /* pod menu i pauzą HUD z
 #combo-stars i.gold { background: #ffd24a; }
 #combo-stars i.miss { background: #b0374a; }
 #impact { position: fixed; inset: 0; pointer-events: none; backdrop-filter: grayscale(1) contrast(4) invert(1); }
-#impact.krach { backdrop-filter: brightness(3.2) saturate(.3) sepia(.4) contrast(1.4); background: rgba(255, 232, 196, .32); } /* upadek żyrandola: biały błysk */
+#impact.krach { backdrop-filter: brightness(3.2) saturate(.3) sepia(.4) contrast(1.4); background: rgba(255, 232, 196, .32); } /* upadek dłoni Mistrza: biały błysk */
 #impact.demon { backdrop-filter: grayscale(1) contrast(5) brightness(.9) sepia(1) saturate(9) hue-rotate(-45deg); }
 
 /* Cięcie Ciszy */
-#cisza { position: fixed; inset: 0; pointer-events: none; backdrop-filter: grayscale(.95) brightness(.62) contrast(1.35); }
-#cisza.ciecie { backdrop-filter: none; }
-#cisza.bol { backdrop-filter: grayscale(.9) brightness(.6) contrast(1.5); }
-#impact.cisza { backdrop-filter: grayscale(1) brightness(1.7) contrast(5) invert(1); }
+#cisza { position: fixed; inset: 0; pointer-events: none; }
 /* Pełne Zaćmienie: dwie rysowane klatki (biel i czerń, potem negatyw w fiolecie i złocie), kreski zbiegają się w czarnym słońcu */
 #zacmienie { position: fixed; inset: 0; pointer-events: none; animation: zacmienie .24s step-end forwards; }
 #zacmienie i { position: absolute; inset: 0; background: conic-gradient(from 7deg at var(--x) var(--y), transparent 6.5deg, #fff 6.5deg 8.6deg, transparent 8.6deg, transparent 16.3deg, #fff 16.3deg 18.8deg, transparent 18.8deg, transparent 26.1deg, #fff 26.1deg 28.5deg, transparent 28.5deg, transparent 31.2deg, #fff 31.2deg 32.7deg, transparent 32.7deg, transparent 41.3deg, #fff 41.3deg 43.2deg, transparent 43.2deg, transparent 51.5deg, #fff 51.5deg 52.3deg, transparent 52.3deg, transparent 57.8deg, #fff 57.8deg 58.8deg, transparent 58.8deg, transparent 64.9deg, #fff 64.9deg 66.6deg, transparent 66.6deg, transparent 69.1deg, #fff 69.1deg 70.1deg, transparent 70.1deg, transparent 74.4deg, #fff 74.4deg 76.8deg, transparent 76.8deg, transparent 84.3deg, #fff 84.3deg 85.2deg, transparent 85.2deg, transparent 92.8deg, #fff 92.8deg 93.6deg, transparent 93.6deg, transparent 100.1deg, #fff 100.1deg 100.9deg, transparent 100.9deg, transparent 103.4deg, #fff 103.4deg 105.7deg, transparent 105.7deg, transparent 109.6deg, #fff 109.6deg 110.6deg, transparent 110.6deg, transparent 119.4deg, #fff 119.4deg 121.8deg, transparent 121.8deg, transparent 126.2deg, #fff 126.2deg 128.7deg, transparent 128.7deg, transparent 134.7deg, #fff 134.7deg 136.6deg, transparent 136.6deg, transparent 140.4deg, #fff 140.4deg 142.9deg, transparent 142.9deg, transparent 149.9deg, #fff 149.9deg 152.4deg, transparent 152.4deg, transparent 160.7deg, #fff 160.7deg 161.9deg, transparent 161.9deg, transparent 166.7deg, #fff 166.7deg 167.6deg, transparent 167.6deg, transparent 171.0deg, #fff 171.0deg 171.7deg, transparent 171.7deg, transparent 176.1deg, #fff 176.1deg 177.9deg, transparent 177.9deg, transparent 180.4deg, #fff 180.4deg 182.3deg, transparent 182.3deg, transparent 187.0deg, #fff 187.0deg 188.2deg, transparent 188.2deg, transparent 196.0deg, #fff 196.0deg 197.5deg, transparent 197.5deg, transparent 202.1deg, #fff 202.1deg 203.6deg, transparent 203.6deg, transparent 210.6deg, #fff 210.6deg 211.3deg, transparent 211.3deg, transparent 220.1deg, #fff 220.1deg 220.6deg, transparent 220.6deg, transparent 228.0deg, #fff 228.0deg 230.3deg, transparent 230.3deg, transparent 232.9deg, #fff 232.9deg 235.1deg, transparent 235.1deg, transparent 239.9deg, #fff 239.9deg 241.7deg, transparent 241.7deg, transparent 244.2deg, #fff 244.2deg 244.8deg, transparent 244.8deg, transparent 248.5deg, #fff 248.5deg 251.0deg, transparent 251.0deg, transparent 254.8deg, #fff 254.8deg 256.9deg, transparent 256.9deg, transparent 265.4deg, #fff 265.4deg 267.9deg, transparent 267.9deg, transparent 272.6deg, #fff 272.6deg 273.9deg, transparent 273.9deg, transparent 279.8deg, #fff 279.8deg 281.9deg, transparent 281.9deg, transparent 285.1deg, #fff 285.1deg 287.2deg, transparent 287.2deg, transparent 294.9deg, #fff 294.9deg 297.2deg, transparent 297.2deg, transparent 299.9deg, #fff 299.9deg 302.4deg, transparent 302.4deg, transparent 305.5deg, #fff 305.5deg 306.7deg, transparent 306.7deg, transparent 313.2deg, #fff 313.2deg 315.6deg, transparent 315.6deg, transparent 320.3deg, #fff 320.3deg 322.8deg, transparent 322.8deg, transparent 328.8deg, #fff 328.8deg 330.0deg, transparent 330.0deg, transparent 334.5deg, #fff 334.5deg 335.4deg, transparent 335.4deg, transparent 338.4deg, #fff 338.4deg 339.2deg, transparent 339.2deg, transparent 346.2deg, #fff 346.2deg 348.8deg, transparent 348.8deg, transparent 352.3deg, #fff 352.3deg 352.9deg, transparent 352.9deg, transparent 360deg); -webkit-mask: radial-gradient(circle at var(--x) var(--y), transparent 34vmin, #000 78vmin); mask: radial-gradient(circle at var(--x) var(--y), transparent 34vmin, #000 78vmin); animation: zacmienie-kreski .24s step-end forwards; }

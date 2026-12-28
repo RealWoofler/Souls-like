@@ -1,10 +1,10 @@
-import { poglos } from './fale.js?v=8f37c416';
+import { poglos } from './fale.js?v=a45a8ec4';
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=8f37c416';
-import { play } from './audio.js?v=8f37c416';
-import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=8f37c416';
-import { chips, scar, star } from './nadgryziony_tusz.js?v=8f37c416';
-import { perFrame } from './iskry.js?v=8f37c416';
+import { ARENA_R } from './world.js?v=a45a8ec4';
+import { play } from './audio.js?v=a45a8ec4';
+import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=a45a8ec4';
+import { chips, scar, star } from './nadgryziony_tusz.js?v=a45a8ec4';
+import { perFrame } from './iskry.js?v=a45a8ec4';
 
 const BLOOD = [3.6, .3, .2], HOT = [4.5, .7, .5], TOXIC = [3.6, .5, 3.4], TAU = Math.PI * 2;
 const RAGE = 10;
@@ -30,8 +30,8 @@ export const stolen = {
     const { world } = this.G, n = 2 + this.phase, WARN = 1.05; let a = Math.random() * Math.PI;
     this.mouthTo = .5; this.dusk = true; world.setDark(.6); play('silence');
     yield* this.wait(.35, (k, dt) => this.turn(3, dt));
-    const queue = []; let t = 0;
-    const tick = (dt) => { t += dt; this.turn(2, dt); for (const q of [...queue]) if (t >= q.at) { queue.splice(queue.indexOf(q), 1); this.slice(q); } };
+    const queue = [], tnie = []; let t = 0; this.gra('tnie', 9, { tnie, zegar: 0 });
+    const tick = (dt) => { t += dt; if (this.akt) this.akt.zegar = t; this.turn(2, dt); for (const q of [...queue]) if (t >= q.at) { queue.splice(queue.indexOf(q), 1); this.slice(q); } };
     const mark = (warn, big) => {
       const p = this.prey.pos, s = Math.sin(a), c = Math.cos(a), b = p.x * s + p.z * c, h = Math.sqrt(Math.max(1, b * b - p.x * p.x - p.z * p.z + ARENA_R ** 2));
       const from = new THREE.Vector3(p.x + s * (-b - h), 0, p.z + c * (-b - h)), w = big ? 3 : 2.5;
@@ -39,7 +39,7 @@ export const stolen = {
       const dir = new THREE.Vector3(s, 0, c), far = from.clone().addScaledVector(dir, 2 * h), eye = this.G.camera.position, flip = far.distanceTo(eye) > from.distanceTo(eye); if (flip) dir.negate();
       const end = flip ? far : from, away = Math.hypot(end.x - p.x, end.z - p.z); // ostrze czeka nad pasem po stronie dalszej od kamery, najwyżej 16 m od maga
       this.keep(blade(this.G.fx, end.clone().addScaledVector(dir, Math.max(0, away - 16)), dir, warn, big));
-      queue.push({ at: t + warn, from, s, c, len: 2 * h, w, big, flip });
+      queue.push({ at: t + warn, from, s, c, len: 2 * h, w, big, flip }); tnie.push({ at: t + warn, big, nr: tnie.length });
     };
     for (let i = 0; i < n; i++) {
       mark(WARN); a += pick([1, -1]) * (.8 + Math.random() * .7);
@@ -50,7 +50,7 @@ export const stolen = {
       a = Math.random() * Math.PI; mark(1.25, true); a += Math.PI / 2; mark(1.25, true);
     }
     while (queue.length) tick(yield);
-    this.mouthTo = 0; this.dusk = false; world.setDark(0); this.marks.length = 0;
+    this.mouthTo = 0; this.dusk = false; world.setDark(0); this.marks.length = 0; this.gra('gasnie', .5);
     yield* this.wait(.5);
   },
 
@@ -70,8 +70,8 @@ export const stolen = {
   *cast_chain() {
     const { fx } = this.G, net = this.net = { nodes: [], marks: [], fence: [] }, R = 9.5, N = 6, WARN = .95;
     this.mouthTo = .8;
-    for (let i = 0; i < 3; i++) { const { aim } = this.foresee(.75); this.addDrop(aim.x, aim.z, 2.7, { kind: 'bolt', dur: .8, dmg: 15 }); yield* this.wait(.36 * this.tempo, (k, dt) => this.turn(3, dt)); }
-    const c = this.foresee(.6).aim.clampLength(0, ARENA_R - R - 2), spin = Math.random() * TAU, CLOSE = 1.15; let prev = null; play('charge');
+    for (let i = 0; i < 3; i++) { this.gra('grom', .36 * this.tempo, { nr: i }); const { aim } = this.foresee(.75); this.addDrop(aim.x, aim.z, 2.7, { kind: 'bolt', dur: .8, dmg: 15 }); yield* this.wait(.36 * this.tempo, (k, dt) => this.turn(3, dt)); }
+    const c = this.foresee(.6).aim.clampLength(0, ARENA_R - R - 2), spin = Math.random() * TAU, CLOSE = 1.15; let prev = null; play('charge'); this.gra('klatka', CLOSE);
     for (let i = 0; i < N; i++) { const a = spin + i / N * TAU; prev = this.addDrop(c.x + Math.sin(a) * R, c.z + Math.cos(a) * R, 1.8, { kind: 'bolt', dur: CLOSE - .3 + i * .06, dmg: 15, prev }); net.nodes.push(prev); this.pillar(prev, net, CLOSE - .3 + i * .06); }
     net.nodes.forEach((p, i) => { const q = net.nodes[(i + 1) % N]; net.marks.push(this.tell(p, { w: 1.1, len: p.distanceTo(q), angle: Math.atan2(q.x - p.x, q.z - p.z), dur: CLOSE, color: [1.5, .25, 1.9] })); });
     yield* this.wait(CLOSE, (k, dt) => { this.turn(3, dt); this.approach(13, 6, dt); });
@@ -79,11 +79,11 @@ export const stolen = {
     for (let step = 0, T = 2 + this.phase; step < T; step++) {
       const P = this.prey.pos, aims = [this.foresee(WARN * .85).aim, P.clone(), this.foresee(WARN * .4).aim].slice(0, Math.max(2, this.phase)), free = [...net.nodes].sort(() => Math.random() - .5);
       const lines = aims.map((t) => { const i = Math.max(0, free.findIndex((n) => Math.hypot(n.x - t.x, n.z - t.z) > 4)), m = free.splice(i, 1)[0], d = t.clone().sub(m).setY(0); return [m, m.clone().addScaledVector(d.clone().normalize(), d.length() + 12)]; });
-      net.marks = lines.map(([m, q]) => this.tell(m, { w: 2.4, len: m.distanceTo(q), angle: Math.atan2(q.x - m.x, q.z - m.z), dur: WARN, color: [1.5, .25, 1.9] })); play('ready');
+      net.marks = lines.map(([m, q]) => this.tell(m, { w: 2.4, len: m.distanceTo(q), angle: Math.atan2(q.x - m.x, q.z - m.z), dur: WARN, color: [1.5, .25, 1.9] })); play('ready'); this.gra('razi', WARN + .22, { nr: step });
       yield* this.wait(WARN, (k, dt) => { this.turn(2, dt); this.approach(13, 4, dt); for (const [m] of lines) if (Math.random() < dt * 30) fx.burst({ x: m.x, y: 3.2, z: m.z }, { n: 2, color: [2.2, .9, .15], speed: 5, size: .4, life: .3 }); });
       this.discharge(lines); yield* this.wait(.22);
     }
-    this.mouthTo = 0; this.endNet();
+    this.mouthTo = 0; this.endNet(); this.gra('gasnie', .4);
     yield* this.wait(.4);
   },
   /** Płot między słupami p i q: rani przy dotknięciu, zryw przez niego przechodzi. */
@@ -103,7 +103,7 @@ export const stolen = {
   // ---------- Las włóczni: wbijają się, a potem wyrywają się z ziemi i polują na gracza; na koniec wracają do Malgora, zahaczając o niego po drodze
   *cast_spears() {
     const { fx, player, spells } = this.G, n = 4 + this.phase, list = [], PINK = [1.7, .2, .9];
-    this.mouthTo = 1; this.hoverTo = 6; play('roar');
+    this.mouthTo = 1; this.hoverTo = 6; play('roar'); this.gra('ryk', .35);
     const tmp = new THREE.Vector3(), ease = (l, y, d, dt, q = 10) => { l.m.position.y += (y - l.m.position.y) * Math.min(1, dt * q); aimSpear(l.m, d, dt, q); }; // wszystko poza lotem dochodzi do pozy płynnie
     const rest = (l, dt) => ease(l, 1.05, tmp.set(l.v.x * .55, -.85, l.v.z * .55), dt, 16); // wbita: ostrzem w posadzce
     const strike = (l, a, b) => { // czy włócznia przeszła przez kogoś między a i b
@@ -114,15 +114,15 @@ export const stolen = {
     for (let i = 0; i < n; i++) {
       const { aim } = this.foresee(.75), r = i % 2 ? 6 + Math.random() * 3 : 0, a = Math.random() * TAU;
       const p = this.addDrop(aim.x + Math.sin(a) * r, aim.z + Math.cos(a) * r, 2.2, { kind: 'lance', dur: .85, dmg: 12, ink: 14 }), drop = this.drops.at(-1);
-      const from = this.mouthPos(), l = { ...throwSpear(fx, from, p.clone().setY(1.05), .85), p, drop, t: -.85, v: p.clone().sub(from).setY(0).normalize() }; this.keep(l.e); this.keep(l.trail); list.push(l); play('spear');
+      const from = this.mouthPos(), l = { ...throwSpear(fx, from, p.clone().setY(1.05), .85), p, drop, t: -.85, v: p.clone().sub(from).setY(0).normalize() }; this.keep(l.e); this.keep(l.trail); list.push(l); play('spear'); this.gra('plucie', .26 * this.tempo, { nr: i });
       const air = l.fly; l.fly = (dt) => { l.t += dt; air(l.t + .85); };
       yield* this.wait(.26 * this.tempo, (k, dt) => { this.turn(4, dt); for (const q of list) if (q.t < 0) q.fly(dt); });
     }
-    yield* this.wait(.75, (k, dt) => { this.turn(3, dt); for (const q of list) if (q.t < 0) q.fly(dt); });
+    this.gra('czeka', .75); yield* this.wait(.75, (k, dt) => { this.turn(3, dt); for (const q of list) if (q.t < 0) q.fly(dt); });
 
     const WARN = .72, GAP = .24, v = new THREE.Vector3(); this.spreadTo = .6;
     for (let round = 0; round < (this.phase > 2 ? 2 : 1); round++) {
-      for (const h of this.hands) h.lift = 4.5; // wyrywa je gestem obu łap
+      this.gra('wyrywa', 9); for (const h of this.hands) h.lift = 4.5; // wyrywa je gestem obu łap
       play('charge'); for (const l of list) { l.drop?.scar?.quit(); l.scar?.quit(); chips(fx, l.p, { out: 5, up: 8, dur: .6 }); }
       list.sort(() => Math.random() - .5).forEach((l, i) => Object.assign(l, { t: -.45 - i * GAP, hit: false, soak: false, state: 0, y0: l.m.position.y }));
       while (list.some((l) => l.state < 2)) {
@@ -156,14 +156,14 @@ export const stolen = {
       l.path = Array.from({ length: 25 }, (_, j) => { const k = j / 24; return new THREE.Vector3().addScaledVector(l.p, (1 - k) ** 2).addScaledVector(c, 2 * k * (1 - k)).addScaledVector(home, k * k).clampLength(0, ARENA_R - 1.5); });
       this.marks.push(this.tell(new THREE.Vector3(), { w: 2, path: l.path, dur: BACK, hold: .42, color: PINK }));
     });
-    play('charge'); yield* this.wait(BACK, (k, dt) => { this.turn(3, dt); for (const l of list) ease(l, 1.2 + Math.sin(k * 60) * .06 * k, tmp.copy(l.path[2]).sub(l.path[0]), dt, 3 + k * 9); });
-    play('tear'); for (const l of list) { l.drop?.scar?.quit(); l.scar?.quit(); chips(fx, l.p, { out: 5, up: 7, dur: .6 }); this.keep(spearTrail(fx, l.path.map((q, j) => q.clone().setY(lift(j / 24))), .42, 18)); }
+    this.gra('wola', BACK); play('charge'); yield* this.wait(BACK, (k, dt) => { this.turn(3, dt); for (const l of list) ease(l, 1.2 + Math.sin(k * 60) * .06 * k, tmp.copy(l.path[2]).sub(l.path[0]), dt, 3 + k * 9); });
+    this.gra('zgarnia', .42); play('tear'); for (const l of list) { l.drop?.scar?.quit(); l.scar?.quit(); chips(fx, l.p, { out: 5, up: 7, dur: .6 }); this.keep(spearTrail(fx, l.path.map((q, j) => q.clone().setY(lift(j / 24))), .42, 18)); }
     yield* this.wait(.42, (k, dt) => {
       const q = k * 24, i = Math.min(23, Math.floor(q));
       for (const l of list) { const was = { x: l.m.position.x, z: l.m.position.z }; l.m.position.lerpVectors(l.path[i], l.path[i + 1], q - i).setY(lift(k)); aimSpear(l.m, tmp.copy(l.path[i + 1]).sub(l.path[i]).setY(lift((i + 1) / 24) - lift(i / 24))); strike(l, was, l.m.position); }
     });
     for (const l of list) l.e.quit();
-    this.recoil = 1; star(fx, this.center, 5.5, { arms: 11 }); chips(fx, this.center, { out: 13, up: 8 }); fx.shake(.4); play('spearin');
+    this.gra('lyka', .5); this.recoil = 1; star(fx, this.center, 5.5, { arms: 11 }); chips(fx, this.center, { out: 13, up: 8 }); fx.shake(.4); play('spearin');
     this.marks.length = 0; this.mouthTo = 0; this.hoverTo = 5.2; this.spreadTo = 0;
     yield* this.wait(.5);
   },
@@ -171,7 +171,7 @@ export const stolen = {
   // ---------- Sobowtór: cienie krążą wokół gracza i atakują razem z Malgorem. Strzał w cień wraca do strzelca, a złoto kapie tylko z prawdziwego
   *cast_shade() {
     const { fx, hud, world, player } = this.G, count = this.phase > 2 ? 3 : 2;
-    this.mouthTo = 0; this.dusk = true; world.setDark(.45); play('double');
+    this.mouthTo = 0; this.dusk = true; world.setDark(.45); play('double'); this.gra('zwija', .45);
     yield* this.wait(.45, (k, dt) => { this.turn(3, dt); fx.burst(this.center, { n: perFrame(8, dt), color: TOXIC, speed: 8, size: .7, life: .5, spread: 4 }); });
     this.trick = true; for (const h of this.hands) h.h.visible = false;
     for (let i = 0; i < count; i++) this.copies.push(this.makeCopy());
@@ -187,9 +187,9 @@ export const stolen = {
       for (const c of this.copies) this.dropCopy(c, true); this.copies.length = 0;
       hud.number(this.center, 'Przejrzany!', '#ffd24a', true); play('parry'); fx.shake(.5);
       this.unveil(); this.addPoise(45); if (this.stunned || this.last === 'stagger') return;
-      this.mouthTo = 1; this.hoverTo = 3.8; yield* this.wait(1.4);
+      this.mouthTo = 1; this.hoverTo = 3.8; this.gra('zdemaskowany', 1.4); yield* this.wait(1.4);
     } else { for (const c of this.copies) this.dropCopy(c, true); this.copies.length = 0; this.unveil(); fx.shake(.5); play('thud'); }
-    this.mouthTo = 0; this.hoverTo = 5.2;
+    this.mouthTo = 0; this.hoverTo = 5.2; this.gra('gasnie', .4);
     yield* this.wait(.4);
   },
   /** Gracz rozpoznał prawdziwego albo rozbił wszystkie cienie. */
@@ -302,7 +302,7 @@ export const stolen = {
   // ---------- Krwawy pakt: rozlana krew tnie arenę promieniami, a potem wpada w szał; bije szybciej, leczy się ciosami i zalewa krwią drogę przed graczem, ale sam dostaje mocniej
   *cast_pact() {
     const { fx, hud, scene } = this.G;
-    this.castCd = 20; this.mouthTo = 1; this.hoverTo = 6.5; play('pact');
+    this.castCd = 20; this.mouthTo = 1; this.hoverTo = 6.5; play('pact'); this.gra('rozrywa', .8);
     yield* this.wait(.8, (k, dt) => { // rozrywa sobie pierś
       this.turn(3, dt); const s = Math.sin(this.angle), c = Math.cos(this.angle);
       for (const h of this.hands) { const x = h.sx * (1 + k * 3.4); h.over = { x: this.pos.x + s * 3.6 + c * x, y: this.center.y - .6, z: this.pos.z + c * 3.6 - s * x, size: 1.1 }; }
@@ -316,12 +316,12 @@ export const stolen = {
     for (let round = 0; round < 2; round++) {
       const { aim } = this.foresee(WARN), from = this.pos.clone().setY(0), a0 = Math.atan2(aim.x - from.x, aim.z - from.z); // jeden promień zawsze tam, dokąd biegnie gracz
       const rays = Array.from({ length: N }, (_, i) => { const a = a0 + i / N * TAU, s = Math.sin(a), c = Math.cos(a), b = from.x * s + from.z * c; return { a, s, c, w: 2.5, from, len: -b + Math.sqrt(Math.max(1, b * b - from.lengthSq() + ARENA_R ** 2)) }; });
-      for (const r of rays) this.marks.push(this.tell(from, { w: r.w, len: r.len, angle: r.a, dur: WARN })); play('charge');
+      for (const r of rays) this.marks.push(this.tell(from, { w: r.w, len: r.len, angle: r.a, dur: WARN })); play('charge'); this.gra('krew', WARN, { nr: round });
       yield* this.wait(WARN, (k, dt) => { this.turn(2, dt); fx.burst(this.center, { n: perFrame(2, dt), color: BLOOD, speed: 7, size: .5, life: .5, gravity: 10 }); });
-      for (const r of rays) this.slice({ ...r, ray: true }); this.recoil = .8; fx.shake(.3); this.marks.length = 0;
+      for (const r of rays) this.slice({ ...r, ray: true }); this.gra('tryska', .12); this.recoil = .8; fx.shake(.3); this.marks.length = 0;
       yield* this.wait(.12);
     }
-    this.rage = RAGE; this.bleedT = .5; this.mouthTo = 0; this.hoverTo = 5.2;
+    this.rage = RAGE; this.bleedT = .5; this.mouthTo = 0; this.hoverTo = 5.2; this.gra('gasnie', .2);
     yield* this.wait(.2);
   },
   /** Krew tryska rzędem wzdłuż drogi, którą biegnie gracz: wystarczy skręcić albo zawrócić. */
@@ -339,7 +339,7 @@ export const stolen = {
     }
     for (const b of [...this.G.spells.bolts]) { // strzały w podróbkę
       const c = this.copies.find((q) => b.m.position.distanceTo(q.center) < 3.7); if (!c) continue;
-      const i = this.G.spells.bolts.indexOf(b); this.G.scene.remove(b.m); this.G.spells.bolts.splice(i, 1); this.repayShot(c);
+      const i = this.G.spells.bolts.indexOf(b); this.G.spells.ogien.trafienie(b); this.G.spells.bolts.splice(i, 1); this.repayShot(c);
     }
     const t = this.G.time;
     for (const c of this.copies) {
