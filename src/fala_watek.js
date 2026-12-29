@@ -1,4 +1,4 @@
-import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=87786119';
+import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=5c2f010f';
 
 // Adres Three.js przychodzi z gry, bo osobny wątek nie zna mapy importów z index.html.
 onmessage = async (e) => {

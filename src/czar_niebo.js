@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { V, PAL, rnd, clamp, piorun, zKostura, wypchniete, krater } from './czar_baza.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { rozbryzg, iskry, pekniecie } from './rysy.js?v=87786119';
+import { V, PAL, rnd, clamp, piorun, zKostura, wypchniete, krater } from './czar_baza.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { rozbryzg, iskry, pekniecie } from './rysy.js?v=5c2f010f';
 
 /**
  * Rozdarte niebo: ciężki piorun spada spoza kadru, trafia, pęka posadzka i zaraz nic po nim nie zostaje.

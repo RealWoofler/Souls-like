@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { copyInk } from './ciecie.js?v=87786119';
-import { FACE, ink, quad } from './nadgryziony_tusz.js?v=87786119';
+import { copyInk } from './ciecie.js?v=5c2f010f';
+import { FACE, ink, quad } from './nadgryziony_tusz.js?v=5c2f010f';
 
 /**
  * Przemiany Malgora: skradzione zaklęcie zmienia mu skórę, futro i oczy, a z ciała wyrastają dodatki (łuki, dym, kolce, krople...).

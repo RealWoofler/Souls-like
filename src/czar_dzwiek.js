@@ -1,4 +1,4 @@
-import { trwa, cisza, ucisz, hush } from './audio.js?v=87786119';
+import { trwa, cisza, ucisz, hush } from './audio.js?v=5c2f010f';
 
 /**
  * Długie dźwięki zaklęć maga. Co klatkę wynikają ze stanu zaklęć, więc cokolwiek je przerwie (super atak, koniec walki, zmiana bossa, kradzież), pętla sama gaśnie,

@@ -1,5 +1,5 @@
-import { setVolume, initAudio, play } from './audio.js?v=87786119';
-import { toggleMusic } from './music.js?v=87786119';
+import { setVolume, initAudio, play } from './audio.js?v=5c2f010f';
+import { toggleMusic } from './music.js?v=5c2f010f';
 
 const $ = (id) => document.getElementById(id), SAVE = 'ustawienia';
 /** nazwa: [najmniej, najwięcej, domyślnie], w procentach. 100% to gra bez żadnej zmiany. */

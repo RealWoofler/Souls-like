@@ -1,9 +1,9 @@
-import { SPELLS, SLOTS } from './spells.js?v=87786119';
-import { initAudio, play } from './audio.js?v=87786119';
-import { drobny, pilnuj, przygotuj } from './litery.js?v=87786119';
-import { KartkaWalka } from './kartka_walka.js?v=87786119';
-import { KartkaWynik } from './kartka_wynik.js?v=87786119';
-import { ZmianaAreny } from './kartka_arena.js?v=87786119';
+import { SPELLS, SLOTS } from './spells.js?v=5c2f010f';
+import { initAudio, play } from './audio.js?v=5c2f010f';
+import { drobny, pilnuj, przygotuj } from './litery.js?v=5c2f010f';
+import { KartkaWalka } from './kartka_walka.js?v=5c2f010f';
+import { KartkaWynik } from './kartka_wynik.js?v=5c2f010f';
+import { ZmianaAreny } from './kartka_arena.js?v=5c2f010f';
 
 /**
  * Wygląd „Jedna kartka”: menu z plakatem przybitym zębem, a spod niego wystają pozostali bossowie. Ekran walki jest w kartka_walka.js, wynik w kartka_wynik.js,
@@ -173,9 +173,8 @@ export function kartka(G, { picker, settings, BOSSES }) {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d) { e.preventDefault(); initAudio(); const l = Object.keys(BOSSES); wybierz(l[(l.indexOf(boss) + d + l.length) % l.length]); }
   });
 
-  // przełącznik w ustawieniach: działa od razu, bez odświeżania
-  $('opcje-ok').insertAdjacentHTML('beforebegin', '<label><span>Wygląd gry</span><button id="u-menu" type="button" style="justify-self:start;padding:3px 14px;border:1px solid var(--g2);border-radius:3px;background:none;color:var(--g3);font:inherit;cursor:pointer"></button></label>'); document.querySelectorAll('#ustawienia label > span').forEach((e) => drobny(e)); const prze = $('u-menu'), napis = () => { prze.textContent = on ? 'nowy, na papierze' : 'stary, złoty'; };
-  prze.onclick = (e) => { if (e.detail) prze.blur(); on = !on; try { localStorage.setItem(SAVE, on ? 'kartka' : 'stary'); } catch { /* bez zapisu też działa */ } napis(); body.classList.toggle('kt', on); if (on) walka.boss(); api.menu(); }; napis(); body.classList.toggle('kt', on);
+  // przełącznik starego wyglądu w ustawieniach: tylko lokalnie, działa od razu, bez odświeżania
+  document.querySelectorAll('#ustawienia label > span').forEach((e) => drobny(e)); body.classList.toggle('kt', on);
 
   const api = {
     /** Woła to stare menu za każdym razem, gdy się pokazuje. */

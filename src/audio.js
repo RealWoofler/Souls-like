@@ -1,4 +1,4 @@
-import { initMusic, stopMusic } from './music.js?v=87786119';
+import { initMusic, stopMusic } from './music.js?v=5c2f010f';
 
 // Efekty to nagrania z dzwieki/gra, złożone skryptem dzwieki/miksuj.py. Muzykę gra osobno music.js.
 let ctx = null, bus, swiat; // swiat: wszystko poza dźwiękami Cięcia Ciszy, które wtedy grają same
@@ -88,7 +88,7 @@ let id = 'malgor'; try { id = localStorage.getItem('boss') || id; } catch { /* b
 /** Mag i przyciski, potem wybrany boss (przy Królu także ostrze maga), na końcu reszta. */
 const rank = ({ name }) => MAGE.has(name) ? 0 : BOSS[id]?.has(name) || id === 'krol' && BLADE.has(name) ? 1 : 2;
 const jobs = [], lost = new Set();
-const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => new Promise((done) => jobs.push({ id: jobs.length, name, url: new URL(`./dzwieki/gra/${name}${i + 1}.ogg?v=87786119`, document.baseURI).href, done })))]));
+const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => new Promise((done) => jobs.push({ id: jobs.length, name, url: new URL(`./dzwieki/gra/${name}${i + 1}.ogg?v=5c2f010f`, document.baseURI).href, done })))]));
 const got = (k, data) => { if (data) jobs[k].done(data); else { lost.add(k); console.warn('Brak dźwięku', jobs[k].url); } }, tell = (list) => list.map(({ id, url }) => ({ id, url }));
 let ask; const here = () => { ask = pool(got, LINES, AGAIN); };
 try {

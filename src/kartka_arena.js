@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { play } from './audio.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
 
 /**
  * Zmiana areny w tle menu: ostatni obraz starej areny staje się odbitką na cały ekran, pod nią przestawia się scena, a potem odbitka drze się i spada

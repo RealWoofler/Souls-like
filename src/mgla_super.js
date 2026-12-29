@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=87786119';
-import { Ultimate } from './ultimate.js?v=87786119';
-import { perFrame } from './iskry.js?v=87786119';
-import { wstep, kadr, poWstepie, WYBUCH } from './wstep.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
+import { Ultimate } from './ultimate.js?v=5c2f010f';
+import { perFrame } from './iskry.js?v=5c2f010f';
+import { wstep, kadr, poWstepie, WYBUCH } from './wstep.js?v=5c2f010f';
 
 /**
  * Siedem Kaźni przeciw Bezcielesnemu: Zaćmienie. Mag porywa go wysoko przed tarczę księżyca i świat robi się teatrem cieni: obaj są czarni, a kolor ma tylko fioletowy ogień.

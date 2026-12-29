@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { malowana } from './podloga.js?v=87786119';
-import { toon } from './toon.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { lane } from './fx.js?v=87786119';
+import { malowana } from './podloga.js?v=5c2f010f';
+import { toon } from './toon.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { lane } from './fx.js?v=5c2f010f';
 
 /**
  * PLAC KAŹNI: arena Bezcielesnego. Siedem gilotyn przed wielkim księżycem, dookoła tłum bezgłowych posągów.

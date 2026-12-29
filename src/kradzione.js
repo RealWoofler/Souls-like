@@ -1,10 +1,10 @@
-import { poglos } from './fale.js?v=87786119';
+import { poglos } from './fale.js?v=5c2f010f';
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=87786119';
-import { chips, scar, star } from './nadgryziony_tusz.js?v=87786119';
-import { perFrame } from './iskry.js?v=87786119';
+import { ARENA_R } from './world.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=5c2f010f';
+import { chips, scar, star } from './nadgryziony_tusz.js?v=5c2f010f';
+import { perFrame } from './iskry.js?v=5c2f010f';
 
 const BLOOD = [3.6, .3, .2], HOT = [4.5, .7, .5], TOXIC = [3.6, .5, 3.4], TAU = Math.PI * 2;
 const RAGE = 10;

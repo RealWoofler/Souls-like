@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { Demon, gash } from './demon.js?v=87786119';
-import { Chains } from './chains.js?v=87786119';
-import { perFrame } from './iskry.js?v=87786119';
-import { wstep, kadr, poWstepie } from './wstep.js?v=87786119';
+import { shared } from './fx.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { Demon, gash } from './demon.js?v=5c2f010f';
+import { Chains } from './chains.js?v=5c2f010f';
+import { perFrame } from './iskry.js?v=5c2f010f';
+import { wstep, kadr, poWstepie } from './wstep.js?v=5c2f010f';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];

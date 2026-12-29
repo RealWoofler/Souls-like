@@ -1,8 +1,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadRuch } from './mag_ruch.js?v=87786119';
+import { loadRuch } from './mag_ruch.js?v=5c2f010f';
 
 /** Modele zbudowane w Blenderze (folder modele/, każdy ma swój skrypt .py). */
-const get = (name) => fetch(`modele/${name}.glb?v=87786119`).then((r) => { if (!r.ok) throw new Error(`modele/${name}.glb: ${r.status}`); return r.arrayBuffer(); });
+const get = (name) => fetch(`modele/${name}.glb?v=5c2f010f`).then((r) => { if (!r.ok) throw new Error(`modele/${name}.glb: ${r.status}`); return r.arrayBuffer(); });
 const fetchGlb = (name) => get(name).catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => get(name))); // chwilowy błąd sieci: jeszcze jedna próba
 const parse = async (bytes) => (await new GLTFLoader().parseAsync(await bytes, 'modele/')).scene;
 

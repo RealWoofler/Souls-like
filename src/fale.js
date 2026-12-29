@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=87786119';
+import { shared } from './fx.js?v=5c2f010f';
 
 /**
  * Fale uderzeniowe Dyrygenta, „Żywy tusz”: papier, czarny tusz i jeden czerwony brzeg.

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=87786119';
-import { lot } from './czar_dzwiek.js?v=87786119';
-import { more, PACT } from './nowe.js?v=87786119';
-import { eclipse } from './zacmienie.js?v=87786119';
-import { joins } from './polaczenia.js?v=87786119';
-import { Pociski } from './pociski.js?v=87786119';
-import { NIEBO } from './czar_niebo.js?v=87786119';
-import { SLONCE } from './czar_slonce.js?v=87786119';
-import { LACZONE } from './czar_laczone.js?v=87786119';
-export { suction } from './zacmienie.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
+import { lot } from './czar_dzwiek.js?v=5c2f010f';
+import { more, PACT } from './nowe.js?v=5c2f010f';
+import { eclipse } from './zacmienie.js?v=5c2f010f';
+import { joins } from './polaczenia.js?v=5c2f010f';
+import { Pociski } from './pociski.js?v=5c2f010f';
+import { NIEBO } from './czar_niebo.js?v=5c2f010f';
+import { SLONCE } from './czar_slonce.js?v=5c2f010f';
+import { LACZONE } from './czar_laczone.js?v=5c2f010f';
+export { suction } from './zacmienie.js?v=5c2f010f';
 
 
 const ICONS = {

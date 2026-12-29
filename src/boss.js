@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import { toon, seeThrough, VEIL } from './toon.js?v=87786119';
-import { ARENA_R } from './world.js?v=87786119';
-import { SPELLS, suction } from './spells.js?v=87786119';
-import { play, hush } from './audio.js?v=87786119';
-import { lane, shared } from './fx.js?v=87786119';
-import { poglos } from './fale.js?v=87786119';
-import { HALF, shockwave } from './fala_malgora.js?v=87786119';
-import { cutting } from './ciecie.js?v=87786119';
-import { stolen } from './kradzione.js?v=87786119';
-import { perFrame } from './iskry.js?v=87786119';
-import { Maw } from './pysk.js?v=87786119';
-import { RuchMalgora } from './malgor_ruch.js?v=87786119';
-import { Przemiana } from './przemiany.js?v=87786119';
-import { bolt, gulp, gush, hungryEnd, hungrySun, inkHit, post, rip, strand, sunBreak, sunFall, sunShard } from './nadgryzione.js?v=87786119';
-import { chips, seeMage, star } from './nadgryziony_tusz.js?v=87786119';
+import { toon, seeThrough, VEIL } from './toon.js?v=5c2f010f';
+import { ARENA_R } from './world.js?v=5c2f010f';
+import { SPELLS, suction } from './spells.js?v=5c2f010f';
+import { play, hush } from './audio.js?v=5c2f010f';
+import { lane, shared } from './fx.js?v=5c2f010f';
+import { poglos } from './fale.js?v=5c2f010f';
+import { HALF, shockwave } from './fala_malgora.js?v=5c2f010f';
+import { cutting } from './ciecie.js?v=5c2f010f';
+import { stolen } from './kradzione.js?v=5c2f010f';
+import { perFrame } from './iskry.js?v=5c2f010f';
+import { Maw } from './pysk.js?v=5c2f010f';
+import { RuchMalgora } from './malgor_ruch.js?v=5c2f010f';
+import { Przemiana } from './przemiany.js?v=5c2f010f';
+import { bolt, gulp, gush, hungryEnd, hungrySun, inkHit, post, rip, strand, sunBreak, sunFall, sunShard } from './nadgryzione.js?v=5c2f010f';
+import { chips, seeMage, star } from './nadgryziony_tusz.js?v=5c2f010f';
 
 const HOT = [4.5, .7, .5], ORANGE = [4.5, 1.8, .4], TOXIC = [3.6, .5, 3.4];
 const GOLDEN = [2.4, 1.5, .15]; // złoty znacznik = po uderzeniu ruszy jeszcze fala

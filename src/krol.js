@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=87786119';
-import { ARENA_R } from './world.js?v=87786119';
-import { Boss } from './boss.js?v=87786119';
+import { toon } from './toon.js?v=5c2f010f';
+import { ARENA_R } from './world.js?v=5c2f010f';
+import { Boss } from './boss.js?v=5c2f010f';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { play } from './audio.js?v=87786119';
-import { bladeTrail } from './smuga.js?v=87786119';
-import { shared } from './fx.js?v=87786119';
-import { Ruch } from './krol_ruch.js?v=87786119';
-import { islands } from './krol_cialo.js?v=87786119';
-import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=87786119';
-import { Pletwa } from './krol_pletwa.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
+import { bladeTrail } from './smuga.js?v=5c2f010f';
+import { shared } from './fx.js?v=5c2f010f';
+import { Ruch } from './krol_ruch.js?v=5c2f010f';
+import { islands } from './krol_cialo.js?v=5c2f010f';
+import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=5c2f010f';
+import { Pletwa } from './krol_pletwa.js?v=5c2f010f';
 
 /**
  * Trzeci boss: Zatopiony Król. Dwie postacie na jednym szkielecie (modele/krol.py):
@@ -2232,7 +2232,7 @@ function waterWall(len) {
 export function* bryly(models) {
   yield new Promise((ok) => { // bez wątku fale zbuduje zwykła droga niżej
     let w; const koniec = (e) => { clearTimeout(late); w?.terminate(); for (const [k, nazwa] of [['odplyw', 'fala-odplywu'], ['sciana', 'sciana-wody']]) if (e?.data) shared(nazwa, () => { const g = new THREE.BufferGeometry(), d = e.data[k]; for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, new THREE.BufferAttribute(d[a], a === 'uv' ? 2 : 3)); for (const q of d.groups) g.addGroup(q.start, q.count, q.materialIndex); return k === 'sciana' ? g.translate(.5, 0, 0) : g; }); ok(); };
-    const late = setTimeout(koniec, 8000); try { w = new Worker(new URL('./fala_watek.js?v=87786119', import.meta.url), { type: 'module' }); w.onmessage = koniec; w.onerror = (e) => { e.preventDefault?.(); koniec(); }; w.postMessage(import.meta.resolve('three')); } catch { koniec(); }
+    const late = setTimeout(koniec, 8000); try { w = new Worker(new URL('./fala_watek.js?v=5c2f010f', import.meta.url), { type: 'module' }); w.onmessage = koniec; w.onerror = (e) => { e.preventDefault?.(); koniec(); }; w.postMessage(import.meta.resolve('three')); } catch { koniec(); }
   });
   waterWall(1); yield; tide(); yield;
   let n = 0; for (const o of models.krol.children) if (o.isMesh) { islands(o.geometry); if ((n += o.geometry.attributes.position.count) > 6000) { n = 0; yield; } }

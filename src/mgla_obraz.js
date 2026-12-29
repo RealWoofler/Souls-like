@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=87786119';
+import { ARENA_R } from './world.js?v=5c2f010f';
 
 /**
  * Obraz bossa z mgły: czarna sylwetka z żywym, świecącym konturem.

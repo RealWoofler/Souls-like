@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ink } from './nadgryziony_tusz.js?v=87786119';
+import { ink } from './nadgryziony_tusz.js?v=5c2f010f';
 
 /** Finał tnie Malgora płaszczyzną, więc pysk też musi się dać przeciąć. userData.near: ma już własną siatkę blisko kamery. */
 function cuttable(m) {

@@ -34,6 +34,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 class Server(http.server.ThreadingHTTPServer):
     # Windows pozwala dwom programom zajac ten sam port, jesli poprosza o SO_REUSEADDR (domyslne w Pythonie)
     allow_reuse_address = os.name != "nt"
+    request_queue_size = 256  # gra pobiera ponad 150 plikow naraz, a domyslne 5 potrafi odrzucic polaczenia
 
     def server_bind(self):
         if os.name == "nt":

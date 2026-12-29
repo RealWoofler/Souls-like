@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Boss } from './boss.js?v=87786119';
-import { ARENA_R } from './world.js?v=87786119';
-import { VEIL } from './toon.js?v=87786119';
-import { play, trwa, ucisz } from './audio.js?v=87786119';
-import { Mgla, czern } from './mgla_obraz.js?v=87786119';
-import { Plac } from './plac.js?v=87786119';
+import { Boss } from './boss.js?v=5c2f010f';
+import { ARENA_R } from './world.js?v=5c2f010f';
+import { VEIL } from './toon.js?v=5c2f010f';
+import { play, trwa, ucisz } from './audio.js?v=5c2f010f';
+import { Mgla, czern } from './mgla_obraz.js?v=5c2f010f';
+import { Plac } from './plac.js?v=5c2f010f';
 
 /**
  * Bezcielesny, czwarty boss: czarna sylwetka z żywym konturem. Rozpływa się po całej podłodze,

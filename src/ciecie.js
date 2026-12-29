@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=87786119';
-import { toon } from './toon.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
+import { toon } from './toon.js?v=5c2f010f';
 
 const HOT = [4.5, .7, .5], HORNS = ['hornL', 'hornR', 'ramL', 'ramR', 'midL', 'midR'];
 

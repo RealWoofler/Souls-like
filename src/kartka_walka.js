@@ -1,7 +1,7 @@
-import { PARRY_CD } from './player.js?v=87786119';
-import { TECH } from './wrecz.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { drobny, odbij } from './litery.js?v=87786119';
+import { PARRY_CD } from './player.js?v=5c2f010f';
+import { TECH } from './wrecz.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { drobny, odbij } from './litery.js?v=5c2f010f';
 
 /**
  * Ekran walki na podartym papierze. Dane czyta z gry, niczego w niej nie zmienia; stary ekran (hud.js) liczy dalej pod spodem,

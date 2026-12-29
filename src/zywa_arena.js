@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=87786119';
+import { toon } from './toon.js?v=5c2f010f';
 
 const TAU = Math.PI * 2, { clamp, smoothstep } = THREE.MathUtils;
 const GLOW = [null, [0, 0, 0], [1.5, .35, 2.6], [2.6, .5, .12]]; // barwa ognia otchłani w kolejnych fazach

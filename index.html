@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Siedem Kaźni</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=87786119">
-  <link rel="stylesheet" href="src/kartka.css?v=87786119">
+  <link rel="stylesheet" href="style.css?v=5c2f010f">
+  <link rel="stylesheet" href="src/kartka.css?v=5c2f010f">
   <script type="importmap">
   {
     "imports": {
@@ -18,8 +18,8 @@
 </head>
 <body>
   <script>
-    // Wygląd gry: domyślnie nowy, na papierze; stary włącza przełącznik w ustawieniach albo ?wyglad=stary
-    { let w = new URLSearchParams(location.search).get('wyglad'); try { w ??= localStorage.getItem('wyglad'); } catch { /* bez zapisu też działa */ }
+    // Wygląd gry: na GitHubie zawsze nowy, na papierze. Lokalnie stary włącza przełącznik w ustawieniach albo ?wyglad=stary
+    { let w;
       document.body.classList.add(...(w === 'stary' ? ['kt-stary'] : ['kt', 'kt-czeka'])); }
   </script>
   <canvas id="game"></canvas>
@@ -124,6 +124,6 @@
     window.addEventListener('error', failed, true);
     window.addEventListener('unhandledrejection', failed);
   </script>
-  <script type="module" src="src/main.js?v=87786119"></script>
+  <script type="module" src="src/main.js?v=5c2f010f"></script>
 </body>
 </html>

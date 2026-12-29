@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { V, TAU, PAL, ZAR, WZORY, ink, rnd, num, clamp, zKostura, wypchniete, gruz } from './czar_baza.js?v=87786119';
-import { jezyki, rozbryzg, iskry, pekniecie, dym, grot } from './rysy.js?v=87786119';
+import { V, TAU, PAL, ZAR, WZORY, ink, rnd, num, clamp, zKostura, wypchniete, gruz } from './czar_baza.js?v=5c2f010f';
+import { jezyki, rozbryzg, iskry, pekniecie, dym, grot } from './rysy.js?v=5c2f010f';
 
 /**
  * Sobowtór: zwęglony posąg maga, a w środku ten sam ogień, który bucha mu z karku.

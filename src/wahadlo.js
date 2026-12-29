@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=87786119';
+import { toon } from './toon.js?v=5c2f010f';
 
 const UP = new THREE.Vector3(0, 1, 0), HOOK = new THREE.Vector3(0, 62, 0), D = new THREE.Vector3();
 

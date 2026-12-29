@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=87786119';
-import { toon } from './toon.js?v=87786119';
-import { ARENA_R } from './world.js?v=87786119';
-import { play } from './audio.js?v=87786119';
-import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=87786119';
-import { raiseWard } from './odbicie.js?v=87786119';
-import { openRift } from './rift.js?v=87786119';
-import { Sciety, flames } from './sciety.js?v=87786119';
-import { Fabric } from './tkanina.js?v=87786119';
-import { Ruch } from './mag_ruch.js?v=87786119';
-import { perFrame } from './iskry.js?v=87786119';
+import { shared } from './fx.js?v=5c2f010f';
+import { toon } from './toon.js?v=5c2f010f';
+import { ARENA_R } from './world.js?v=5c2f010f';
+import { play } from './audio.js?v=5c2f010f';
+import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=5c2f010f';
+import { raiseWard } from './odbicie.js?v=5c2f010f';
+import { openRift } from './rift.js?v=5c2f010f';
+import { Sciety, flames } from './sciety.js?v=5c2f010f';
+import { Fabric } from './tkanina.js?v=5c2f010f';
+import { Ruch } from './mag_ruch.js?v=5c2f010f';
+import { perFrame } from './iskry.js?v=5c2f010f';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;

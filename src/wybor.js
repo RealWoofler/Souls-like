@@ -1,4 +1,4 @@
-import { SPELLS, SLOTS } from './spells.js?v=87786119';
+import { SPELLS, SLOTS } from './spells.js?v=5c2f010f';
 
 const SAVE = 'zaklecia', all = [];
 const valid = (ids) => Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every((id) => SPELLS.some((s) => s.id === id));

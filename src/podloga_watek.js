@@ -1,10 +1,10 @@
-import { paintFloor } from './malowanie.js?v=87786119';
-import { deski, sala } from './malowanie_sal.js?v=87786119';
+import { paintFloor } from './malowanie.js?v=5c2f010f';
+import { deski, sala } from './malowanie_sal.js?v=5c2f010f';
 
 // Podłogi aren malowane poza głównym wątkiem (którą, mówi nazwa wątku): obrazki wracają już odwrócone, tak jak Three.js odwraca zwykłe płótno.
 const RYSUNKI = { malgor: paintFloor, deski, sala, zlota: (c) => sala(c, true) };
 try {
-  if (self.name === 'plac') RYSUNKI.plac = (await import('./malowanie_plac.js?v=87786119')).plac;
+  if (self.name === 'plac') RYSUNKI.plac = (await import('./malowanie_plac.js?v=5c2f010f')).plac;
   const cv = RYSUNKI[self.name]((S) => new OffscreenCanvas(S, S));
   if (self.name === 'malgor') { const images = await Promise.all(cv.map((c) => createImageBitmap(c, { imageOrientation: 'flipY', colorSpaceConversion: 'none' }))); postMessage(images, images); } else {
     // gołe piksele od dołu do góry: karta przyjmuje je kilka razy szybciej niż gotowy obrazek, a te podłogi idą na nią w czasie, gdy menu już działa

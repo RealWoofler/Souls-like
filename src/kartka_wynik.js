@@ -1,5 +1,5 @@
-import { play } from './audio.js?v=87786119';
-import { drobny, odbij } from './litery.js?v=87786119';
+import { play } from './audio.js?v=5c2f010f';
+import { drobny, odbij } from './litery.js?v=5c2f010f';
 
 /**
  * Koniec walki na kartce. Wygrana: ocena uderza jak stempel w portret bossa, a jego imię jest skreślone. Porażka: plakat wisi dalej cały,
