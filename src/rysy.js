@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=9235cfbd';
-import { GL as SZUM, JEZYK, NAKLADA, MAG, noise } from './plomien.js?v=9235cfbd';
+import { shared } from './fx.js?v=87786119';
+import { GL as SZUM, JEZYK, NAKLADA, MAG, noise } from './plomien.js?v=87786119';
 
 /**
  * Ogień maga jako broń: ten sam, który bucha mu z karku (plomien.js), do użycia przez każdy jego ruch (choreografia combo jest w popis.js).

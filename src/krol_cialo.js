@@ -30,7 +30,9 @@ const SZTYWNO = {
 };
 
 /** Kawałki siatki, które się ze sobą nie stykają: dla każdego środek, wymiary i kilka punktów. */
-export function islands(geo) {
+const wyspy = new WeakMap(); // liczone raz na siatkę: ta sama służy lewej i prawej stronie
+export function islands(geo) { let o = wyspy.get(geo); if (!o) wyspy.set(geo, o = policzWyspy(geo)); return o; }
+function policzWyspy(geo) {
   const p = geo.attributes.position, n = p.count, up = Array.from({ length: n }, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, seen = new Map(), v = V(), out = new Map(), of = [];
   for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else up[find(i)] = find(j); }
   const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const a = find(ix[i]); up[find(ix[i + 1])] = a; up[find(ix[i + 2])] = a; }

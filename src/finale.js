@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { gash } from './demon.js?v=9235cfbd';
-import { toon } from './toon.js?v=9235cfbd';
-import { openRift } from './rift.js?v=9235cfbd';
-import { perFrame } from './iskry.js?v=9235cfbd';
-import { Return, BEGIN, END } from './oddaje.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { gash } from './demon.js?v=87786119';
+import { toon } from './toon.js?v=87786119';
+import { openRift } from './rift.js?v=87786119';
+import { perFrame } from './iskry.js?v=87786119';
+import { Return, BEGIN, END } from './oddaje.js?v=87786119';
 
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep } = THREE.MathUtils, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

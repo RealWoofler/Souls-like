@@ -1,0 +1,10 @@
+/** Rysunek posadzki „Placu kaźni”. Bez Three.js, żeby malował się w osobnym wątku (podloga_watek.js). */
+const TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k, rand = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+export function plac(canvas) {
+  const S = 2048, c = S / 2, cv = canvas(S), g = cv.getContext('2d'); const R = rand(77); const xy = (a, r) => [c + Math.sin(a) * r * c, c + Math.cos(a) * r * c], lin = (pts, w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); }; g.lineCap = 'round'; g.fillStyle = '#6c7078'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 8; i++) { const r0 = i / 8 * .955, r1 = (i + 1) / 8 * .955, m = i ? 7 + i * 6 : 1; for (let j = 0; j < m; j++) { const a = (j + (i % 2) * .5) / m * TAU, b = a + TAU / m; g.beginPath(); g.arc(c, c, r1 * c, Math.PI / 2 - b, Math.PI / 2 - a); g.arc(c, c, r0 * c, Math.PI / 2 - a, Math.PI / 2 - b, true); g.closePath(); g.fillStyle = `hsl(${215 + R() * 10},${5 + R() * 5}%,${34 + R() * 13}%)`; g.fill(); g.lineWidth = 7; g.strokeStyle = '#111216'; g.stroke(); lin(Array.from({ length: 9 }, (_, k) => xy(lerp(a, b, .08 + .84 * k / 8), r1 - .008)), 3, 'rgba(255,255,255,.13)'); } }
+  g.globalAlpha = .35; for (let i = 0; i < 200; i++) { let [x, y] = xy(R() * TAU, Math.sqrt(R()) * .92); const p = [[x, y]]; let b = R() * TAU; for (let k = 0; k < 6; k++) { b += (R() - .5) * 1.2; x += Math.cos(b) * 26; y += Math.sin(b) * 26; p.push([x, y]); } lin(p, 1 + R() * 3, '#0a0b0e'); } g.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) { const a = Math.PI + i / 7 * TAU; lin([xy(a, .19), xy(a, .97)], 40, '#0d0e12'); lin([xy(a + .014, .2), xy(a + .011, .96)], 4, '#a9afb6'); lin([xy(a - .014, .2), xy(a - .011, .96)], 4, '#5c6068'); }
+  for (const [r, w, s] of [[.17, 34, '#0d0e12'], [.192, 5, '#a9afb6'], [.60, 16, '#17181d'], [.972, 34, '#6c7078']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.arc(c, c, c * r, 0, TAU); g.stroke(); }
+  const e = canvas(4); e.getContext('2d').fillRect(0, 0, 4, 4); return [cv, e];
+}

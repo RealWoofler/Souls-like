@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { V, UP, TAU, PAL, ZAR, WZORY, FIOLET, PRO, OUT, ink, free, attrs, rnd, num, clamp, lerp, zKostura, wypchniete, gruz } from './czar_baza.js?v=9235cfbd';
-import { jezyki, rozbryzg, iskry, pekniecie } from './rysy.js?v=9235cfbd';
+import { V, UP, TAU, PAL, ZAR, WZORY, FIOLET, PRO, OUT, ink, free, attrs, rnd, num, clamp, lerp, zKostura, wypchniete, gruz } from './czar_baza.js?v=87786119';
+import { jezyki, rozbryzg, iskry, pekniecie } from './rysy.js?v=87786119';
 
 /**
  * Włócznie z kości: kolczasty kręgosłup nanizany na sznur żaru, na końcu żebro jak ostrze. W locie się wije, po wbiciu sztywnieje.

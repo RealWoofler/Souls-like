@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play, quake } from './audio.js?v=9235cfbd';
-import { Finale, along } from './finale.js?v=9235cfbd';
-import { Cord, Fray, RED, Ropes, hemp } from './liny.js?v=9235cfbd';
-import { DOWNBEATS, TICKS } from './music.js?v=9235cfbd';
+import { play, quake } from './audio.js?v=87786119';
+import { Finale, along } from './finale.js?v=87786119';
+import { Cord, Fray, RED, Ropes, hemp } from './liny.js?v=87786119';
+import { DOWNBEATS, TICKS } from './music.js?v=87786119';
 
 const Q = new THREE.Quaternion();
 const $ = (id) => document.getElementById(id), { clamp, lerp, smoothstep } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

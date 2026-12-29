@@ -5,10 +5,10 @@
  * Ruch spoza tej listy rysuje stary układ na tej samej skórze, a przejście między nimi trwa ułamek sekundy.
  */
 import * as THREE from 'three';
-import { Cialo } from './krol_cialo.js?v=9235cfbd';
-import { Z, ROZSTAW_Z, Topielec } from './krol_topielec.js?v=9235cfbd';
-import { KL, ROZSTAW_T, Klatka } from './krol_klatka.js?v=9235cfbd';
-import { Sceny } from './krol_sceny.js?v=9235cfbd';
+import { Cialo } from './krol_cialo.js?v=87786119';
+import { Z, ROZSTAW_Z, Topielec } from './krol_topielec.js?v=87786119';
+import { KL, ROZSTAW_T, Klatka } from './krol_klatka.js?v=87786119';
+import { Sceny } from './krol_sceny.js?v=87786119';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), arr = (v) => [v.x, v.y, v.z];
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const euler = ([yaw, pitch, roll]) => Q().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
@@ -19,8 +19,8 @@ const euler = ([yaw, pitch, roll]) => Q().setFromEuler(new THREE.Euler(pitch, ya
  */
 const ER = [-.8, -.5, -.4], EL = [.8, -.5, -.4];
 export const P = {
-  // stanie: glewia jak laska władzy, drzewcem o posadzkę, wolna pięść na biodrze
-  stoi: { p: [-.35, 8.92, 0], h: [.10, 0, .03], c: [-.12, -.12, -.02], g: [0, -.06, 0], w: [-5.0, 10.4, 1.7], b: [-.05, 1, .02], m: [-3, -4.9, 0], hl: [2.6, 9.6, .7], el: [1, 0, -.5] },
+  // stanie: glewia jak laska władzy, drzewcem o posadzkę, wolna pięść nisko przy boku, żeby było widać płetwę
+  stoi: { p: [-.25, 9.0, 0], h: [.10, 0, .02], c: [-.10, -.14, -.01], g: [0, -.02, 0], w: [-5.4, 10.4, 1.9], b: [-.05, 1, .02], m: [-3, -4.9, 0], hl: [4.7, 8.6, 1.3], er: [-1, -.2, .15], el: [1, -.2, .05] }, /* łokcie przed płetwą */
   // krok: glewia nisko przy prawym boku, ostrze szeroko w bok i do przodu
   idzie: { p: [0, 8.6, .2], h: [0, .04, 0], c: [-.10, .04, 0], g: [0, -.08, 0], w: [-5.0, 8.4, 1.0], b: [-.84, .36, .40], m: [-2.6, 1.0, 0], hl: [4.6, 7.6, 1.0] },
   garda: { p: [-.1, 7.2, -.3], h: [-.35, 0, 0], c: [-.55, -.08, .03], g: [0, -.02, 0], w: [-3.7, 8.6, 2.4], b: [-.50, .42, .76], m: [-2.7, 0, 1], hl: [2, 9, 2], el: [.9, -.3, -.4] },
@@ -113,7 +113,7 @@ export const P = {
 };
 const P2 = P;
 /** Rozstaw stóp [x, z, obrót] w staniu, gardzie, przyczajeniu (tylna, przednia) i po wypadzie. */
-const ROZSTAW = { czeka: [[-1.0, -.1, -.35], [1.5, .8, .40]], garda: [[-3.0, -1.7, -.8], [2.2, 1.9, .15]] };
+const ROZSTAW = { czeka: [[-1.2, -.1, -.35], [1.7, .8, .40]], garda: [[-3.0, -1.7, -.8], [2.2, 1.9, .15]] };
 const KAN = ['p', 'h', 'c', 'g', 'w', 'b', 'm', 'hl', 'er', 'el'];
 /** O ile sekund część ciała spóźnia się za biodrami. */
 const LATE = { p: 0, h: 0, c: .025, g: .01, w: .05, b: .07, m: .05, hl: .05, er: .03, el: .03 };

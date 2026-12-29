@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=9235cfbd';
-import { play } from './audio.js?v=9235cfbd';
+import { shared } from './fx.js?v=87786119';
+import { play } from './audio.js?v=87786119';
 
 /**
  * Odbicie maga: tarcza z run wyrasta przed nim w chwili wciśnięcia, a udane odbicie rozbija ją w odłamki,

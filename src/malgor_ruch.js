@@ -5,10 +5,10 @@
  * Fale, Szarża, ogłuszenie, zmiana fazy, zmyłki i unik są w malgor_masa.js. Stary układ rysuje już tylko korowód Sobowtóra, super atak maga, zakończenie i porażkę; waga w przechodzi do niego w ułamku sekundy. Nic tu nie używa Math.random, bo przesunęłoby losowania walki.
  */
 import * as THREE from 'three';
-import { pyskLapa, pyskLeb } from './malgor_pysk.js?v=9235cfbd';
-import { MASA } from './malgor_masa.js?v=9235cfbd';
-import { Cialo, Spring, Spring3, hamuj } from './malgor_cialo.js?v=9235cfbd';
-import { shared } from './fx.js?v=9235cfbd';
+import { pyskLapa, pyskLeb } from './malgor_pysk.js?v=87786119';
+import { MASA } from './malgor_masa.js?v=87786119';
+import { Cialo, Spring, Spring3, hamuj } from './malgor_cialo.js?v=87786119';
+import { shared } from './fx.js?v=87786119';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a);
 const sm = (x, a = 0, b = 1) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), bell = (t, a, b, c) => sm(t, a, b) * (1 - sm(t, b, c));
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };

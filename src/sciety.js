@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=9235cfbd';
-import { cloth, stroke, folds, damask, painted, ROUND } from './stroj.js?v=9235cfbd';
-import { Ogien, CALM, GOLD, flames } from './ogien.js?v=9235cfbd';
-import { Aura, MAG, ZAR_W, ZAR_C } from './plomien.js?v=9235cfbd';
+import { toon } from './toon.js?v=87786119';
+import { cloth, stroke, folds, damask, painted, ROUND } from './stroj.js?v=87786119';
+import { Ogien, CALM, GOLD, flames } from './ogien.js?v=87786119';
+import { Aura, MAG, ZAR_W, ZAR_C } from './plomien.js?v=87786119';
 
 /**
  * Wygląd maga „Ścięty” (model: modele/mag.py). Z pustego karku bucha ogień (ogien.js), a w dłoni jest smukły kostur „Grot” z kamieniem w kolorze zaklęcia.
@@ -112,7 +112,7 @@ export class Sciety {
   update(dt, t) {
     const { P, M, fire } = this, G = P.G, { spells, ult, boss } = G, hp = P.hp / P.maxHp, charge = ult?.active ? 100 : ult?.charge ?? 0, stars = Math.floor(charge / 100 * 7 + .001), wind = spells?.charging ? Math.min(1, spells.charge / .5) : 0;
     const far = boss?.pos ? Math.hypot(boss.pos.x - P.pos.x, boss.pos.z - P.pos.z) : 0, aiming = wind > 0 || spells?.pactT > 0;
-    fire.update(dt, { hp: lerp(P.shownHp ?? hp, 1, P.gold), stars: P.gold > .5 ? 7 : stars, cast: Math.max(P.castT > 0 || P.thrust > 0 ? 1 : 0, wind * .5), gold: P.gold, dim: Math.max(P.fireDim ?? 0, aiming && !ult?.active && !P.act ? smoothstep(far, 11, 20) : 0), hurt: P.hurtT, lean: P.act?.look ?? null });
+    fire.update(dt, { hp: lerp(P.shownHp ?? hp, 1, P.gold), stars: P.gold > .5 ? 7 : stars, cast: Math.max(P.castT > 0 || P.thrust > 0 ? 1 : 0, wind * .5), gold: P.gold, dim: Math.max(P.fireDim ?? 0, aiming && !ult?.active && !P.act ? smoothstep(far, 11, 20) : 0), hurt: P.hurtT, lean: P.act?.look ?? null, zar: P.zar });
     this.burning(dt);
     const c = fire.u.uCol.value, set = (m, k, a = 0) => m.color.setRGB(c.x * k + a, c.y * k + a, c.z * k + a); set(M.oczy, 1.6 + fire.cast * 1.4); set(M.slad, .8 + fire.cast * .5, .2); P.crystal.scale.setScalar(1 + fire.cast * .22); M.brzeg.emissive.setRGB(.34 + c.x * .22, .33 + c.y * .22, .36 + c.z * .22); /* brzeg liści widać nawet w ciemnej sali */ RIM.value.setRGB(c.x * .16, c.y * .16, c.z * .16);
     { const k = (P.bladeFire ?? 0) * .35; for (const n of ['ostrze', 'lustro']) { M[n].color.set(C[n]).lerp(EMBER, k * .92); M[n].emissive.set(LIFT[n]); M[n].emissive.r += c.x * .16 * k; M[n].emissive.g += c.y * .10 * k; M[n].emissive.b += c.z * .26 * k; } } // płonące ostrze: ciemny środek, a świeci brzeg

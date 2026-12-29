@@ -6,7 +6,7 @@
  * metronom, powidoki, widma i cień działają bez zmian.
  */
 import * as THREE from 'three';
-import { avoid } from './dyrygent_ruch.js?v=9235cfbd';
+import { avoid } from './dyrygent_ruch.js?v=87786119';
 const { clamp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4();
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const DOWN = V(0, -1, 0), FRONT = V(0, 0, 1), ONE = V(1, 1, 1);
@@ -37,7 +37,9 @@ const WEIGHT = {
 const ORIGIN = (key, x) => ({ torso: V(), uarm: V(x * 1.9, 4.75, .05), farm: V(x * 1.9, 1.75, .05), thigh: V(x * .5, -.1, 0), shin: V(x * .5, -4.3, 0), foot: V(x * .5, -8.6, 0) })[key];
 
 /** Kawałki siatki, które się ze sobą nie stykają (guziki, sznury, klamry): małe zostają sztywne, żeby się nie rozciągały. */
-function islands(geo) {
+const wyspy = new WeakMap(); // liczone raz na siatkę
+export function islands(geo) { let o = wyspy.get(geo); if (!o) wyspy.set(geo, o = policzWyspy(geo)); return o; }
+function policzWyspy(geo) {
   const p = geo.attributes.position, n = p.count, up = Array.from({ length: n }, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, seen = new Map();
   for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else up[find(i)] = find(j); }
   const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const a = find(ix[i]); up[find(ix[i + 1])] = a; up[find(ix[i + 2])] = a; }

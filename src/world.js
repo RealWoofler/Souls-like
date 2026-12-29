@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { malgorFloor } from './podloga.js?v=9235cfbd';
-import { Surroundings } from './otoczenie.js?v=9235cfbd';
-import { Teatr, deski } from './teatr.js?v=9235cfbd';
-import { Sala, salaTextures } from './sala.js?v=9235cfbd';
-import { Tafla } from './tafla.js?v=9235cfbd';
+import { malgorFloor } from './podloga.js?v=87786119';
+import { Surroundings } from './otoczenie.js?v=87786119';
+import { Teatr, deski } from './teatr.js?v=87786119';
+import { Sala, salaTextures } from './sala.js?v=87786119';
+import { Tafla } from './tafla.js?v=87786119';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -75,6 +75,7 @@ const LensShader = {
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('shadery'); // opis błędów shaderów kosztował przy zmianie areny nawet 0,3 s; przy pisaniu shaderów włącza go adres z ?shadery
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -143,7 +144,7 @@ export function createWorld(canvas) {
 
   const FOG = .0085, POWER = [2.6, 1.5], power = [...POWER]; let aim = null, pace = 0; // aim: motyw, do którego światło płynnie dochodzi
   const shine = (T, k) => { const c = (a, b) => a.lerp(tint.set(b), k); c(calmLight, T.light[0]); c(rageLight, T.light[1]); c(calmFog, T.fog[0]); c(rageFog, T.fog[1]); c(hemi.color, T.hemi[0]); c(hemi.groundColor, T.hemi[1]); scene.fog.density += ((T.dens ?? FOG) - scene.fog.density) * k; (T.power ?? POWER).forEach((p, i) => { power[i] += (p - power[i]) * k; }); }, tint = new THREE.Color();
-  let teatr = null, stage = null, sala = null, tafla = null, floorS = null, theme = 'otchlan'; let around = null; // posągi, wieże i ruiny poza areną
+  let teatr = null, stage = null, sala = null, tafla = null, floorS = null, theme = 'otchlan'; let own = null; let around = null; // own: arena z własnego pliku (addTheme); posągi, wieże i ruiny poza areną
 
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
   const composer = new EffectComposer(renderer, target);
@@ -171,6 +172,11 @@ export function createWorld(canvas) {
   /** Kompiluje shadery tak jak w grze: scena idzie do bufora efektów, nie prosto na ekran (inne kolory i tonowanie = inny shader). */
   const compile = (obj, at = scene) => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); const p = renderer.compileAsync(obj, camera, at); renderer.setRenderTarget(was); keepPrograms(); return p; };
 
+  // Próba areny, której jeszcze nie widać: ta sama zawartość sceny, ale osobny licznik świateł, więc widoczna arena nie ustawia przez to swoich shaderów od nowa.
+  const proba = new THREE.Scene(); proba.children = scene.children; proba.fog = scene.fog;
+  const mamTeatr = (models) => { if (!teatr) { teatr = new Teatr(scene, models); teatr.set(false); } }, mamSale = (models) => { if (!sala) { sala = new Sala(scene, models.sala); sala.set(false); } };
+  const mamTafle = (models) => { if (!tafla) { tafla = new Tafla(renderer, models, sala, scene); tafla.floor(sala.floor.material); tafla.floor(tafla.gold.floor.material); } };
+
   let w = 0, h = 0;
   function resize() {
     const nw = window.innerWidth, nh = window.innerHeight;
@@ -188,8 +194,8 @@ export function createWorld(canvas) {
   const v = new THREE.Vector3();
   return {
     renderer, scene, camera, floorTextures: { map, glow }, floorReady, compile,
-    /** Dokłada przejście obrazu zaraz za soczewką (rozcięty obraz w Cięciu Ciszy); wyłączone nic nie kosztuje. */
-    post(pass) { composer.insertPass(pass, 2); pass.setSize(w, h); return pass; },
+    /** Dokłada przejście obrazu zaraz za soczewką (rozcięty obraz w Cięciu Ciszy) albo na sam koniec, już w kolorach ekranu (druk w menu); wyłączone nic nie kosztuje. */
+    post(pass, koniec = false) { if (koniec) composer.addPass(pass); else composer.insertPass(pass, 2); pass.setSize(w, h); return pass; },
     surround(model) { around = new Surroundings(scene, model); },
     /** Zmienia całe otoczenie razem z przeciwnikiem. Teatr powstaje dopiero przy pierwszym użyciu. */
     get teatr() { return teatr; },
@@ -200,11 +206,22 @@ export function createWorld(canvas) {
       const T = THEMES[name]; aim = time ? T : null; pace = time; if (!time) shine(T, 1); if (T.abyss) { abyss.material.uniforms.uA.value.setRGB(...T.abyss[0]); abyss.material.uniforms.uB.value.setRGB(...T.abyss[1]); }
       if (T.tones) (tafla?.here === 'gold' ? tafla.gold : sala).tint(T.tones, time);
     },
+    get theme() { return theme; },
+    /** Obrazy podłogi tego motywu, malowane w osobnym wątku (ready = gotowe). */
+    podloga(name) { const T = THEMES[name]; return T.own ? T.own.floor : T.teatr ? stage ??= deski() : T.sala ? floorS ??= salaTextures() : { map, glow, ready: floorReady }; },
+    /** Dekoracje motywu po kawałku (przygotowanie.js); nic z tego jeszcze nie widać. */
+    *dekoracje(name, models) { const T = THEMES[name]; if (T?.teatr && !teatr) { mamTeatr(models); yield; } if (T?.sala && !tafla) { mamSale(models); yield; mamTafle(models); yield; } },
+    /** Shadery kilku obiektów areny, której jeszcze nie widać. */
+    kompiluj(list, at = proba) { return compile({ traverse: (f) => list.forEach(f), traverseVisible() {} }, at); },
+    /** Rysuje próbę do bufora, który i tak zaraz nadpisze zwykła klatka: siatki, obrazy i shadery trafiają na kartę. */
+    rysujProbe() { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.render(proba, camera); renderer.setRenderTarget(was); keepPrograms(); },
+    /** Motyw areny, która trzyma się w osobnym pliku: own = { floor, set(on), update(dt, t, mrok, boss) }. */
+    addTheme(name, T) { THEMES[name] = T; },
     setTheme(name, models) {
-      const T = THEMES[name]; theme = name; if (T.teatr) { teatr ??= new Teatr(scene, models); stage ??= deski(); } if (T.sala) { sala ??= new Sala(scene, models.sala); floorS ??= salaTextures(); if (!tafla) { tafla = new Tafla(renderer, models, sala, scene); tafla.floor(sala.floor.material); tafla.floor(tafla.gold.floor.material); } }
+      const T = THEMES[name]; theme = name; if (T.teatr) { mamTeatr(models); stage ??= deski(); } if (T.sala) { mamSale(models); floorS ??= salaTextures(); mamTafle(models); }
       tafla?.close();
-      around?.set(name === 'otchlan'); teatr?.set(!!T.teatr); sala?.set(!!T.sala); sky.visible = abyss.visible = !T.sala && !T.teatr; // sala i teatr mają własne tło
-      this.look(name); return T.teatr ? stage : T.sala ? floorS : this.floorTextures;
+      around?.set(name === 'otchlan'); teatr?.set(!!T.teatr); sala?.set(!!T.sala); own?.set(false); own = T.own ?? null; own?.set(true); sky.visible = abyss.visible = !T.sala && !T.teatr && !own; // sala, teatr i własne areny mają swoje tło
+      this.look(name); return own ? own.floor : T.teatr ? stage : T.sala ? floorS : this.floorTextures;
     },
     /** 0 = spokój, 1 = pełny gniew: niebo, światło i otchłań czerwienieją */
     setMood(k) { moodTo = k; if (!k) mood = 0; },
@@ -239,7 +256,7 @@ export function createWorld(canvas) {
       dark += (darkTo - dark) * (1 - Math.exp(-3 * dt));
       const house = theme === 'teatr' ? (boss?.house ?? 0) * .55 : 0, dim = Math.max(dark, house); sky.material.uniforms.uDark.value = dark; // w solo gasną światła na widowni
       moon.color.lerp(darkLight, dark * .6); moon.intensity = power[0] - dim * 1.1; hemi.intensity = power[1] - dim * .85; scene.fog.color.lerp(darkFog, dark);
-      around?.update(dt, t, mood, dark); teatr?.update(dt, t, mood, dark, theme === 'teatr' ? boss : null, camera.position); sala?.update(dt, t, dark, boss?.G); tafla?.gold.update(dt, t, dark, boss?.G); tafla?.update(dt, t);
+      around?.update(dt, t, mood, dark); teatr?.update(dt, t, mood, dark, theme === 'teatr' ? boss : null, camera.position); sala?.update(dt, t, dark, boss?.G); tafla?.gold.update(dt, t, dark, boss?.G); tafla?.update(dt, t); own?.update(dt, t, dark, boss);
     },
     render() { resize(); tafla?.render(camera); composer.render(); keepPrograms(); },
   };

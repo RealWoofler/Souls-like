@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ZAR, zestaw, iskry, probki, Pochodnia } from './rysy.js?v=9235cfbd';
-import { widma, eye } from './rift.js?v=9235cfbd';
+import { ZAR, zestaw, iskry, probki, Pochodnia } from './rysy.js?v=87786119';
+import { widma, eye } from './rift.js?v=87786119';
 
 /**
  * Pociski maga: strzępy tego samego ognia, który bucha mu z karku. Tu jest tylko wygląd, zasady strzałów są w spells.js.

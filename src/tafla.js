@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sala, salaTextures, FALE, FALE_GL } from './sala.js?v=9235cfbd';
+import { Sala, salaTextures, FALE, FALE_GL } from './sala.js?v=87786119';
 
 /**
  * Tafla: posadzka sali, w której od fazy II widać drugi świat. Pod wodą odbija się nie zatopiona sala, tylko ta sama sala
@@ -106,10 +106,20 @@ export class Tafla {
   /** Rozgrzewka: obie sale w obu światach mają shadery i siatki na karcie, zanim tafla pierwszy raz się otworzy. */
   async warm(G) {
     const { compile } = G.world, a = this.amount, vis = this.gold.group.visible; this.gold.set(true);
+    this.tex ??= { toni: null, gold: salaTextures(true) }; await this.tex.gold.ready;
     await Promise.all([compile(this.scene, this.scene), compile(this.gold.group, this.main), compile(this.sunk.group, this.scene)]).catch(() => {});
     this.amount = 1; this.render(G.camera); this.amount = a; if (!this.on) this.gold.set(vis);
     // złota posadzka: dwie duże tekstury, wysłane na kartę po jednej, w osobnych klatkach, a nie w chwili pierwszego przejścia
-    this.tex ??= { toni: null, gold: salaTextures(true) }; for (const t of [this.tex.gold.map, this.tex.gold.glow]) { await new Promise((ok) => setTimeout(ok, 30)); this.renderer.initTexture(t); }
+    for (const t of [this.tex.gold.map, this.tex.gold.glow]) { await new Promise((ok) => setTimeout(ok, 30)); this.renderer.initTexture(t); }
+  }
+
+  /** To samo po kawałku, gdy menu stoi bezczynnie: lista(korzeń) dzieli obiekty na porcje, partiami(scena, rysuj) rysuje je po kilka. */
+  *kroki(G, lista, partiami) {
+    const { world } = G, jest = (f) => { const vis = this.gold.group.visible, a = this.amount; this.gold.set(true); f(); this.amount = a; this.gold.set(vis); }, P = [];
+    this.tex ??= { toni: null, gold: salaTextures(true) }; yield this.tex.gold.ready; for (const t of [this.tex.gold.map, this.tex.gold.glow]) { this.renderer.initTexture(t); yield; }
+    for (const [root, at] of [[this.scene, this.scene], [this.gold.group, this.main], [this.sunk.group, this.scene]]) for (const l of lista(root)) { jest(() => P.push(world.kompiluj(l, at))); yield; }
+    yield Promise.all(P).catch(() => {});
+    yield* partiami(this.scene, () => { this.amount = 1; this.render(G.camera); }, jest);
   }
 
   /** Renderuje drugi świat z kamery odbitej w tafli (jak Reflector z Three.js, ale innej sceny). Przed głównym renderem. */

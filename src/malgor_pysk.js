@@ -5,7 +5,7 @@
  * Wszystko jest ciągłą funkcją czasu, żeby nic nie skakało między klatkami.
  */
 import * as THREE from 'three';
-import { MASA, masaLapa, masaLeb } from './malgor_masa.js?v=9235cfbd';
+import { MASA, masaLapa, masaLeb } from './malgor_masa.js?v=87786119';
 const { clamp, lerp } = THREE.MathUtils, PI = Math.PI;
 const sm = (x, a = 0, b = 1) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), bell = (t, a, b, c) => sm(t, a, b) * (1 - sm(t, b, c));
 /** Powtarzany wyrzut: tuż po strzale 1 opada do 0, a przed następnym znów rośnie. Na końcu i na początku ma tę samą wartość. */

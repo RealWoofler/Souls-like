@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=9235cfbd';
-import { play } from './audio.js?v=9235cfbd';
-import { Demon, gash } from './demon.js?v=9235cfbd';
-import { Chains } from './chains.js?v=9235cfbd';
-import { perFrame } from './iskry.js?v=9235cfbd';
+import { shared } from './fx.js?v=87786119';
+import { play } from './audio.js?v=87786119';
+import { Demon, gash } from './demon.js?v=87786119';
+import { Chains } from './chains.js?v=87786119';
+import { perFrame } from './iskry.js?v=87786119';
+import { wstep, kadr, poWstepie } from './wstep.js?v=87786119';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];
@@ -96,13 +97,13 @@ export class Ultimate {
   }
 
   go(mode) {
-    this.mode = mode; this.t = 0; this.red = false;
+    this.mode = mode; this.t = 0; this.red = false; this.wstep = mode === 'cut' ? 1.2 : 0;
     const { fx, player, boss } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
     title.textContent = { cut: 'Siedem Kaźni', broken: `${boss.name} się wyrwał!` }[mode] || '';
     title.className = mode;
     this.from = player.pos.clone(); this.bossFrom = boss.hover;
-    if (mode === 'cut') { play('ultcharge'); fx.ring(player.pos, DIM, 6, 1.2); }
+    if (mode === 'cut') wstep(this); else poWstepie(this);
     if (mode === 'launch') { play('dash'); player.grounded = false; this.hit = false; }
     if (mode === 'combo') { this.period = .95; this.addStar(0, DIM); this.beatStart(); }
     if (mode === 'last') { this.period = 1.15; this.beatStart(); play('charge'); }
@@ -172,14 +173,7 @@ export class Ultimate {
     this.swing += (0 - this.swing) * (1 - Math.exp(-5 * dt));
 
     if (this.mode === 'cut') {
-      // energia spływa do kostura
-      const tip = player.staffTip();
-      for (let i = 0; i < 2; i++) {
-        const a = Math.random() * 7, r = 2 + Math.random() * 2, y = Math.random() * 3;
-        fx.mesh(new THREE.Mesh(shared('iskra', () => new THREE.OctahedronGeometry(.05)), new THREE.MeshBasicMaterial({ color: new THREE.Color(...DIM) })), .4,
-          (k, _, m) => m.position.set(tip.x + Math.cos(a + k) * r * (1 - k), tip.y + (y - 1.5) * (1 - k), tip.z + Math.sin(a + k) * r * (1 - k)));
-      }
-      if (t > 1.2) this.go('launch');
+      wstep(this, dt); if (t > 1.2) this.go('launch');
     } else if (this.mode === 'launch') this.launch(t, dt);
     else if (this.mode === 'combo' || this.mode === 'last') this.combo(dt, input);
     else if (this.mode === 'fall') this.fall(t, dt);
@@ -415,7 +409,7 @@ export class Ultimate {
     for (const id of ['cine', 'impact', 'combo']) $(id).hidden = true;
     if (!was) return;
     const { player, boss, camera } = this.G;
-    player.pose = null; player.castT = 0; player.iframes = 1.2;
+    player.pose = null; poWstepie(this); player.castT = 0; player.iframes = 1.2;
     player.pos.copy(this.home); player.vel.set(0, 0, 0); player.grounded = true;
     this.G.yaw = Math.atan2(this.home.x, this.home.z); this.G.pitch = 0;
     for (const h of boss.hands) h.over = null;
@@ -428,9 +422,7 @@ export class Ultimate {
     const { player, boss, time, fx } = this.G, { fwd, right, look } = this, t = this.t, p = player.pos, pos = cam.position;
     let fov = 55, roll = 0;
     if (this.mode === 'cut') {
-      player.glow.intensity = 1.5; // z tak bliska światło kostura prześwietla twarz
-      pos.copy(p).addScaledVector(fwd, 3.3 - t * .5).addScaledVector(right, 1.5 - t * .7).setY(1.35 + t * .2);
-      look.copy(p).setY(2.36); fov = 46 - ease(Math.min(1, t / .9)) * 9; // najazd na ogień z karku, obok świeci kamień w kosturze
+      kadr(this, cam, 'malgor'); return;
     } else if (this.mode === 'launch') { // z ziemi w górę, za lecącym Malgorem
       const k = ease(THREE.MathUtils.clamp((t - .2) / .75, 0, 1));
       pos.set(0, 1.2 + k * 11, 0).addScaledVector(fwd, -17 - k * 2).addScaledVector(right, 7 * (1 - k));
@@ -455,7 +447,7 @@ export class Ultimate {
     }
     const s = fx.trauma ** 2 * .35;
     look.x += Math.sin(time * 61) * s; look.y += Math.sin(time * 53) * s;
-    if (cam.aspect < 1.4 && this.mode !== 'cut') fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 1.4 / cam.aspect) * 180 / Math.PI; // w wąskim oknie też widać cały gwiazdozbiór
+    if (cam.aspect < 1.4) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 1.4 / cam.aspect) * 180 / Math.PI; // w wąskim oknie też widać cały gwiazdozbiór
     cam.fov = fov; cam.updateProjectionMatrix();
     cam.lookAt(look); if (roll) cam.rotateZ(roll); cam.updateMatrixWorld();
     for (const g of this.gashes) g.userData.face(cam);

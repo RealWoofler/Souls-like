@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { cue } from './music.js?v=9235cfbd';
-import { bladeTrail } from './smuga.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { cue } from './music.js?v=87786119';
+import { bladeTrail } from './smuga.js?v=87786119';
 
 /**
  * Koniec walki z Zatopionym Królem: „Powrót na tron”. Klatka pada na kolana i gubi płaty zbroi, wstaje i idzie nawą, wyprostowany,

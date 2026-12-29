@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { play, hush } from './audio.js?v=9235cfbd';
-import { CHARGE } from './spells.js?v=9235cfbd';
-import { bladeTrail } from './smuga.js?v=9235cfbd';
-import { perFrame } from './iskry.js?v=9235cfbd';
-import { Popis, FIRE } from './popis.js?v=9235cfbd';
-import { ZLOTO } from './popis_ruchy.js?v=9235cfbd';
-import { ZAR, probki, iskry } from './rysy.js?v=9235cfbd';
-import { widmo } from './rift.js?v=9235cfbd';
-import { Ruch, loadRuch } from './mag_ruch.js?v=9235cfbd';
+import { play, hush } from './audio.js?v=87786119';
+import { CHARGE } from './spells.js?v=87786119';
+import { bladeTrail } from './smuga.js?v=87786119';
+import { perFrame } from './iskry.js?v=87786119';
+import { Popis, FIRE } from './popis.js?v=87786119';
+import { ZLOTO } from './popis_ruchy.js?v=87786119';
+import { ZAR, probki, iskry } from './rysy.js?v=87786119';
+import { widmo } from './rift.js?v=87786119';
+import { Ruch, loadRuch } from './mag_ruch.js?v=87786119';
 
 /**
  * Walka wręcz maga w złotej sali Zatopionego Króla (faza II, gdy obaj są w tym samym, złotym świecie). Bronią jest Ostrze odbicia.

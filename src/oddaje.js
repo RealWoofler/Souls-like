@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { cue } from './music.js?v=9235cfbd';
-import { along } from './finale.js?v=9235cfbd';
-import { Halves } from './polowki.js?v=9235cfbd';
-import { Star, Lances, Strips, Shade, hash } from './rozpetane.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { cue } from './music.js?v=87786119';
+import { along } from './finale.js?v=87786119';
+import { Halves } from './polowki.js?v=87786119';
+import { Star, Lances, Strips, Shade, hash } from './rozpetane.js?v=87786119';
 
 /**
  * „Rozpętane”: druga połowa zakończenia Malgora, od chwili po cięciu (finale.js odgrywa pierwszą).

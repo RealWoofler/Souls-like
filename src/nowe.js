@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { perFrame } from './iskry.js?v=9235cfbd';
-import { CISZA } from './czar_cisza.js?v=9235cfbd';
-import { KOSCI } from './czar_kosci.js?v=9235cfbd';
-import { SOBOWTOR } from './czar_sobowtor.js?v=9235cfbd';
-import { LACZONE } from './czar_laczone.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { perFrame } from './iskry.js?v=87786119';
+import { CISZA } from './czar_cisza.js?v=87786119';
+import { KOSCI } from './czar_kosci.js?v=87786119';
+import { SOBOWTOR } from './czar_sobowtor.js?v=87786119';
+import { LACZONE } from './czar_laczone.js?v=87786119';
 
 const $ = (id) => document.getElementById(id), { clamp, lerp } = THREE.MathUtils;
 const BLOOD = [3.6, .3, .2];

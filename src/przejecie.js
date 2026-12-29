@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { Ultimate } from './ultimate.js?v=9235cfbd';
-import { gash } from './demon.js?v=9235cfbd';
-import { string } from './batuta.js?v=9235cfbd';
-import { poglos } from './fale.js?v=9235cfbd';
-import { toon } from './toon.js?v=9235cfbd';
-import { Threads } from './rece.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { Ultimate } from './ultimate.js?v=87786119';
+import { gash } from './demon.js?v=87786119';
+import { wstep, kadr, poWstepie } from './wstep.js?v=87786119';
+import { string } from './batuta.js?v=87786119';
+import { poglos } from './fale.js?v=87786119';
+import { toon } from './toon.js?v=87786119';
+import { Threads } from './rece.js?v=87786119';
 
 const $ = (id) => document.getElementById(id);
 const BLOOD = [3.6, .3, .22], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];
@@ -48,7 +49,7 @@ export class Takeover extends Ultimate {
   }
 
   go(mode) {
-    this.mode = mode; this.t = 0; this.red = false;
+    this.mode = mode; this.t = 0; this.red = false; if (mode === 'cut') this.wstep = 1.1; else poWstepie(this);
     const { player, boss, fx } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
     title.textContent = { cut: 'Siedem Kaźni', broken: 'Wypadłeś z rytmu!' }[mode] || ''; title.className = mode;
@@ -70,7 +71,7 @@ export class Takeover extends Ultimate {
     Object.assign(boss, { air: 0, spin: 0, rushing: false, hover: 5.2, hoverTo: 5.2, section: null, awake: 0, muted: 0, hush: 0 }); boss.pos.set(0, 0, 0); boss.angle = s > 0 ? 0 : Math.PI;
     this.claws = this.direct ? [] : [KONTRA]; this.judged = 0; this.layers = []; this.gold = []; this.marks = []; this.shove = this.lunge = this.kick = this.flinchT = 0; this.power = 0; this.hold = 0;
     this.stage.position.copy(this.stand).setY(-LIFT - .1); this.stage.rotation.y = s > 0 ? 0 : Math.PI; this.stage.visible = true;
-    this.bossPose = 'dyrygent'; this.bossSnap = 12; play('ultcharge'); fx.ring(player.pos, BLOOD, 6, 1.2);
+    this.bossPose = 'dyrygent'; this.bossSnap = 12; wstep(this);
     $('combo').classList.add('figura'); $('combo-stars').innerHTML = '<i></i>'.repeat(7);
     // kotły i smyczki siedzą po bokach; ta strona jest przed magiem
     this.front = boss.players.filter((p) => p.m.position.z * s < 0);
@@ -94,7 +95,7 @@ export class Takeover extends Ultimate {
     this.shove *= Math.exp(-3 * dt); this.kick *= Math.exp(-6 * dt); this.flinchT -= dt; player.pose = null;
     let hand = null;
 
-    if (this.mode === 'cut') { if (boss.taniec?.on) boss.taniec.trwa = 'takt'; player.grounded = true; boss.beat = t * 2; this.rise(t / 1.1 * .4); if (t > 1.1) this.go('launch'); }
+    if (this.mode === 'cut') { if (boss.taniec?.on) boss.taniec.trwa = 'takt'; player.grounded = true; boss.beat = t * 2; this.rise(t / 1.1 * .4); wstep(this, dt); if (t > 1.1) this.go('launch'); }
     else if (this.mode === 'launch') hand = this.snatch(t, dt);
     else if (this.mode === 'combo' || this.mode === 'last') hand = this.conduct(dt, input);
     else if (this.mode === 'slam') { this.onStage(); hand = [.7, .05 + t * .5]; if (t > .2) this.bossPose = boss.stunned || boss.hp <= 0 ? 'kleka' : 'garda'; if (t > AFTER) { this.end(); return; } }
@@ -244,7 +245,7 @@ export class Takeover extends Ultimate {
   }
 
   camera(cam) {
-    if (this.mode === 'cut') { this.right.negate(); super.camera(cam); this.right.negate(); return; } // z drugiej strony kostur nie zasłania ognia
+    if (this.mode === 'cut') { kadr(this, cam, 'dyrygent'); return; }
     const { player, boss, time, fx } = this.G, { look, fwd, right } = this, t = this.t, S = this.stand, pos = cam.position; let fov = 58, roll = 0;
     if (this.mode === 'launch') { const k = ease(Math.min(1, t / 1)); pos.copy(S).addScaledVector(fwd, -10 + k * 3).addScaledVector(right, 6 - k * 4.4).setY(2.6 + k * 1.6); look.copy(boss.center).lerp(player.center, .45 - k * .3); fov = 56; }
     else if (this.mode === 'combo' || this.mode === 'last') {

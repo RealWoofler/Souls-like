@@ -1,4 +1,4 @@
-import { loadInstruments, hall } from './instruments.js?v=9235cfbd';
+import { loadInstruments, hall } from './instruments.js?v=87786119';
 
 // Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Siedem Kaźni.
 const BPM = [0, 126, 140, 156], ULT_BPM = 150;

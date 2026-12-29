@@ -1,12 +1,15 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=9235cfbd';
-import { ARENA_R } from './world.js?v=9235cfbd';
-import { Boss } from './boss.js?v=9235cfbd';
+import { toon } from './toon.js?v=87786119';
+import { ARENA_R } from './world.js?v=87786119';
+import { Boss } from './boss.js?v=87786119';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { play } from './audio.js?v=9235cfbd';
-import { bladeTrail } from './smuga.js?v=9235cfbd';
-import { shared } from './fx.js?v=9235cfbd';
-import { Ruch } from './krol_ruch.js?v=9235cfbd';
+import { play } from './audio.js?v=87786119';
+import { bladeTrail } from './smuga.js?v=87786119';
+import { shared } from './fx.js?v=87786119';
+import { Ruch } from './krol_ruch.js?v=87786119';
+import { islands } from './krol_cialo.js?v=87786119';
+import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=87786119';
+import { Pletwa } from './krol_pletwa.js?v=87786119';
 
 /**
  * Trzeci boss: Zatopiony Król. Dwie postacie na jednym szkielecie (modele/krol.py):
@@ -14,10 +17,10 @@ import { Ruch } from './krol_ruch.js?v=9235cfbd';
  * Faza I: zatopiony, powolny, ale każdy ruch sięga daleko (kotwica, zamach, rafa, odpływ, dwór topielców). Faza II (tafla) jest jeszcze w budowie.
  */
 const THIGH = 4.2, SHIN = 4.3;                     // długości kości nóg, jak u Dyrygenta (ręce w RIG)
-const SCALE = { Z: .62, P: .48, T: .68 }; // T: Klatka (faza III), większa od Topielca
-const GRIP = { T: new THREE.Vector3(0, -1.013, .56), Z: new THREE.Vector3(0, -1.013, .56), P: new THREE.Vector3(0, -.871, .502) };  // środek pięści w układzie dłoni (modele/krol.py: grip_at): tędy idzie drzewce, wzdłuż osi x dłoni                    // zatopiony jest wyraźnie większy
+const SCALE = { Z: .62, P: .58, T: .68 }; // T: Klatka (faza III), większa od Topielca
+const GRIP = { T: new THREE.Vector3(0, -1.013, .56), Z: new THREE.Vector3(0, -1.013, .56), P: new THREE.Vector3(0, -0.9679, 0.5418) };  // środek pięści w układzie dłoni (modele/krol.py: grip_at): tędy idzie drzewce, wzdłuż osi x dłoni                    // zatopiony jest wyraźnie większy
 /** Stawy w układzie tułowia. Topielec (Z) jest zgarbiony: głowa i barki wysunięte do przodu i niżej, ręce dłuższe. */
-const RIG = { Z: { head: [0, 5.1, 1.8], sh: [1.9, 4.45, 1.0], cape: [0, 4.5, -.25], arm: 3.5 }, T: { head: [0, 5.1, 1.8], sh: [1.9, 4.45, 1.0], cape: [0, 4.5, -.25], arm: 3.5 }, P: { head: [0, 5.75, .1], sh: [1.9, 4.75, .05], cape: [0, 5.0, -.85], tail: [0, 1.1, -.85], arm: 3 } };
+const RIG = { Z: { head: [0, 5.1, 1.8], sh: [1.9, 4.45, 1.0], cape: [0, 4.5, -.25], arm: 3.5 }, T: { head: [0, 5.1, 1.8], sh: [1.9, 4.45, 1.0], cape: [0, 4.5, -.25], arm: 3.5 }, P: { head: [0, 5.75, .1], sh: [2.55, 4.8, .05], cape: [0, 5.0, -.85], tail: [0, 1.1, -.85], arm: 3 } };
 const ROPE = { n: 18, len: 6.4, link: .3 };          // łańcuch od lewego nadgarstka do końca drzewca, w metrach
 const TAU = Math.PI * 2, { clamp, lerp } = THREE.MathUtils;
 const V = (...a) => new THREE.Vector3(...a), DOWN = V(0, -1, 0), FRONT = V(0, 0, 1);
@@ -150,8 +153,8 @@ const AUD_LOW = .05, BIG = ['trojkat', 'wcielenia']; // audiencja czeka na trzy 
  */
 const EXILE = { rush: 1.5, stabs: 2.5, evict: 4.2, max: 9.5, slow: .63, warn: 1.4, gap: 1.15, hop: 6, rings: [14.5, 10, 6.5, 3.4, 0] };
 const COLORS = { zbroja: 0x3c5650, rdza: 0x7a4a2a, pakle: 0xc9c2a8, koral: 0xe0795c, wodorost: 0x1f3b2e, szata: 0x1d2b2c, drzewce: 0x4a3020, jasna: 0xe8d9a8, zloto: 0xc08a2c, granat: 0x23407a, wlosy: 0xd8d2c4, mosiadz: 0x9a6a1e,
-  koralJ: 0xffb08c, kolcz: 0x1f3331, kolczP: 0x6c6e6a, granatZ: 0x2e4468, podszewka: 0x6e2430, lancuch: 0x55625e, koralF: 0x8c4170, stal: 0x262d38, stalJ: 0x4d5866, szklo: 0x9fd4ec, kolczG: 0x1a2440, gabka: 0xc9a043, kamien: 0x4b6062, zbrojaP: 0x9ea8b2, blada: 0xa3b8b0, rekaw: 0x25303a, koronka: 0xc4cec8 };
-const FLAT = ['koral', 'koralJ', 'zloto', 'mosiadz', 'szklo'];
+  koralJ: 0xffb08c, kolcz: 0x1f3331, kolczP: 0x6c6e6a, granatZ: 0x2e4468, podszewka: 0x6e2430, lancuch: 0x55625e, koralF: 0x8c4170, stal: 0x262d38, stalJ: 0x4d5866, szklo: 0x9fd4ec, kolczG: 0x1a2440, gabka: 0xc9a043, kamien: 0x4b6062, zbrojaP: 0x9ea8b2, blada: 0xa3b8b0, rekaw: 0x25303a, koronka: 0xc4cec8, szkloG: 0x20397a, zlotoC: 0x7d5a22 };
+const FLAT = ['koral', 'koralJ', 'zloto', 'mosiadz', 'szklo', 'szkloG', 'zlotoC'];
 const RYSY = ['rysa1', 'rysa2', 'rysa3']; // świecące rysy Pękniętego: pierwsza od początku fazy II, kolejne przy 2/3 i 1/3 jego życia
 
 export class Krol extends Boss {
@@ -1233,6 +1236,7 @@ export class Krol extends Boss {
       J.epoL = epo; const er = J.epoR = epo.clone(); er.scale.x = -1; delete J.epo; for (const [k, s] of [['epoL', 1], ['epoR', -1]]) { J[k].position.set(s * K.sh[0], K.sh[1], K.sh[2]); torso.add(J[k]); }
       if (J.cape) { J.cape.position.set(...K.cape); torso.add(J.cape); for (const m of J.cape.children) if (m.isMesh) m.material = sway(m.material, this.swayT); this.rigs[form].shape = { cape: capeShape(J.cape) }; }
       if (J.tail) { J.tail.position.set(...K.tail); torso.add(J.tail); (this.rigs[form].shape ??= {}).tail = capeShape(J.tail); } // pasy spódnicy z tyłu: odsuwają się od nóg jak peleryna
+      if (J.fan0) this.pletwa = new Pletwa(this, J); // płetwa lewiatana na plecach fazy II
       if (J.coil) J.farmL.add(J.coil); // łańcuch okręcony na lewym przedramieniu
       if (J.plyty) torso.add(J.plyty); if (J.helmP) head.add(J.helmP); // Klatka: płaty złotej zbroi krążą wokół tułowia, pusty hełm Pękniętego nad głową
       for (const k in J) if (!J[k].parent) rig.add(J[k]);
@@ -1329,7 +1333,7 @@ export class Krol extends Boss {
     const { fx, player } = this.G;
     let s = (this.spikes ??= []).find((q) => !q.visible); // każde wbicie ma swoje ostrze: Cień pod taflą wystawia trzy naraz
     if (!s) { s = this.rigs.P.J.bron.clone(); s.traverse((o) => { if (o.isMesh) o.castShadow = false; }); this.G.scene.add(s); this.spikes.push(s); }
-    s.visible = true; s.scale.setScalar(SCALE.P * 1.25); s.quaternion.setFromUnitVectors(FRONT, V(0, 1, 0)); s.position.set(at.x, -9, at.z); s.userData.t = 0;
+    s.visible = true; s.scale.setScalar(.69); s.quaternion.setFromUnitVectors(FRONT, V(0, 1, 0)); s.position.set(at.x, -9, at.z); s.userData.t = 0;
     fx.burst(at.clone().setY(.3), { n: 50, color: [1.8, 1.5, .9], speed: 9, up: 8, gravity: 16, life: .8 }); fx.ring(at, [1.4, 1.1, .6], 3, .4); fx.shake(.35); play('pekniecie');
     if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 2.3 && player.pos.y < 3.2) player.hurt(this.heavy(16), at, 14);
   }
@@ -1608,8 +1612,8 @@ export class Krol extends Boss {
   /** Kopia całej postaci w złotym świetle (bez ozdób: aura i odłamki to osobne obiekty). live: kopia co klatkę powtarza ruchy Króla. */
   ghostOf(live = false, opacity = .55, color = [1.5, 1.15, .5]) {
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }), g = this.mesh.clone(true);
-    g.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); const forms = Object.keys(this.rigs); g.children.forEach((c, i) => { c.visible = forms[i] === (this.form === 'Z' ? 'P' : this.form); }); // kopia bieżącej postaci (w fazie I złota, jak w fazie II)
-    if (live) { const src = [], dst = []; this.mesh.traverse((o) => src.push(o)); g.traverse((o) => dst.push(o)); g.userData.pairs = src.slice(1).map((o, i) => [o, dst[i + 1]]); }
+    g.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } if (o.userData.pletwa) o.visible = false; }); /* płetwę ma tylko prawdziwy Król */ const forms = Object.keys(this.rigs); g.children.forEach((c, i) => { c.visible = forms[i] === (this.form === 'Z' ? 'P' : this.form); }); // kopia bieżącej postaci (w fazie I złota, jak w fazie II)
+    if (live) { const src = [], dst = []; this.mesh.traverse((o) => src.push(o)); g.traverse((o) => dst.push(o)); g.userData.pairs = src.slice(1).map((o, i) => [o, dst[i + 1]]).filter(([o]) => !o.userData.pletwa); }
     if (!live) this.krolRuch?.cialo?.freeze(g); g.userData.mat = mat; return g;
   }
   /** Kopia w zadanej pozie, choć sam Król stoi inaczej: na chwilę ustawia szkielet w tej pozie, kopiuje go i wraca (g.userData.y: wysokość środka kopii). */
@@ -1888,7 +1892,7 @@ export class Krol extends Boss {
 
   go(name, snap = 10) { this.pose = name; this.want = POSE[this.form][name] ?? POSE[this.form].czeka; this.snap = snap; }
   /** Gdzie jest koniec ostrza (glewii albo halabardy). */
-  tipPos() { return this.J.bron.localToWorld(V(0, this.form === 'P' ? 1.0 : 1.5, this.form === 'P' ? 15.0 : 11.0)); }
+  tipPos() { return this.J.bron.localToWorld(V(0, this.form === 'P' ? 1.0 : 1.5, this.form === 'P' ? 13.0 : 11.0)); }
   face(a, dt, rate = 6) { this.angle += wrap(a - this.angle) * (1 - Math.exp(-rate * dt)); }
   inside(x, z, m = 4) { return V(x, 0, z).clampLength(0, ARENA_R - m); }
 
@@ -1998,8 +2002,8 @@ export class Krol extends Boss {
     this.eyes.Z.color.setRGB(.8 + this.flash * 2, 3.2 + Math.sin(t * 2) * .4, 2.8); if (this.eyes.P) this.eyes.P.color.setRGB(3.2, 2.8, 1.8);
     for (const m of this.rocks) m.emissive.setRGB(this.flash * .3, this.flash * .1, this.flash * .08);
     this.swayT.value = t; this.mesh.updateMatrixWorld(); if ((this.thrown || this.form === 'T' && this.links.visible) && this.linaDo && this.krolRuch?.nowe) this.chain(this.linaDo); /* łańcuch wychodzi z dzisiejszej dłoni, nie z poprzedniej klatki */ this.dangle(dt);
-    if (this.trail && dt) { this.trailOn = Math.max(0, this.trailOn - dt); this.trail.update(this.trailOn > 0 && this.mesh.visible, this.J.bron.localToWorld(V(0, 0, this.form === 'P' ? 9.2 : 8.4)), this.tipPos(), dt); }
-    this.krolRuch?.kopie(dt);
+    if (this.trail && dt) { this.trailOn = Math.max(0, this.trailOn - dt); this.trail.update(this.trailOn > 0 && this.mesh.visible, this.J.bron.localToWorld(V(0, 0, this.form === 'P' ? 7.2 : 8.4)), this.tipPos(), dt); }
+    this.krolRuch?.kopie(dt); this.pletwa?.ruch(dt);
     for (const g of this.mirrors ?? []) if (g.userData.pairs) for (const [a, b] of g.userData.pairs) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); b.visible = a.visible; } // żywe odbicia powtarzają każdy ruch
     for (const g of [...this.after]) { g.userData.t += dt; g.userData.mat.opacity = (g.userData.a ?? .32) * (1 - g.userData.t / .3) ** 1.5 * (this.krolRuch?.on ? this.blednie(g.position) : 1); if (g.userData.t >= .3) { g.parent?.remove(g); g.userData.mat.dispose(); this.after.splice(this.after.indexOf(g), 1); } }
   }
@@ -2203,8 +2207,8 @@ const waterFrag = (pre, cap = false) => `uniform float uT, uA, uSH, uH; uniform 
  * i biała kipiel u stóp. gaps: za słupami koralu (uC) woda się rozstępuje, a brzegi szczeliny się pienią.
  */
 function waterBody(P, W, steps, gaps = false, made = null) {
-  const H = Math.max(...P.map((q) => q[1])), shape = new THREE.Shape(); shape.moveTo(...P[0]); shape.splineThru(P.slice(1).map(([x, y]) => new THREE.Vector2(x, y))); shape.lineTo(...P[0]);
-  const build = () => { const q = new THREE.ExtrudeGeometry(shape, { depth: W, steps, bevelEnabled: false, curveSegments: 40 }).translate(0, 0, -W / 2).rotateY(-Math.PI / 2); q.computeVertexNormals(); return q; }, g = made ? made(build) : build();
+  const H = Math.max(...P.map((q) => q[1])), shape = przekroj(THREE, P);
+  const build = () => bryla(THREE, shape, W, steps), g = made ? made(build) : build();
   const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uH: { value: H }, uRise: { value: 1 }, uX: { value: new THREE.Vector2(-1e4, 1e4) }, uC: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uD: { value: new THREE.Vector2(0, 1) }, uSH: { value: 10 }, uL: { value: 1 } }; // uL: ile metrów ma jednostka długości bryły
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, uniforms,
@@ -2221,13 +2225,22 @@ function waterBody(P, W, steps, gaps = false, made = null) {
 }
 /** Ściana wody z Cięcia z góry, długa na len metrów. Bryła ma długość 1 i powstaje raz: jej budowa w chwili ciosu zatrzymywała grę na kilka klatek. */
 function waterWall(len) {
-  const P = [[-1.6, 0], [-.9, 1.3], [-.2, 2.7], [.5, 3.2], [1.2, 2.9], [1.45, 2.3], [1.05, 1.95], [.75, 2.15], [.5, 1.5], [.75, .45], [1.15, 0]];
-  const m = waterBody(P, 1, 72, false, (build) => shared('sciana-wody', () => build().translate(.5, 0, 0))), U = m.material.uniforms; U.uL.value = len; U.uX.value.set(0, len); return m;
+  const [P, W, n] = FALE_BRYLY.sciana;
+  const m = waterBody(P, W, n, false, (build) => shared('sciana-wody', () => build().translate(.5, 0, 0))), U = m.material.uniforms; U.uL.value = len; U.uX.value.set(0, len); return m;
+}
+/** Najcięższe bryły Króla po kawałku (przygotowanie.js): potem jego budowa bierze gotowe. */
+export function* bryly(models) {
+  yield new Promise((ok) => { // bez wątku fale zbuduje zwykła droga niżej
+    let w; const koniec = (e) => { clearTimeout(late); w?.terminate(); for (const [k, nazwa] of [['odplyw', 'fala-odplywu'], ['sciana', 'sciana-wody']]) if (e?.data) shared(nazwa, () => { const g = new THREE.BufferGeometry(), d = e.data[k]; for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, new THREE.BufferAttribute(d[a], a === 'uv' ? 2 : 3)); for (const q of d.groups) g.addGroup(q.start, q.count, q.materialIndex); return k === 'sciana' ? g.translate(.5, 0, 0) : g; }); ok(); };
+    const late = setTimeout(koniec, 8000); try { w = new Worker(new URL('./fala_watek.js?v=87786119', import.meta.url), { type: 'module' }); w.onmessage = koniec; w.onerror = (e) => { e.preventDefault?.(); koniec(); }; w.postMessage(import.meta.resolve('three')); } catch { koniec(); }
+  });
+  waterWall(1); yield; tide(); yield;
+  let n = 0; for (const o of models.krol.children) if (o.isMesh) { islands(o.geometry); if ((n += o.geometry.attributes.position.count) > 6000) { n = 0; yield; } }
 }
 /** Fala odpływu: łagodny tył, wysoki grzbiet, zawinięty język i wklęsłe czoło; za nią na dnie zostaje pas piany. */
 function tide() {
-  const P = [[-10, 0], [-6.5, 2.2], [-3.5, 5.0], [-1, 7.0], [.8, 7.9], [2.4, 7.6], [3.4, 6.5], [3.3, 5.5], [2.5, 5.1], [1.6, 5.4], [1.1, 4.6], [.9, 3.0], [1.4, 1.4], [2.6, .25], [2.9, 0]];
-  const m = waterBody(P, 92, 120, true), U = m.material.uniforms;
+  const [P, W, n] = FALE_BRYLY.odplyw;
+  const m = waterBody(P, W, n, true, (build) => shared('fala-odplywu', build)), U = m.material.uniforms;
   const trail = new THREE.Mesh(new THREE.PlaneGeometry(92, 18, 1, 1).rotateX(-Math.PI / 2).translate(0, .06, -19), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -2238,7 +2251,7 @@ function tide() {
   }));
   m.add(trail);
   // ściany szczelin: przekrój fali po obu stronach każdej szczeliny za koralem, żeby z wnętrza szczeliny widać było wodę, a nie pustą skorupę
-  const cg = new TessellateModifier(.45, 8).modify(new THREE.ShapeGeometry(m.userData.shape, 40));
+  const cg = shared('fala-odplywu-boki', () => new TessellateModifier(.45, 8).modify(new THREE.ShapeGeometry(m.userData.shape, 40)));
   m.userData.caps = [];
   for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
     const cu = { uT: U.uT, uA: U.uA, uH: U.uH, uRise: U.uRise, uSH: U.uSH, uCap: { value: new THREE.Vector4(0, 0, 1, side) } };

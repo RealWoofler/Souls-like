@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { starMesh } from './ultimate.js?v=9235cfbd';
-import { ARENA_R } from './world.js?v=9235cfbd';
-import { play } from './audio.js?v=9235cfbd';
+import { starMesh } from './ultimate.js?v=87786119';
+import { ARENA_R } from './world.js?v=87786119';
+import { play } from './audio.js?v=87786119';
 
 const COLOR = [.7, 3.2, 2.8], LIFE = 7, PULL = 4.5, MAX = 9;
 const HEAL = 1, CHARGE = 2, EVERY = 600, EATEN = 50; // co tyle obrażeń Malgor wypluwa jeden odłamek
@@ -26,7 +26,7 @@ export class Shards {
   spawn(n) {
     const { boss, player, scene, hud, fx } = this.G;
     if (boss.hp <= 0) return;
-    if (!this.told) { this.told = true; hud.attack(`Zbieraj odłamki, bo ${boss.name} je zje i się uleczy!`, 3); }
+    if (!this.told) { this.told = true; hud.attack(boss.najada === false ? 'Zbieraj odłamki: leczą i ładują super atak!' : `Zbieraj odłamki, bo ${boss.name} je zje i się uleczy!`, 3); }
     const face = Math.atan2(player.pos.x - boss.pos.x, player.pos.z - boss.pos.z);
     fx.burst(boss.center, { n: 8 * n, color: COLOR, speed: 12, size: .5, life: .4 });
     for (let i = 0; i < n && this.list.length < MAX; i++) {

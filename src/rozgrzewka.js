@@ -1,21 +1,21 @@
 import * as THREE from 'three';
-import { Fx } from './fx.js?v=9235cfbd';
-import { Boss, clawMarks } from './boss.js?v=9235cfbd';
-import { stolen } from './kradzione.js?v=9235cfbd';
-import { suction } from './spells.js?v=9235cfbd';
-import { NIEBO } from './czar_niebo.js?v=9235cfbd';
-import { SLONCE } from './czar_slonce.js?v=9235cfbd';
-import { CISZA } from './czar_cisza.js?v=9235cfbd';
-import { KOSCI } from './czar_kosci.js?v=9235cfbd';
-import { SOBOWTOR } from './czar_sobowtor.js?v=9235cfbd';
-import { LACZONE } from './czar_laczone.js?v=9235cfbd';
-import { sunMesh, darkPillar } from './zacmienie.js?v=9235cfbd';
-import { geyser } from './zywa_arena.js?v=9235cfbd';
-import { gash } from './demon.js?v=9235cfbd';
-import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=9235cfbd';
-import { drum, ripple, poglos } from './fale.js?v=9235cfbd';
-import { openRift } from './rift.js?v=9235cfbd';
-import * as bite from './nadgryzione.js?v=9235cfbd';
+import { Fx } from './fx.js?v=87786119';
+import { Boss, clawMarks } from './boss.js?v=87786119';
+import { stolen } from './kradzione.js?v=87786119';
+import { suction } from './spells.js?v=87786119';
+import { NIEBO } from './czar_niebo.js?v=87786119';
+import { SLONCE } from './czar_slonce.js?v=87786119';
+import { CISZA } from './czar_cisza.js?v=87786119';
+import { KOSCI } from './czar_kosci.js?v=87786119';
+import { SOBOWTOR } from './czar_sobowtor.js?v=87786119';
+import { LACZONE } from './czar_laczone.js?v=87786119';
+import { sunMesh, darkPillar } from './zacmienie.js?v=87786119';
+import { geyser } from './zywa_arena.js?v=87786119';
+import { gash } from './demon.js?v=87786119';
+import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=87786119';
+import { drum, ripple, poglos } from './fale.js?v=87786119';
+import { openRift } from './rift.js?v=87786119';
+import * as bite from './nadgryzione.js?v=87786119';
 
 /**
  * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.
@@ -23,6 +23,18 @@ import * as bite from './nadgryzione.js?v=9235cfbd';
  * Próbki to prawdziwe efekty gry, tylko wpuszczone do osobnej grupy zamiast na scenę; potem są sprzątane.
  */
 const done = new Set();
+
+/** To samo po kawałku (przygotowanie.js): boss jeszcze się nie pokazał, a naChwile(f) woła f tak, jakby już stał na swojej arenie. */
+export function* rozgrzej(G, id, boss, porcje, naChwile, partiami) {
+  if (done.has(id)) return;
+  const { world } = G, a = G.player.glow, b = boss.glow, P = [], L = porcje(G.scene);
+  for (const off of b ? [[], [a], [b], [a, b]] : [[], [a]]) for (const l of L) {
+    naChwile(() => { const was = off.map((q) => q.visible); for (const q of off) q.visible = false; P.push(world.kompiluj(l)); off.forEach((q, i) => { q.visible = was[i]; }); }); yield;
+  }
+  yield Promise.all(P).catch(() => {});
+  if (id === 'krol') yield* world.tafla.kroki(G, porcje, partiami);
+  done.add(id);
+}
 
 export async function warm(G, id) {
   if (done.has(id)) return;

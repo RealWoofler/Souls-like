@@ -1,19 +1,27 @@
 ﻿import * as THREE from 'three';
-import { paintFloor } from './malowanie.js?v=9235cfbd';
+import { paintFloor } from './malowanie.js?v=87786119';
 
 const TAU = Math.PI * 2;
 
-/** Podłoga areny Malgora (rysunek w malowanie.js). Maluje się w osobnym wątku, a gra w tym czasie pobiera modele; ready = gotowa. */
-export function malgorFloor() {
-  const tex = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
+/** Podłogi aren (rysunki w malowanie.js i malowanie_sal.js) malują się w osobnym wątku, a gra w tym czasie robi swoje; ready = gotowa. */
+export const malgorFloor = () => malowana('malgor', 16);
+
+const RYSUNKI = {
+  malgor: async () => paintFloor, deski: async () => (await import('./malowanie_sal.js?v=87786119')).deski,
+  sala: async () => (await import('./malowanie_sal.js?v=87786119')).sala, zlota: async () => { const { sala } = await import('./malowanie_sal.js?v=87786119'); return (c) => sala(c, true); },
+};
+RYSUNKI.plac = async () => (await import('./malowanie_plac.js?v=87786119')).plac;
+
+export function malowana(co, anisotropy = 8) {
+  const tex = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t; };
   const map = tex(), glow = tex();
-  const fill = (images, flipped) => images.forEach((img, i) => { const t = [map, glow][i]; t.image = img; t.flipY = !flipped; t.needsUpdate = true; });
-  const here = () => fill(paintFloor((S) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; return cv; }), false);
+  const fill = (images, flipped) => images.forEach((img, i) => { const t = [map, glow][i]; t.image = img; t.flipY = !flipped; t.isDataTexture = !!img.data; t.generateMipmaps = true; t.needsUpdate = true; if (img.data) t.onUpdate = () => { t.onUpdate = null; img.data = null; }; });
+  const here = async () => fill((await RYSUNKI[co]())((S) => { const cv = document.createElement('canvas'); cv.width = cv.height = S; return cv; }), false);
   const ready = new Promise((done) => {
     let w, late, over = false;
-    const end = (images) => { if (over) return; over = true; clearTimeout(late); w?.terminate(); if (images) fill(images, true); else here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
+    const end = async (images) => { if (over) return; over = true; clearTimeout(late); w?.terminate(); if (images) fill(images, true); else await here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
     try {
-      w = new Worker(new URL('./podloga_watek.js?v=9235cfbd', import.meta.url), { type: 'module' });
+      w = new Worker(new URL('./podloga_watek.js?v=87786119', import.meta.url), { type: 'module', name: co });
       w.onmessage = (e) => end(e.data); // null = wątek nie umie malować
       w.onerror = (e) => { e.preventDefault?.(); end(); };
       late = setTimeout(end, 15000); // wątek zamilkł: gra nie może czekać na niego w nieskończoność

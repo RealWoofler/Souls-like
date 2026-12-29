@@ -1,32 +1,37 @@
-import { parryBurst } from './odbicie.js?v=9235cfbd';
+import { parryBurst } from './odbicie.js?v=87786119';
 import * as THREE from 'three';
-import { createWorld, ARENA_R } from './world.js?v=9235cfbd';
-import { Fx } from './fx.js?v=9235cfbd';
-import { Input } from './input.js?v=9235cfbd';
-import { Arena } from './arena.js?v=9235cfbd';
-import { Player } from './player.js?v=9235cfbd';
-import { Boss } from './boss.js?v=9235cfbd';
-import { Dyrygent } from './dyrygent.js?v=9235cfbd';
-import { Orbs } from './orbs.js?v=9235cfbd';
-import { Melee } from './wrecz.js?v=9235cfbd';
-import { Spells } from './spells.js?v=9235cfbd';
-import { Hud, BOSS_LOOK } from './hud.js?v=9235cfbd';
-import { Ultimate } from './ultimate.js?v=9235cfbd';
-import { Takeover } from './przejecie.js?v=9235cfbd';
-import { Lustra } from './lustra.js?v=9235cfbd';
-import { Shards } from './shards.js?v=9235cfbd';
-import { Finale } from './finale.js?v=9235cfbd';
-import { LastBeat } from './ostatni_takt.js?v=9235cfbd';
-import { Picker, loadout } from './wybor.js?v=9235cfbd';
-import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=9235cfbd';
-import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=9235cfbd';
-import { Krol } from './krol.js?v=9235cfbd';
-import { KrolKoniec } from './krol_koniec.js?v=9235cfbd';
-import { updateMusic, setScore } from './music.js?v=9235cfbd';
-import { dzwiekZaklec } from './czar_dzwiek.js?v=9235cfbd';
-import { Settings } from './ustawienia.js?v=9235cfbd';
-import { warm } from './rozgrzewka.js?v=9235cfbd';
-import { Score } from './wynik.js?v=9235cfbd';
+import { createWorld, ARENA_R } from './world.js?v=87786119';
+import { Fx } from './fx.js?v=87786119';
+import { Input } from './input.js?v=87786119';
+import { Arena } from './arena.js?v=87786119';
+import { Player } from './player.js?v=87786119';
+import { Boss } from './boss.js?v=87786119';
+import { Dyrygent } from './dyrygent.js?v=87786119';
+import { Orbs } from './orbs.js?v=87786119';
+import { Melee } from './wrecz.js?v=87786119';
+import { Spells } from './spells.js?v=87786119';
+import { Hud, BOSS_LOOK } from './hud.js?v=87786119';
+import { Ultimate } from './ultimate.js?v=87786119';
+import { Takeover } from './przejecie.js?v=87786119';
+import { Lustra } from './lustra.js?v=87786119';
+import { Shards } from './shards.js?v=87786119';
+import { Finale } from './finale.js?v=87786119';
+import { LastBeat } from './ostatni_takt.js?v=87786119';
+import { Picker, loadout } from './wybor.js?v=87786119';
+import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=87786119';
+import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=87786119';
+import { Krol, bryly as bryly_krola } from './krol.js?v=87786119';
+import { KrolKoniec } from './krol_koniec.js?v=87786119';
+import { updateMusic, setScore } from './music.js?v=87786119';
+import { dzwiekZaklec } from './czar_dzwiek.js?v=87786119';
+import { Settings } from './ustawienia.js?v=87786119';
+import { warm, rozgrzej } from './rozgrzewka.js?v=87786119';
+import { Przygotowanie } from './przygotowanie.js?v=87786119';
+import { Score } from './wynik.js?v=87786119';
+import { Bezcielesny as Mgielny } from './bezcielesny.js?v=87786119';
+import { MglaKoniec } from './mgla_koniec.js?v=87786119';
+import { Zacmienie } from './mgla_super.js?v=87786119';
+import { kartka } from './kartka.js?v=87786119';
 
 const canvas = document.getElementById('game'), overlay = document.getElementById('overlay'), startBtn = document.getElementById('menu-btn');
 const world = createWorld(canvas);
@@ -128,6 +133,7 @@ function menu(title, text, button) {
   const over = (G.state === 'won' || G.state === 'lost') && !G.trening.on; // po walce zaklęcia zmienia się w menu, żeby ekran końcowy mieścił się w niskim oknie
   picker.show(!over && (G.state !== 'paused' || G.trening.on)); toMenu.hidden = !over; settingsBtn.hidden = over; quit.show(G.state === 'paused' && !G.trening.on); // w środku walki zaklęć się nie zmienia
   G.trening.menu();
+  G.kartka?.menu();
 }
 
 // ---------- wybór przeciwnika
@@ -136,18 +142,40 @@ const BOSSES = {
   dyrygent: { make: () => new Dyrygent(G), name: 'Dyrygent', note: 'Walczy w rytm, w trzech aktach', won: ['Kurtyna', 'Metronom stanął, a ostatni takt należał do ciebie.'], lost: (f, left) => ['Wypadłeś z rytmu', `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][f - 1]} akcie. Dyrygentowi zostało ${left}% życia.`], text: 'Każdy jego cios pada w takt. Słuchaj muzyki, patrz na wahadło i odbijaj serie.' },
   krol: { make: () => new Krol(G), name: 'Zatopiony Król', note: 'Trzy fazy: toń, tafla i pęknięta tafla', won: ['Zwycięstwo', 'Tafla pękła razem z nim.'], lost: (f, left) => ['Wciągnięty w toń', `Padłeś ${['w toni', 'na tafli', 'na pękniętej tafli'][f - 1]}, w fazie ${f} z 3. Królowi zostało ${left}% życia.`], text: 'Zatopiona sala tronowa. Król jest powolny, ale sięga daleko: łańcuchem, falą i koralem. Potem otwiera taflę i walczy z dwóch światów naraz: kiedy zniknie po drugiej stronie, skocz za nim (Spacja w powietrzu). Na koniec tafla pęka: sam wybierasz ostrze albo kostur (C).' },
 };
+BOSSES.mgla = { make: () => new Mgielny(G), name: 'Bezcielesny', note: 'Wyrasta z mgły, bije z każdej strony', won: ['Zwycięstwo', 'Księżyc zabrał to, co z niego zostało.'], lost: (f, left) => ['Rozcięty', `Padłeś ${['pod księżycem', 'w czerni', 'w środku nocy'][f - 1]}, w fazie ${f} z 3. Bezcielesnemu zostało ${left}% życia.`], text: 'Rozpływa się po całej podłodze i wyrasta tam, gdzie zbiera się mgła. Patrz pod nogi, nie stój w miejscu i uważaj na księżyc, bo on też patrzy.' };
+BOSS_LOOK.mgla = { color: '#dfe8f2', icon: '<path d="M20 5c5 4 7 8 7 13 0 7 4 9 5 17H8c1-8 5-10 5-17 0-5 2-9 7-13z"/><path d="M15 18l4 2M25 18l-4 2"/>' };
 const malgor = G.boss, kazn = G.ult, przejecie = new Takeover(G, kazn), lustra = new Lustra(G, kazn), egzekucja = G.finale, takt = new LastBeat(G), koniecKrola = new KrolKoniec(G), made = {}, bosses = document.getElementById('bossowie'), toMenu = document.getElementById('do-menu'), settingsBtn = document.getElementById('opcje-btn');
 /** Modele Dyrygenta rozpakowują się przy pierwszym wyborze; do tego czasu ich nie ma. */
 const LOAD = { dyrygent: ['dyrygent', loadDyrygent], krol: ['krol', loadKrol] };
+const koniecMgly = new MglaKoniec(G), zacmienie = new Zacmienie(G, kazn);
 const need = async (id) => { const l = LOAD[id]; if (l && !G.models[l[0]]) Object.assign(G.models, await l[1]()); };
-const missing = (id) => LOAD[id] && !G.models[LOAD[id][0]];
+const THEME = (id) => ({ dyrygent: 'teatr', krol: 'sala', mgla: 'plac' }[id] ?? 'otchlan');
+/** Bossowie, których można pokazać od razu, bo oni i ich areny są już na karcie graficznej (przygotowanie.js). */
+const gotowe = new Set(), missing = (id) => !gotowe.has(id);
+const stage = (id) => { const t = THEME(id); G.arena.setStage(world.setTheme(t, G.models), t); world.tafla?.floor(G.arena.top); };
+const szykuj = new Przygotowanie(G, {
+  gotowe, wczytaj: need, motyw: THEME, bryly: function* (id) { if (id === 'krol' && !made.krol) yield* bryly_krola(G.models); },
+  zbuduj: (id) => { if (!made[id]) { made[id] = BOSSES[id].make(); if (made[id] !== G.boss) made[id].hide(); } },
+  /** Woła f(boss) tak, jakby ten boss był już wybrany, i zaraz wszystko odkłada na miejsce. Gracz tego nie widzi, bo klatka powstaje dopiero potem. */
+  naChwile: (id, f) => {
+    const was = G.boss, b = made[id], theme = G.bossId, vis = []; if (was === b) { f(b); return; }
+    scene.traverse((o) => { vis.push(o, o.visible); }); was.hide(); G.boss = b; b.hide(false); stage(id);
+    try { f(b); } finally { b.hide(); G.boss = was; stage(theme); for (let i = 0; i < vis.length; i += 2) vis[i].visible = vis[i + 1]; }
+  },
+  shadery: (id, porcje, jest) => rozgrzej(G, id, made[id], porcje, jest, (...x) => szykuj.partiami(...x)),
+  po: (id) => { if (id === 'malgor') egzekucja.back?.halves.warm(); },
+  bezczynne: () => G.state === 'menu' && !G.trening.on && performance.now() - ruch > 900,
+}, Object.keys(BOSSES));
+let ruch = performance.now(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { ruch = performance.now(); }, true); // tuż po kliknięciu menu się rusza, więc szykowanie czeka
+G.gotowy = (id) => !missing(id); G.szykuj = szykuj;
 G.setBoss = (id) => {
   if (!BOSSES[id]) id = 'malgor';
-  if (missing(id)) { need(id).then(() => G.setBoss(id), (e) => console.error(`${BOSSES[id].name} się nie wczytał`, e)); return; }
+  if (missing(id)) { szykuj.teraz(id).then(() => G.setBoss(id), (e) => console.error(`${BOSSES[id].name} się nie wczytał`, e)); return; }
   G.finale.stop(); G.boss.clearAttacks(); G.boss.hide(); made[id] ??= BOSSES[id].make(); G.ult.reset(); G.boss = made[id]; G.ult = id === 'dyrygent' ? przejecie : id === 'krol' ? lustra : kazn; G.finale = id === 'dyrygent' ? takt : id === 'krol' ? koniecKrola : egzekucja; G.bossId = id; G.boss.hide(false);
+  if (id === 'mgla') { G.finale = koniecMgly; G.ult = zacmienie; }
   try { localStorage.setItem('boss', id); } catch { /* bez zapisu też działa */ }
   for (const b of bosses.children) b.setAttribute('aria-pressed', b.dataset.id === id);
-  const theme = { dyrygent: 'teatr', krol: 'sala' }[id] ?? 'otchlan'; G.arena.setStage(G.world.setTheme(theme, G.models), theme); G.world.tafla?.floor(G.arena.top); G.hud.markPhases(); reset(); G.trening.build();
+  stage(id); G.hud.markPhases(); reset(); G.trening.build();
   warm(G, id); // za pierwszym razem przygotowuje shadery tego bossa, zanim zacznie się walka
 };
 /** Ostatnio kliknięty boss, który jeszcze się wczytuje. Dopóki się wczytuje, nie da się zacząć walki ani treningu; spóźniony boss, z którego gracz zrezygnował, niczego nie zmienia. */
@@ -159,7 +187,7 @@ for (const id in BOSSES) {
     b.blur(); waitFor(missing(id) ? id : null); if (b.getAttribute('aria-busy')) return;
     if (missing(id)) {
       b.setAttribute('aria-busy', 'true'); s.textContent = 'Wczytywanie…';
-      try { await need(id); } catch (e) { console.error(`${BOSSES[id].name} się nie wczytał`, e); s.textContent = 'Nie wczytał się, kliknij jeszcze raz'; b.removeAttribute('aria-busy'); if (want === id) waitFor(null); return; }
+      try { await szykuj.teraz(id); } catch (e) { console.error(`${BOSSES[id].name} się nie wczytał`, e); s.textContent = 'Nie wczytał się, kliknij jeszcze raz'; b.removeAttribute('aria-busy'); if (want === id) waitFor(null); return; }
       s.textContent = BOSSES[id].note; b.removeAttribute('aria-busy');
       if (want !== id) return;
       waitFor(null);
@@ -349,6 +377,7 @@ function frame(now) {
   if (!paused) updateMusic(G.state === 'playing' && G.boss.hp > 0 && G.player.hp > 0 ? G.boss.phase : 0, G.boss.stunned && !G.ult.chains.pinned || !!G.spells.silence, G.ult, G.finale.on ? G.finale.part : '', !!G.spells.silence);
   if (!paused) dzwiekZaklec(G);
   world.render();
+  szykuj.krok();
 }
 
 G.step = step; G.reset = reset;
@@ -357,7 +386,10 @@ G.equip(loadout());
 G.trening = { on: false, menu() {}, build() {}, tick() {} }; // w samej grze treningu nie ma
 const picker = new Picker(G, document.getElementById('wybor'));
 let saved = null; try { saved = localStorage.getItem('boss'); } catch { /* jw. */ }
-if (LOAD[saved]) await need(saved).catch((e) => { console.error('Boss się nie wczytał', e); saved = 'malgor'; }); // bez jego modeli gra rusza z Malgorem
-G.setBoss(saved); intro();
+if (!BOSSES[saved]) saved = 'malgor';
+await need(saved).catch((e) => { console.error('Boss się nie wczytał', e); saved = 'malgor'; }); // bez jego modeli gra rusza z Malgorem
+gotowe.add(saved); // pierwszy boss buduje się od razu, pod ekranem wczytywania
+G.kartka = kartka(G, { picker, settings, BOSSES });
+G.setBoss(saved); await world.podloga(THEME(saved)).ready; intro();
 requestAnimationFrame(frame);
 prefetchDyrygent(); prefetchKrol();

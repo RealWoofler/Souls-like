@@ -13,7 +13,7 @@ const MOVES = {
   chain: { in: .06, free: .5, steps: 1, aim: .45 }, hole: { in: .10, free: .80, steps: 1 }, meteor: { in: .09, free: .76, steps: 1 }, cuta: { in: .14, steps: 1 }, cutb: { in: .03, free: .46, steps: 1 }, spears: { in: .05, free: .52, steps: 1, aim: .35 },
   wyrwij: { in: .05, free: .40, steps: 1 }, shade: { in: .07, free: .56, steps: 1 }, pact: { in: .07, free: .66, steps: 1 }, zlacz: { in: .10, free: .36, steps: 0 }, garda: { in: .035, free: .28 }, odbite: { in: .03, free: .34, steps: 1 }, chwyt: { in: .14, steps: 1, loop: 1 },
 };
-for (const [k, t] of Object.entries({ sstart: .16, slot: .06, swir: .08, szaw: .08, stnij: .03, swzn: .10, sspad: .04, sfik: .06, slad: .05, swyp: .06, smycz: .08, dyr: .10 })) MOVES[k] = { in: t, steps: 1, ult: 1 }; // super ataki
+for (const [k, t] of Object.entries({ sstart: .16, wstep: .07, slot: .06, swir: .08, szaw: .08, stnij: .03, swzn: .10, sspad: .04, sfik: .06, slad: .05, swyp: .06, smycz: .08, dyr: .10 })) MOVES[k] = { in: t, steps: 1, ult: 1 }; // super ataki
 /**
  * Ruchy ostrza poza combo (pozy: modele/mag_ostrze.py). Który gra i jaka jego chwila, mówi wrecz.js (now); po ciosie klip sam dochodzi do postawy, a gdy mag ruszy, zostaje z niego tylko góra.
  * turn: obroty całego ciała [od, do, ile, oś]: beczka i świder wokół kierunku lotu (z), salto (x), piruet w miejscu (y). aim: jak w MOVES.
@@ -79,7 +79,7 @@ export class Czar {
   /** Super atak: który ruch i jaka jego chwila. Czas, tory lotu i obrót całego ciała (P.pose) liczy ultimate.js, lustra.js albo przejecie.js. */
   chooseUlt(u) {
     const P = this.P, p = P.pose, now = (s, t) => { if (this.cur !== s) this.play(s); this.t = t; }, m = u.mode;
-    if (m === 'cut') now('sstart', u.t);
+    if (m === 'cut') u.wstep ? now('wstep', u.t * 1.2 / u.wstep) : now('sstart', u.t);
     else if (u.snatch && (m === 'combo' || m === 'last' || m === 'slam') && p) { now('dyr', 0); this.lead = [clamp((p.twist || 0) / 1.5 + .5, 0, 1), clamp((p.arm - .45 - (u.kick || 0) * .6) / 1.9, 0, 1)]; } // kamień kostura prowadzi orkiestrę
     else if (m === 'launch') { if (u.snatch) now('smycz', u.t); else if (p && p.x > -.4) now('swir', u.t - .2); else now('slot', u.t); }
     else if (m === 'combo' || m === 'last') { if (u.used) now('stnij', u.dashT); else if (m === 'last') now('swzn', Math.min(1, u.beat / .8)); else now('szaw', Math.min(1, u.beat / .85)); }

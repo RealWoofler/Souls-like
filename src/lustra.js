@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=9235cfbd';
-import { Ultimate } from './ultimate.js?v=9235cfbd';
-import { gash } from './demon.js?v=9235cfbd';
-import { perFrame } from './iskry.js?v=9235cfbd';
+import { play, ucisz } from './audio.js?v=87786119';
+import { Ultimate } from './ultimate.js?v=87786119';
+import { gash } from './demon.js?v=87786119';
+import { perFrame } from './iskry.js?v=87786119';
+import { wstep, kadr, poWstepie, CISZA, WYBUCH } from './wstep.js?v=87786119';
 
 /**
  * Siedem Kaźni przeciw Zatopionemu Królowi: Siedem luster. Mag stawia siedem szklanych tafli w kręgu wokół Króla
@@ -83,12 +84,12 @@ export class Lustra extends Ultimate {
   }
 
   go(mode) {
-    this.mode = mode; this.t = 0; this.red = false;
+    this.mode = mode; this.t = 0; this.red = false; this.wstep = mode === 'cut' ? 1.3 : 0;
     const { fx, player, boss } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
     title.textContent = { cut: 'Siedem Kaźni', broken: 'Lustra pękły!' }[mode] || ''; title.className = mode;
     this.from = player.pos.clone();
-    if (mode === 'cut') { play('ultcharge'); fx.ring(player.pos, GLASS, 6, 1.2); boss.go('garda', 8); boss.krolRuch?.lustraRosna(1.3); }
+    if (mode === 'cut') { wstep(this); boss.go('garda', 8); boss.krolRuch?.lustraRosna(1.3); } else poWstepie(this);
     if (mode === 'launch') { play('dash'); player.grounded = false; }
     if (mode === 'combo') { this.period = .95; this.beatStart(); }
     if (mode === 'last') { this.period = 1.15; this.beatStart(); play('charge'); boss.go('unosi', 6); boss.krolRuch?.lustroOslona(1.15); }
@@ -109,7 +110,7 @@ export class Lustra extends Ultimate {
     const { fx, player, boss, input } = this.G, t = this.t += dt, pos = player.pos;
     player.castT = .3; player.iframes = 1;
     if (this.flashT > 0 && (this.flashT -= dt) <= 0) $('impact').hidden = true;
-    const grown = { cut: Math.min(1, t / 1.2), launch: 1, combo: 1, last: 1, fall: 1, slam: Math.max(0, 1 - t / SLAM), broken: Math.max(0, 1 - t / .4) }[this.mode];
+    const grown = { cut: clamp((t / 1.3 - WYBUCH) / .2, 0, 1), launch: 1, combo: 1, last: 1, fall: 1, slam: Math.max(0, 1 - t / SLAM), broken: Math.max(0, 1 - t / .4) }[this.mode];
     this.demon.fly(dt, grown, this.wingsNow(t));
     this.swing += (0 - this.swing) * (1 - Math.exp(-5 * dt));
     for (const m of this.mirrors) { const u = m.userData; u.mat.uniforms.uT.value += dt; u.mat.uniforms.uLit.value *= Math.exp(-4 * dt); u.seam.color.setRGB(1.6 + u.mat.uniforms.uLit.value * 2.4, 1.15 + u.mat.uniforms.uLit.value * 1.8, .4 + u.mat.uniforms.uLit.value); const rise = u.rise ?? 0, tt = this.G.time + u.phase; m.position.y = -12 * (1 - rise) + (HOVER + Math.sin(tt * 1.3) * .18) * rise; m.rotation.z = u.tilt + Math.sin(tt * .9) * .03; m.rotation.x = Math.sin(tt * .7) * .025; const cam = this.G.camera.position, cl = Math.hypot(cam.x, cam.z) || 1, ml = Math.hypot(m.position.x, m.position.z) || 1, front = (cam.x * m.position.x + cam.z * m.position.z) / (cl * ml), want = this.mode === 'cut' ? 1 : 1 - .8 * THREE.MathUtils.smoothstep(front, .15, .6); u.alpha += (want - u.alpha) * (1 - Math.exp(-8 * dt)); u.mat.uniforms.uA.value = u.alpha; u.mat.depthWrite = u.alpha > .9; u.seam.opacity = .25 + .75 * u.alpha; // lustra między kamerą a Królem prawie znikają, żeby nie zasłaniały walki
@@ -117,9 +118,9 @@ export class Lustra extends Ultimate {
 
     if (this.mode === 'cut') { // lustra wyrastają z posadzki jedno po drugim, mag zbiera światło w kosturze
       this.mirrors.forEach((m, j) => { const k = ease(clamp((t - j * .1) / .55, 0, 1)); m.userData.rise = k; const q = k > 0 && k < 1 ? perFrame(.6, dt) : 0; if (q) { fx.burst(V(m.position.x, .3, m.position.z), { n: 4 * q, color: GLASS, speed: 5, up: 6, gravity: 14, life: .5 }); if (Math.random() < .3) this.G.boss.glassSpray?.(V(m.position.x, 0, m.position.z), 2 * q, 6); } if (k > .98 && !m.userData.rung) { m.userData.rung = true; fx.ring(V(m.position.x, .05, m.position.z), GLASS, 4, .6); } });
-      if (Math.floor((t - dt) / .1) !== Math.floor(t / .1) && t < .75) play('krysztal');
-      fx.burst(player.staffTip(), { n: 2 * perFrame(.6, dt), color: LIGHT, speed: 2, size: .3, life: .3 });
-      if (t > 1.3) this.go('launch');
+      if (Math.floor((t - dt) / .1) !== Math.floor(t / .1) && t < .65) play('krysztal');
+      if (t >= CISZA * 1.3 && t - dt < CISZA * 1.3) ucisz(['krysztal'], .012); // cisza przed wybuchem ognia
+      wstep(this, dt); if (t > 1.3) this.go('launch');
     } else if (this.mode === 'launch') { // mag wpada w pierwsze lustro jak promień
       const k = ease(Math.min(1, t / .5)), to = this.standAt(this.seq(0)), gap = V(Math.sin(this.az) * (RING + .5), HIGH + 1, Math.cos(this.az) * (RING + .5)); // przez szczelinę między lustrami, nie przez szkło
       if (k < .5) pos.lerpVectors(this.from, gap, k * 2); else pos.lerpVectors(gap, to, (k - .5) * 2); pos.y += Math.sin(k * Math.PI) * 1.2; player.pose = { x: -.8, z: 0, y: k * Math.PI * 2, arm: 1.2 };
@@ -278,7 +279,7 @@ export class Lustra extends Ultimate {
   }
 
   camera(cam) {
-    if (this.mode === 'cut') { super.camera(cam); return; }
+    if (this.mode === 'cut') { kadr(this, cam, 'krol'); return; }
     const { player, boss, time, fx } = this.G, t = this.t, P = cam.position, L = this.look; let fov = 58, roll = 0;
     if (this.mode === 'launch') { P.copy(this.home).addScaledVector(this.fwd, -9).addScaledVector(this.right, 6).setY(6); L.copy(player.center).lerp(V(0, 3, 0), .5); }
     else if (this.mode === 'combo' || this.mode === 'last') {
