@@ -1,6 +1,6 @@
-import { loadInstruments, hall } from './instruments.js?v=5c2f010f';
+import { loadInstruments, hall } from './instruments.js?v=cb0275b6';
 
-// Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Siedem Kaźni.
+// Muzyka komponowana na żywo: wspólny motyw, który w każdej fazie gra mocniejszy skład, i osobna muzyka na Karę główną.
 const BPM = [0, 126, 140, 156], ULT_BPM = 150;
 /** O ile sekund naprzód planuje nuty: tak długa klatka nie zrobi jeszcze dziury w muzyce. */
 const AHEAD = .25;
@@ -45,7 +45,7 @@ const ROLL = [.55, 0, .3, .3, 1, 0, .5, .3, .55, 0, .3, .3, 1, .4, .5, .5]; // w
 // rytm gitar: 2 akcent, 1 tłumione uderzenie
 const RIFF = [null, null, [2, 0, 1, 1, 0, 1, 1, 0, 2, 0, 1, 1, 0, 1, 1, 1], [2, 1, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 2, 1]];
 const KICK = [null, null, [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0], [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1]];
-// Siedem Kaźni: wszystko kręci się wokół niskiego d, a ciągnie do es (półton wyżej) i as (tryton), więc nigdy nie brzmi pogodnie
+// Kara główna: wszystko kręci się wokół niskiego d, a ciągnie do es (półton wyżej) i as (tryton), więc nigdy nie brzmi pogodnie
 const ROOTS = [38, 38, 39, 38, 41, 39, 38], OTHER = [39, 44, 38, 44, 40, 45, 44]; // na czym stoi riff i dokąd uderza w drugiej połowie taktu
 const DOOM = [2, 0, 0, 1, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 0, 1], RAGE = [2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 2, 1]; // najpierw ciężki krok, potem pościg
 const CHANT = { 0: 0, 3: 0, 6: 1, 8: 0, 11: 0, 14: -1 }; // skandowanie mnichów: kiedy i o ile półtonów od podstawy
@@ -258,7 +258,7 @@ export class Band {
     if (s === 0) { if (bar % 8 === 0) { this.hit('crash', t, 1); this.hit('boom', t, .7); } this.note('organ', ch.r, t, len * 15, .8, .15); if (B) for (const m of ch.t) this.note('organ', m, t, len * 15, .5, .15); }
   }
 
-  // ---------- Siedem Kaźni
+  // ---------- Kara główna
   /** Przywołanie: serce bije coraz mocniej, mnisi trzymają zgrzytający półton, gitara wyje na dole. */
   gather(t) {
     this.hit('boom', t, 1); this.hit('riser', t, .5, 1);
@@ -339,7 +339,7 @@ export class Band {
       for (const [at, n, l] of [[2.95, 79, .55], [3.5, 82, .3], [3.8, 81, .5], [4.3, 76, .35], [4.65, 74, 3.4]]) this.note('brass', n - 12, t + at, l, .85, .2); this.hit('boom', t + 7.4, .8);
     }
   }
-  // ---------- Przejęcie orkiestry (Siedem Kaźni na Dyrygenta)
+  // ---------- Przejęcie orkiestry (Kara główna na Dyrygenta)
   /** Wyrwanie batuty: werbel się zagęszcza, a gdy batuta trafia do maga, cała orkiestra bierze oddech. */
   seize(t) {
     for (let i = 0, at = 0; at < .75; i++) { this.hit('snare', t + at, .15 + at * .7); at += .09 - Math.min(.05, i * .006); }

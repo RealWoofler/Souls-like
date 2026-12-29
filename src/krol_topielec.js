@@ -5,8 +5,8 @@
  * Tory, chwile i trafienia liczy krol.js. Pozy jak w krol_ruch.js, tylko dla proporcji Topielca (długie ręce, barki nisko i z przodu).
  */
 import * as THREE from 'three';
-import { lukT } from './krol_klatka.js?v=5c2f010f';
-import { lukA } from './krol_sceny.js?v=5c2f010f';
+import { lukT } from './krol_klatka.js?v=cb0275b6';
+import { lukA } from './krol_sceny.js?v=cb0275b6';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const CIALO = ['p', 'h', 'c', 'g'];
 

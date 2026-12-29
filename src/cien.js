@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { stab } from './music.js?v=5c2f010f';
-import { arc, plunge, inPale } from './batuta.js?v=5c2f010f';
-import { poglos } from './fale.js?v=5c2f010f';
-import { toon } from './toon.js?v=5c2f010f';
-import { fresh, dart } from './dyrygent_ruch.js?v=5c2f010f';
-import { Taniec } from './dyrygent_taniec.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { stab } from './music.js?v=cb0275b6';
+import { arc, plunge, inPale } from './batuta.js?v=cb0275b6';
+import { poglos } from './fale.js?v=cb0275b6';
+import { toon } from './toon.js?v=cb0275b6';
+import { fresh, dart } from './dyrygent_ruch.js?v=cb0275b6';
+import { Taniec } from './dyrygent_taniec.js?v=cb0275b6';
 
 const V = (...a) => new THREE.Vector3(...a), TAU = Math.PI * 2, { clamp } = THREE.MathUtils;
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };

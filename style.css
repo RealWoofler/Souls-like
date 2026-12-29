@@ -176,7 +176,7 @@ body:has(#overlay:not([hidden])) #hud { opacity: 0; } /* pod menu i pauzą HUD z
 .wybor .miejsce b { font-size: 14px; font-weight: 400; white-space: nowrap; }
 .wybor .miejsce:hover { border-color: var(--g); }
 .wybor .miejsce[aria-pressed="true"] { color: var(--g3); background: #24160f; border-color: var(--g); box-shadow: 0 0 0 1px var(--g), 0 0 16px rgba(227, 183, 92, .25); }
-.karty { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 4px; }
+.karty { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 4px; max-width: calc(94px * var(--w, 7)); margin: 0 auto; }
 .wybor .karta { position: relative; width: 90px; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 4px 0 0; color: var(--dim); background: none; border: 0; cursor: pointer; font-family: var(--serif); }
 .wybor .karta svg { width: 54px; height: 54px; padding: 12px; border-radius: 50%; border: 1.5px solid #5a4424; background: radial-gradient(circle at 50% 36%, #2a1a13, #0b0605 72%);
   box-shadow: 0 0 0 2px rgba(11, 6, 5, .9); opacity: .72; transition: transform .15s, opacity .15s, border-color .15s, box-shadow .15s; }

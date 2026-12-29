@@ -1,37 +1,37 @@
-import { parryBurst } from './odbicie.js?v=5c2f010f';
+import { parryBurst } from './odbicie.js?v=cb0275b6';
 import * as THREE from 'three';
-import { createWorld, ARENA_R } from './world.js?v=5c2f010f';
-import { Fx } from './fx.js?v=5c2f010f';
-import { Input } from './input.js?v=5c2f010f';
-import { Arena } from './arena.js?v=5c2f010f';
-import { Player } from './player.js?v=5c2f010f';
-import { Boss } from './boss.js?v=5c2f010f';
-import { Dyrygent } from './dyrygent.js?v=5c2f010f';
-import { Orbs } from './orbs.js?v=5c2f010f';
-import { Melee } from './wrecz.js?v=5c2f010f';
-import { Spells } from './spells.js?v=5c2f010f';
-import { Hud, BOSS_LOOK } from './hud.js?v=5c2f010f';
-import { Ultimate } from './ultimate.js?v=5c2f010f';
-import { Takeover } from './przejecie.js?v=5c2f010f';
-import { Lustra } from './lustra.js?v=5c2f010f';
-import { Shards } from './shards.js?v=5c2f010f';
-import { Finale } from './finale.js?v=5c2f010f';
-import { LastBeat } from './ostatni_takt.js?v=5c2f010f';
-import { Picker, loadout } from './wybor.js?v=5c2f010f';
-import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=5c2f010f';
-import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=5c2f010f';
-import { Krol, bryly as bryly_krola } from './krol.js?v=5c2f010f';
-import { KrolKoniec } from './krol_koniec.js?v=5c2f010f';
-import { updateMusic, setScore } from './music.js?v=5c2f010f';
-import { dzwiekZaklec } from './czar_dzwiek.js?v=5c2f010f';
-import { Settings } from './ustawienia.js?v=5c2f010f';
-import { warm, rozgrzej } from './rozgrzewka.js?v=5c2f010f';
-import { Przygotowanie } from './przygotowanie.js?v=5c2f010f';
-import { Score } from './wynik.js?v=5c2f010f';
-import { Bezcielesny as Mgielny } from './bezcielesny.js?v=5c2f010f';
-import { MglaKoniec } from './mgla_koniec.js?v=5c2f010f';
-import { Zacmienie } from './mgla_super.js?v=5c2f010f';
-import { kartka } from './kartka.js?v=5c2f010f';
+import { createWorld, ARENA_R } from './world.js?v=cb0275b6';
+import { Fx } from './fx.js?v=cb0275b6';
+import { Input } from './input.js?v=cb0275b6';
+import { Arena } from './arena.js?v=cb0275b6';
+import { Player } from './player.js?v=cb0275b6';
+import { Boss } from './boss.js?v=cb0275b6';
+import { Dyrygent } from './dyrygent.js?v=cb0275b6';
+import { Orbs } from './orbs.js?v=cb0275b6';
+import { Melee } from './wrecz.js?v=cb0275b6';
+import { Spells } from './spells.js?v=cb0275b6';
+import { Hud, BOSS_LOOK } from './hud.js?v=cb0275b6';
+import { Ultimate } from './ultimate.js?v=cb0275b6';
+import { Takeover } from './przejecie.js?v=cb0275b6';
+import { Lustra } from './lustra.js?v=cb0275b6';
+import { Shards } from './shards.js?v=cb0275b6';
+import { Finale } from './finale.js?v=cb0275b6';
+import { LastBeat } from './ostatni_takt.js?v=cb0275b6';
+import { Picker, loadout } from './wybor.js?v=cb0275b6';
+import { initAudio, pauseAudio, cutAudio, play } from './audio.js?v=cb0275b6';
+import { loadModels, prefetchDyrygent, loadDyrygent, prefetchKrol, loadKrol } from './models.js?v=cb0275b6';
+import { Krol, bryly as bryly_krola } from './krol.js?v=cb0275b6';
+import { KrolKoniec } from './krol_koniec.js?v=cb0275b6';
+import { updateMusic, setScore } from './music.js?v=cb0275b6';
+import { dzwiekZaklec } from './czar_dzwiek.js?v=cb0275b6';
+import { Settings } from './ustawienia.js?v=cb0275b6';
+import { warm, rozgrzej } from './rozgrzewka.js?v=cb0275b6';
+import { Przygotowanie } from './przygotowanie.js?v=cb0275b6';
+import { Score } from './wynik.js?v=cb0275b6';
+import { Bezcielesny as Mgielny } from './bezcielesny.js?v=cb0275b6';
+import { MglaKoniec } from './mgla_koniec.js?v=cb0275b6';
+import { Zacmienie } from './mgla_super.js?v=cb0275b6';
+import { kartka } from './kartka.js?v=cb0275b6';
 
 const canvas = document.getElementById('game'), overlay = document.getElementById('overlay'), startBtn = document.getElementById('menu-btn');
 const world = createWorld(canvas);
@@ -138,11 +138,11 @@ function menu(title, text, button) {
 
 // ---------- wybór przeciwnika
 const BOSSES = {
-  malgor: { make: () => malgor, name: 'Malgor', note: 'Pożera i kradnie zaklęcia', won: ['Zwycięstwo', 'Malgor oddał wszystko, co pożarł.'], lost: (f, left) => ['Pożarty', `Padłeś w fazie ${f} z 3. Malgorowi zostało ${left}% życia.`], text: 'Malgor żywi się magią i właśnie wyczuł twoją. Pokonaj go, zanim cię dopadnie.' },
-  dyrygent: { make: () => new Dyrygent(G), name: 'Dyrygent', note: 'Walczy w rytm, w trzech aktach', won: ['Kurtyna', 'Metronom stanął, a ostatni takt należał do ciebie.'], lost: (f, left) => ['Wypadłeś z rytmu', `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][f - 1]} akcie. Dyrygentowi zostało ${left}% życia.`], text: 'Każdy jego cios pada w takt. Słuchaj muzyki, patrz na wahadło i odbijaj serie.' },
-  krol: { make: () => new Krol(G), name: 'Zatopiony Król', note: 'Trzy fazy: toń, tafla i pęknięta tafla', won: ['Zwycięstwo', 'Tafla pękła razem z nim.'], lost: (f, left) => ['Wciągnięty w toń', `Padłeś ${['w toni', 'na tafli', 'na pękniętej tafli'][f - 1]}, w fazie ${f} z 3. Królowi zostało ${left}% życia.`], text: 'Zatopiona sala tronowa. Król jest powolny, ale sięga daleko: łańcuchem, falą i koralem. Potem otwiera taflę i walczy z dwóch światów naraz: kiedy zniknie po drugiej stronie, skocz za nim (Spacja w powietrzu). Na koniec tafla pęka: sam wybierasz ostrze albo kostur (C).' },
+  malgor: { make: () => malgor, name: 'Malgor', sin: 'Gluttony', note: 'Pożera i kradnie zaklęcia', won: ['Zwycięstwo', 'Malgor oddał wszystko, co pożarł.'], lost: (f, left) => ['Pożarty', `Padłeś w fazie ${f} z 3. Malgorowi zostało ${left}% życia.`], text: 'Malgor żywi się magią i właśnie wyczuł twoją. Pokonaj go, zanim cię dopadnie.' },
+  dyrygent: { make: () => new Dyrygent(G), name: 'Dyrygent', sin: 'Pride', note: 'Walczy w rytm, w trzech aktach', won: ['Kurtyna', 'Metronom stanął, a ostatni takt należał do ciebie.'], lost: (f, left) => ['Wypadłeś z rytmu', `Padłeś w ${['pierwszym', 'drugim', 'trzecim'][f - 1]} akcie. Dyrygentowi zostało ${left}% życia.`], text: 'Każdy jego cios pada w takt. Słuchaj muzyki, patrz na wahadło i odbijaj serie.' },
+  krol: { make: () => new Krol(G), name: 'Zatopiony Król', sin: 'Greed', note: 'Trzy fazy: toń, tafla i pęknięta tafla', won: ['Zwycięstwo', 'Tafla pękła razem z nim.'], lost: (f, left) => ['Wciągnięty w toń', `Padłeś ${['w toni', 'na tafli', 'na pękniętej tafli'][f - 1]}, w fazie ${f} z 3. Królowi zostało ${left}% życia.`], text: 'Zatopiona sala tronowa. Król jest powolny, ale sięga daleko: łańcuchem, falą i koralem. Potem otwiera taflę i walczy z dwóch światów naraz: kiedy zniknie po drugiej stronie, skocz za nim (Spacja w powietrzu). Na koniec tafla pęka: sam wybierasz ostrze albo kostur (C).' },
 };
-BOSSES.mgla = { make: () => new Mgielny(G), name: 'Bezcielesny', note: 'Wyrasta z mgły, bije z każdej strony', won: ['Zwycięstwo', 'Księżyc zabrał to, co z niego zostało.'], lost: (f, left) => ['Rozcięty', `Padłeś ${['pod księżycem', 'w czerni', 'w środku nocy'][f - 1]}, w fazie ${f} z 3. Bezcielesnemu zostało ${left}% życia.`], text: 'Rozpływa się po całej podłodze i wyrasta tam, gdzie zbiera się mgła. Patrz pod nogi, nie stój w miejscu i uważaj na księżyc, bo on też patrzy.' };
+BOSSES.mgla = { make: () => new Mgielny(G), name: 'Bezcielesny', sin: 'Envy', note: 'Wyrasta z mgły, bije z każdej strony', won: ['Zwycięstwo', 'Księżyc zabrał to, co z niego zostało.'], lost: (f, left) => ['Rozcięty', `Padłeś ${['pod księżycem', 'w czerni', 'w środku nocy'][f - 1]}, w fazie ${f} z 3. Bezcielesnemu zostało ${left}% życia.`], text: 'Rozpływa się po całej podłodze i wyrasta tam, gdzie zbiera się mgła. Patrz pod nogi, nie stój w miejscu i uważaj na księżyc, bo on też patrzy.' };
 BOSS_LOOK.mgla = { color: '#dfe8f2', icon: '<path d="M20 5c5 4 7 8 7 13 0 7 4 9 5 17H8c1-8 5-10 5-17 0-5 2-9 7-13z"/><path d="M15 18l4 2M25 18l-4 2"/>' };
 const malgor = G.boss, kazn = G.ult, przejecie = new Takeover(G, kazn), lustra = new Lustra(G, kazn), egzekucja = G.finale, takt = new LastBeat(G), koniecKrola = new KrolKoniec(G), made = {}, bosses = document.getElementById('bossowie'), toMenu = document.getElementById('do-menu'), settingsBtn = document.getElementById('opcje-btn');
 /** Modele Dyrygenta rozpakowują się przy pierwszym wyborze; do tego czasu ich nie ma. */
@@ -217,7 +217,7 @@ for (const b of quit.list) {
     b.el.blur(); cutAudio(); b.go();
   };
 }
-const intro = () => menu('Siedem Kaźni', BOSSES[G.bossId].text, 'Walcz');
+const intro = () => menu('CAPITAL SIN', BOSSES[G.bossId].text, 'Walcz');
 
 function reset() {
   slowT = 0; snap = true; G.camFlip = 0;

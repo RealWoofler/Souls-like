@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { V, UP, TAU, PAL, ZAR, PRO, OUT, ink, free, attrs, rnd, num, clamp, sm, piorun, wypchniete, krater, zuzel, bryla, gruz } from './czar_baza.js?v=5c2f010f';
-import { NIEBO, przed } from './czar_niebo.js?v=5c2f010f';
-import { ZARK, KOSC } from './czar_kosci.js?v=5c2f010f';
-import { jezyki, rozbryzg, iskry, dym, pekniecie, grot, Pasmo } from './rysy.js?v=5c2f010f';
+import { V, UP, TAU, PAL, ZAR, PRO, OUT, ink, free, attrs, rnd, num, clamp, sm, piorun, wypchniete, krater, zuzel, bryla, gruz } from './czar_baza.js?v=cb0275b6';
+import { NIEBO, przed } from './czar_niebo.js?v=cb0275b6';
+import { ZARK, KOSC } from './czar_kosci.js?v=cb0275b6';
+import { jezyki, rozbryzg, iskry, dym, pekniecie, grot, Pasmo } from './rysy.js?v=cb0275b6';
 
 /**
  * Wygląd połączeń zaklęć. Zasady, czasy i obrażenia liczą polaczenia.js, spells.js, nowe.js i zacmienie.js.

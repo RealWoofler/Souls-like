@@ -1,7 +1,7 @@
-import { initMusic, stopMusic } from './music.js?v=5c2f010f';
+import { initMusic, stopMusic } from './music.js?v=cb0275b6';
 
 // Efekty to nagrania z dzwieki/gra, złożone skryptem dzwieki/miksuj.py. Muzykę gra osobno music.js.
-let ctx = null, bus, swiat; // swiat: wszystko poza dźwiękami Cięcia Ciszy, które wtedy grają same
+let ctx = null, bus, swiat, brud; // swiat: wszystko poza dźwiękami Cięcia Ciszy, które wtedy grają same
 const level = { music: 1, fx: 1 }, knob = {}; // głośność z ustawień; 1 to gra bez żadnej zmiany
 /** Głośność muzyki ('music') albo efektów ('fx'), działa od razu. */
 export function setVolume(k, v) { level[k] = v; knob[k]?.gain.setTargetAtTime(v, ctx.currentTime, .015); }
@@ -38,6 +38,9 @@ const SOUNDS = {
   mgwd: [4, .5], mgzam: [3, .62], mgcel: [2, .5], mggil: [3, .72], mgkal: [3, .6], mgplet: [4, .7], mgszp: [4, .85, .04], mgpch: [4, .9, .04], mgrzut: [3, .6, .05], mgdlon: [3, 1.2, .03], mglap: [3, .95, .04], mgpal: [3, .75, .04], mgwbi: [2, .85, .04], mgobr: [4, .7, .04],
   mgost: [3, 1.1, .03], mgskok: [3, 1, .03], mgtep: [4, .62, .03], mgdos: [3, .45, .05], mgzni: [3, .65, .04], mgwyr: [3, .6, .04], mgsunt: [1, .5], mgroz: [1, .85], mgzbi: [1, .75], mgwst: [2, 1.1, .03], mgprom: [2, 1.05, .03], mgwyb: [3, 1.15, .03], mgpromt: [1, 1], mgkon: [2, 1.15, .03],
   mgtwarz: [1, .95], mgpatrz: [2, 1.2, .02], mgsplit: [2, .85, .03], mgspad: [4, 1, .04], mgpus: [2, .5, .05], mghuk: [3, .55, .05], mgpek: [2, 1, .04], mgcien: [3, .75, .03], mgkont: [3, .6, .02], mgogl: [2, 1.15], mgdysz: [1, .6], mgkoniec: [1, 1.2], mgzabr: [1, 1.15], mgszarp: [3, 1, .03], mgzryw: [1, 1.15], mgolb: [1, 1.2], mgpeln: [1, 1.3], mgzac: [1, 1], mgciec: [3, 1, .03], mgpelz: [1, 1.35], mgoczy: [1, 1.1], mgost2: [1, .9],
+  // Odroczony wyrok: wyroknac z numerem nacięcia (1-10, każde wyżej), wyrokmlot w chwili uderzenia o posadzkę, wyrokfinal z liczbą nacięć (tyle ran co 0,035 s, tym mocniej), wyrokslad z numerem (od 0) przy każdym pęknięciu śladu u Malgora
+  // Ostatnie słowo: slowocisza na początku bezruchu, slowokrzyk gdy ogień bucha z karku, slowopudlo gdy nikt nie trafił; dwa ostatnie same ucinają ciszę
+  wyroknac: [5, .42, .02], wyrokmlot: [3, 1.35, .03], wyrokfinal: [10, 1.35, .02], wyrokslad: [4, 1.1, .03], slowocisza: [2, .38], slowokrzyk: [3, 2.7, .02], slowopudlo: [2, .55, .04],
   // menu „Jedna kartka”: papier zrywany z zęba, ząb wbity w drewno, stempel z farbą; przy wyborze bossa grają po sobie jako jeden gest (0, 0,25 i 0,40 s)
   // kdarcie: odbitka starej areny drze się i spada, od chwili pęknięcia (kartka_arena.js), ok. 0,15 s po kliknięciu; leży pod zębem i stemplem
   // do walki, bardzo cicho: kstrzep to strzęp paska życia, kznak odbity znak gotowego zaklęcia
@@ -48,8 +51,9 @@ const SOUNDS = {
   swbk: [2, 1.3, .02], swbd: [2, 1.15, .02], swbw: [2, 1.15, .02], swciag: [2, .85], swybuch: [2, 1.6, .02], win: [1, .8], lose: [1, .85],
 };
 /** Siła uderzenia podana w play(nazwa, siła): 1 zwykłe, .5 lekkie, 1.5 mocne; zmienia i głośność, i wysokość. */
-const silny = (s) => Math.min(1.6, Math.max(.3, s ?? 1)), MOC = { kstempel: silny, kzab: silny, kpapier: silny, kdarcie: silny };
-const RATES = { kstempel: (s) => 1.12 - .12 * silny(s), kzab: (s) => 1.08 - .08 * silny(s), swciag: (w) => w > .3 && w < .7 ? .456 / w : 1, sobc: (n = 1) => [1, .93, .85][n - 1] ?? 1, kielich: (i = 0) => [1, 1.06, 1.12, 1.19, 1.26, 1.33, 1.41][i] ?? 1, heart: (k = 0) => 1 + .14 * k, shard: (i = 1) => .84 + .06 * Math.min(8, i), star: (i = 0) => [.94, 1, .94, 1.12, 1.06, 1.2][i] ?? 1 }; // seria odłamków i kolejne kaźnie pną się w górę
+const ile10 = (n) => Math.min(10, Math.max(1, Math.round(n ?? 5))), silny = (s) => Math.min(1.6, Math.max(.3, s ?? 1)), MOC = { kstempel: silny, kzab: silny, kpapier: silny, kdarcie: silny, wyrokfinal: (n) => .62 + .042 * ile10(n) };
+const WERSJA = { wyrokfinal: (n) => ile10(n) - 1 }; // nagranie wybrane wprost, a nie losowo
+const RATES = { wyrokslad: (i = 0) => 1 + .03 * Math.min(8, i), wyroknac: (n) => 1 + .045 * (ile10(n ?? 1) - 1), kstempel: (s) => 1.12 - .12 * silny(s), kzab: (s) => 1.08 - .08 * silny(s), swciag: (w) => w > .3 && w < .7 ? .456 / w : 1, sobc: (n = 1) => [1, .93, .85][n - 1] ?? 1, kielich: (i = 0) => [1, 1.06, 1.12, 1.19, 1.26, 1.33, 1.41][i] ?? 1, heart: (k = 0) => 1 + .14 * k, shard: (i = 1) => .84 + .06 * Math.min(8, i), star: (i = 0) => [.94, 1, .94, 1.12, 1.06, 1.2][i] ?? 1 }; // seria odłamków i kolejne kaźnie pną się w górę
 for (const [n, s] of Object.entries({ mgwd: .42, mgzam: .9, mgcel: .85, mggil: 1.1, mgkal: .86, mgplet: 1 })) RATES[n] = (w = s) => Math.min(1.8, Math.max(.6, s / w)); // zamach: tempo takie, żeby nagranie skończyło się razem z nim
 /** Wyrównanie wersji: nagrania tego samego dźwięku różnią się głośnością do 5,6 dB, więc każde ma mnożnik do ich średniej (zmierzone filtrem słuchu, najgłośniejsze 0,1 s). */
 const EVEN = {
@@ -57,7 +61,7 @@ const EVEN = {
   thud: [1.12, .86, 1.04], crack: [.76, 1.46, .90], chain: [.85, 1.29, .91], drip: [.92, 1.19, .91], kielich: [1.09, .90, 1.02], krol: [.90, 1.11],
 };
 const PETLA = .1, W_CISZY = new Set(['ciszas', 'ciszac', 'ciszau', 'ciszaw', 'heart']); // zapas z obu stron pętli (czary.py); dźwięki, które słychać, gdy w Cięciu Ciszy milknie świat
-const GEST = ['kpapier', 'kzab', 'kstempel', 'kdarcie'], UCINA = { kdarcie: ['kdarcie', 'kpapier'], kpapier: GEST, kzab: ['kzab'], kstempel: ['kstempel'], kstrzep: ['kstrzep'], kznak: ['kznak'] }; // nowy dźwięk menu ucina poprzedni, a nowa kartka cały poprzedni gest
+const GEST = ['kpapier', 'kzab', 'kstempel', 'kdarcie'], UCINA = { slowokrzyk: ['slowocisza'], slowopudlo: ['slowocisza'], kdarcie: ['kdarcie', 'kpapier'], kpapier: GEST, kzab: ['kzab'], kstempel: ['kstempel'], kstrzep: ['kstrzep'], kznak: ['kznak'] }; // nowy dźwięk menu ucina poprzedni, a nowa kartka cały poprzedni gest
 const GAP = .035, VOICES = 4; // ten sam dźwięk nie odpala się dwa razy naraz i nie tworzy ściany hałasu
 
 // Pliki ściągają się od razu, ale najwyżej LINES naraz (przy 230 naraz przeglądarce kończyło się miejsce i część przepadała), a rozpakowują, gdy przeglądarka pozwoli na dźwięk.
@@ -68,7 +72,7 @@ const BOSS = {
   dyrygent: 'baton charge crack dash draw lunge sever snap stagger thud whoosh boom slash carve',
   krol: 'splash drip kroki pancerz glewia szklo pekniecie krysztal plyta swist krol dzwon strumien kielich charge carve chain crumble dash draw rip skid slash snap stagger thud crack boom',
 };
-const MAGE = new Set('bolt hit jump ready perfect shield parry hurt deny shard naboj ciezki trafc gotowe zryw ignite odbicie tarcza zgrzyt niebo niebop iskra slonce sloncu ciszas ciszac ciszau ciszaw koscr koscw kosct koscg koscz kosck sob sobc sobl sobu burzas burzah burzaf stoss stost stosf wirogs wirogt cburzas cburzaz cburzat wirks wirkc wirkt blizs blizt blizf swbk swbd swbw swciag swybuch kpapier kzab kstempel kdarcie kstrzep kznak'.split(' ')), BLADE = new Set('c1 c2 c3 c4 final wzlot lot1 lot2 lot3 obrot spad wbicie pchn gradk doskok zrywc wybicie wybicieZ idealne kontra kontrah ostrzy widma widmo wir przeb rozcie slup cios zar'.split(' '));
+const MAGE = new Set('bolt hit jump ready perfect shield parry hurt deny shard naboj ciezki trafc gotowe zryw ignite odbicie tarcza zgrzyt niebo niebop iskra slonce sloncu ciszas ciszac ciszau ciszaw koscr koscw kosct koscg koscz kosck sob sobc sobl sobu burzas burzah burzaf stoss stost stosf wirogs wirogt cburzas cburzaz cburzat wirks wirkc wirkt blizs blizt blizf swbk swbd swbw swciag swybuch kpapier kzab kstempel kdarcie kstrzep kznak wyroknac wyrokmlot wyrokfinal wyrokslad slowocisza slowokrzyk slowopudlo'.split(' ')), BLADE = new Set('c1 c2 c3 c4 final wzlot lot1 lot2 lot3 obrot spad wbicie pchn gradk doskok zrywc wybicie wybicieZ idealne kontra kontrah ostrzy widma widmo wir przeb rozcie slup cios zar'.split(' '));
 BOSS.mgla = Object.keys(SOUNDS).filter((n) => n.startsWith('mg')).join(' ');
 for (const k in BOSS) BOSS[k] = new Set(BOSS[k].split(' '));
 /** Kolejka pobrań. Działa w osobnym wątku, bo w głównym czekałaby na wczytywanie modeli; dlatego nie sięga po nic spoza siebie. send(numer, dane): udało się, bez danych: przepadło po wszystkich próbach. */
@@ -88,7 +92,7 @@ let id = 'malgor'; try { id = localStorage.getItem('boss') || id; } catch { /* b
 /** Mag i przyciski, potem wybrany boss (przy Królu także ostrze maga), na końcu reszta. */
 const rank = ({ name }) => MAGE.has(name) ? 0 : BOSS[id]?.has(name) || id === 'krol' && BLADE.has(name) ? 1 : 2;
 const jobs = [], lost = new Set();
-const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => new Promise((done) => jobs.push({ id: jobs.length, name, url: new URL(`./dzwieki/gra/${name}${i + 1}.ogg?v=5c2f010f`, document.baseURI).href, done })))]));
+const files = Object.fromEntries(Object.entries(SOUNDS).map(([name, [n]]) => [name, Array.from({ length: n }, (_, i) => new Promise((done) => jobs.push({ id: jobs.length, name, url: new URL(`./dzwieki/gra/${name}${i + 1}.ogg?v=cb0275b6`, document.baseURI).href, done })))]));
 const got = (k, data) => { if (data) jobs[k].done(data); else { lost.add(k); console.warn('Brak dźwięku', jobs[k].url); } }, tell = (list) => list.map(({ id, url }) => ({ id, url }));
 let ask; const here = () => { ask = pool(got, LINES, AGAIN); };
 try {
@@ -120,9 +124,10 @@ export function initAudio() {
   bus = ctx.createGain(); bus.gain.value = .45; bus.connect(limit);
   for (const k in level) { knob[k] = ctx.createGain(); knob[k].gain.value = level[k]; knob[k].connect(vol); }
   limit.connect(knob.fx); initMusic(ctx, knob.music); swiat = ctx.createGain(); swiat.connect(bus);
+  const ciemny = ctx.createBiquadFilter(); ciemny.type = 'lowpass'; ciemny.frequency.value = 2400; brud = ctx.createWaveShaper(); brud.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 3.2) * .55); brud.connect(ciemny).connect(swiat); // zaklęcia skradzione przez Malgora
   for (const name in files) {
     bank[name] = []; state[name] = { last: -1, at: -1, on: [] };
-    for (const [i, f] of files[name].entries()) f.then((b) => b && ctx.decodeAudioData(b)).then((b) => { if (b) { b.even = EVEN[name]?.[i] ?? 1; bank[name].push(b); } }).catch((e) => console.warn('Zły dźwięk', name, e));
+    for (const [i, f] of files[name].entries()) f.then((b) => b && ctx.decodeAudioData(b)).then((b) => { if (b) { b.even = EVEN[name]?.[i] ?? 1; b.nr = i; bank[name].push(b); } }).catch((e) => console.warn('Zły dźwięk', name, e));
   }
 }
 
@@ -149,8 +154,9 @@ export function quake() {
 /** Wycisza nowe dźwięki, np. przy przewijaniu sceny w treningu. */
 export function mute(on) { muted = on; }
 
-/** vol: mnożnik głośności, petla: gra w kółko, aż ktoś ją uciszy (trwa). */
-export function play(name, arg, { vol: k = 1, petla = false } = {}) {
+const NIZEJ = .74; // o tyle niżej i wolniej gra zaklęcie skradzione
+/** vol: mnożnik głośności, petla: gra w kółko, aż ktoś ją uciszy (trwa), zly: wersja skradziona przez Malgora, niższa i brudniejsza. */
+export function play(name, arg, { vol: k = 1, petla = false, zly = false } = {}) {
   if (muted || !ctx || ctx.state !== 'running') return;
   if (!SOUNDS[name]) { console.warn('Nie ma dźwięku', name); return; } // literówka w nazwie nie może zatrzymać gry
   if (lost.size) retry(name);
@@ -158,12 +164,12 @@ export function play(name, arg, { vol: k = 1, petla = false } = {}) {
   if (!set.length || now - s.at < GAP) return;
   if (UCINA[name]) ucisz(UCINA[name], .008);
   // nigdy dwa razy z rzędu ta sama wersja
-  let i = Math.floor(Math.random() * set.length); if (i === s.last && set.length > 1) i = (i + 1) % set.length;
+  let i = Math.floor(Math.random() * set.length); if (i === s.last && set.length > 1) i = (i + 1) % set.length; if (WERSJA[name]) i = Math.max(0, set.findIndex((b) => b.nr === WERSJA[name](arg)));
   s.last = i; s.at = now;
   if (s.on.length >= VOICES) { const old = s.on.shift(); old.g.gain.setTargetAtTime(0, now, .03); old.src.stop(now + .15); }
   const src = ctx.createBufferSource(), g = ctx.createGain(), voice = { src, g, s };
-  src.buffer = set[i]; src.playbackRate.value = (RATES[name]?.(arg) ?? 1) * (1 + (Math.random() * 2 - 1) * spread); g.gain.value = petla ? 0 : vol * k * set[i].even * (MOC[name]?.(arg) ?? 1);
-  src.connect(g); g.connect(W_CISZY.has(name) ? bus : swiat); s.on.push(voice);
+  src.buffer = set[i]; src.playbackRate.value = (RATES[name]?.(arg) ?? 1) * (1 + (Math.random() * 2 - 1) * spread) * (zly ? NIZEJ : 1); g.gain.value = petla ? 0 : vol * k * set[i].even * (MOC[name]?.(arg) ?? 1);
+  src.connect(g); g.connect(zly ? brud : W_CISZY.has(name) ? bus : swiat); s.on.push(voice);
   if (petla) { const { duration: d } = src.buffer; src.loop = true; src.loopStart = PETLA; src.loopEnd = d - PETLA; src.start(0, PETLA + Math.random() * (d - 2 * PETLA)); } else src.start();
   src.onended = () => { const k = s.on.indexOf(voice); if (k >= 0) s.on.splice(k, 1); };
   return voice;

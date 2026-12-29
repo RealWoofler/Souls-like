@@ -6,9 +6,9 @@
  * Im mniej życia, tym częściej i mocniej ciało samo się szarpie, a luźne płyty odchodzą dalej. Tory, chwile i trafienia liczy krol.js.
  */
 import * as THREE from 'three';
-import { luk } from './krol_topielec.js?v=5c2f010f';
-import { islands } from './krol_cialo.js?v=5c2f010f';
-import { A } from './krol_sceny.js?v=5c2f010f';
+import { luk } from './krol_topielec.js?v=cb0275b6';
+import { islands } from './krol_cialo.js?v=cb0275b6';
+import { A } from './krol_sceny.js?v=cb0275b6';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const CIALO = ['p', 'h', 'c', 'g'], mix = (a, b, k) => a.map((v, j) => lerp(v, b[j], k));
 

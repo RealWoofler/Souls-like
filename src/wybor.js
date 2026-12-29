@@ -1,6 +1,8 @@
-import { SPELLS, SLOTS } from './spells.js?v=5c2f010f';
+import { SPELLS, SLOTS } from './spells.js?v=cb0275b6';
 
 const SAVE = 'zaklecia', all = [];
+/** Znak z kartki obok karty zaklęcia: nowe zaklęcie potrzebuje tylko pliku obrazy/menu/znak_<id>.webp. */
+const znak = (b, id) => { b.dataset.z = id; b.style.setProperty('--z', `url(${new URL(`obrazy/menu/znak_${id}.webp`, document.baseURI)})`); };
 const valid = (ids) => Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3 && ids.every((id) => SPELLS.some((s) => s.id === id));
 
 /** Zestaw z poprzedniej gry albo trzy pierwsze zaklęcia. */
@@ -23,13 +25,14 @@ export class Picker {
       row.append(b); return b;
     });
     this.cards = SPELLS.map((s) => {
-      const b = el('button', 'karta'); b.style.setProperty('--c', s.color); b.dataset.id = b.dataset.z = s.id;
+      const b = el('button', 'karta'); b.style.setProperty('--c', s.color); b.dataset.id = s.id; znak(b, s.id);
       b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${s.icon}</svg><b>${s.name}</b><span>${s.hint}</span><kbd></kbd>`;
       b.onclick = (e) => { this.put(s.id, this.slot); if (e.detail) { b.blur(); if (b.matches(':hover')) this.over = s.id; this.describe(); } }; // po kliknięciu myszą karta nie zostaje zaznaczona, więc klawisz działa tylko na tę pod kursorem
       b.onpointerenter = b.onfocus = () => { this.over = s.id; this.describe(); }; b.onpointerleave = b.onblur = () => { this.over = null; this.describe(); };
       cards.append(b); return b;
     });
     this.opis = el('p', 'opis'); // nazwa i opis zaklęcia pod kursorem, a bez kursora tego z wybranego klawisza
+    cards.style.setProperty('--w', Math.ceil(SPELLS.length / Math.ceil(SPELLS.length / 7))); // najwyżej siedem w rzędzie, a przy większej liczbie równe rzędy
     box.append(row, cards, this.opis);
     addEventListener('keydown', (e) => {
       if (e.repeat || this.G.quiet?.()) return;
@@ -52,7 +55,7 @@ export class Picker {
   draw() {
     const { hand } = this.G.spells;
     this.slots.forEach((b, i) => {
-      const s = hand[i]; b.style.setProperty('--c', s.color); b.setAttribute('aria-pressed', i === this.slot); b.dataset.z = s.id;
+      const s = hand[i]; b.style.setProperty('--c', s.color); b.setAttribute('aria-pressed', i === this.slot); znak(b, s.id);
       b.innerHTML = `<kbd>${s.key}</kbd><svg viewBox="0 0 40 40" aria-hidden="true">${s.icon}</svg><b>${s.name}</b>`;
     });
     for (const c of this.cards) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { zestaw, jezyki, iskry, ZAR } from './rysy.js?v=5c2f010f';
+import { zestaw, jezyki, iskry, ZAR } from './rysy.js?v=cb0275b6';
 
 /** Wspólne części wyglądów zaklęć (czar_*.js): barwy, piorun, pancerz z pękających płyt, bryły, które się rozlatują, krater i błysk przy kosturze. Ogień jest ten sam, co na karku maga (plomien.js). */
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), num = (v = 0) => ({ value: v }), { clamp, lerp, smoothstep: sm } = THREE.MathUtils;

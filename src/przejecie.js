@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { Ultimate } from './ultimate.js?v=5c2f010f';
-import { gash } from './demon.js?v=5c2f010f';
-import { wstep, kadr, poWstepie } from './wstep.js?v=5c2f010f';
-import { string } from './batuta.js?v=5c2f010f';
-import { poglos } from './fale.js?v=5c2f010f';
-import { toon } from './toon.js?v=5c2f010f';
-import { Threads } from './rece.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { Ultimate } from './ultimate.js?v=cb0275b6';
+import { gash } from './demon.js?v=cb0275b6';
+import { wstep, kadr, poWstepie } from './wstep.js?v=cb0275b6';
+import { string } from './batuta.js?v=cb0275b6';
+import { poglos } from './fale.js?v=cb0275b6';
+import { toon } from './toon.js?v=cb0275b6';
+import { Threads } from './rece.js?v=cb0275b6';
 
 const $ = (id) => document.getElementById(id);
 const BLOOD = [3.6, .3, .22], GOLD = [3.2, 2.1, .7], PAPER = [.94, .85, .68], BONE = [.95, .9, .8];
@@ -25,7 +25,7 @@ const bez = (a, c, b, s) => [(1 - s) ** 2 * a[0] + 2 * (1 - s) * s * c[0] + s * 
 const bend = (a, b) => a === START ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : [(a[0] + b[0]) / 2, Math.max(.02, Math.min(a[1], b[1]) - .28)]; // pierwsze opadnięcie ręki jest proste
 
 /**
- * Siedem Kaźni przeciw Dyrygentowi: przejęcie orkiestry. Mag wyrywa mu batutę, staje za pulpitem i sam dyryguje.
+ * Kara główna przeciw Dyrygentowi: przejęcie orkiestry. Mag wyrywa mu batutę, staje za pulpitem i sam dyryguje.
  * Na ekranie biegnie figura dyrygencka; każde trafione uderzenie każe innej sekcji zagrać w Dyrygenta, a muzyka dokłada ten instrument.
  * Szóste to jego kontra (odbić), siódme to fermata: przytrzymać i puścić na akord całej orkiestry.
  * Ocena kliknięć i obrażenia są takie same jak w wersji na Malgora.
@@ -52,7 +52,7 @@ export class Takeover extends Ultimate {
     this.mode = mode; this.t = 0; this.red = false; if (mode === 'cut') this.wstep = 1.1; else poWstepie(this);
     const { player, boss, fx } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
-    title.textContent = { cut: 'Siedem Kaźni', broken: 'Wypadłeś z rytmu!' }[mode] || ''; title.className = mode;
+    title.textContent = { cut: 'Kara główna', broken: 'Wypadłeś z rytmu!' }[mode] || ''; title.className = mode;
     this.from = player.pos.clone();
     if (mode === 'cut') this.setup();
     const D = boss.taniec; if (D?.on) { if (mode === 'launch') D.wyrwij(); else if (mode === 'last') D.trzymany(HOLD); else if (mode === 'broken') D.zerwij(); }

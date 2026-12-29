@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { play, ucisz } from './audio.js?v=5c2f010f';
+import { play, ucisz } from './audio.js?v=cb0275b6';
 
 /**
  * Koniec walki z Bezcielesnym: „Księżyc go zabiera”, w sześciu etapach.

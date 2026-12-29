@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import { toon, seeThrough, VEIL } from './toon.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { SPELLS, suction } from './spells.js?v=5c2f010f';
-import { play, hush } from './audio.js?v=5c2f010f';
-import { lane, shared } from './fx.js?v=5c2f010f';
-import { poglos } from './fale.js?v=5c2f010f';
-import { HALF, shockwave } from './fala_malgora.js?v=5c2f010f';
-import { cutting } from './ciecie.js?v=5c2f010f';
-import { stolen } from './kradzione.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { Maw } from './pysk.js?v=5c2f010f';
-import { RuchMalgora } from './malgor_ruch.js?v=5c2f010f';
-import { Przemiana } from './przemiany.js?v=5c2f010f';
-import { bolt, gulp, gush, hungryEnd, hungrySun, inkHit, post, rip, strand, sunBreak, sunFall, sunShard } from './nadgryzione.js?v=5c2f010f';
-import { chips, seeMage, star } from './nadgryziony_tusz.js?v=5c2f010f';
+import { toon, seeThrough, VEIL } from './toon.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { SPELLS, suction } from './spells.js?v=cb0275b6';
+import { play, hush } from './audio.js?v=cb0275b6';
+import { lane, shared } from './fx.js?v=cb0275b6';
+import { poglos } from './fale.js?v=cb0275b6';
+import { HALF, shockwave } from './fala_malgora.js?v=cb0275b6';
+import { cutting } from './ciecie.js?v=cb0275b6';
+import { stolen } from './kradzione.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { Maw } from './pysk.js?v=cb0275b6';
+import { RuchMalgora } from './malgor_ruch.js?v=cb0275b6';
+import { Przemiana } from './przemiany.js?v=cb0275b6';
+import { bolt, gulp, gush, hungryEnd, hungrySun, inkHit, post, rip, strand, sunBreak, sunFall, sunShard } from './nadgryzione.js?v=cb0275b6';
+import { chips, seeMage, star } from './nadgryziony_tusz.js?v=cb0275b6';
 
 const HOT = [4.5, .7, .5], ORANGE = [4.5, 1.8, .4], TOXIC = [3.6, .5, 3.4];
 const GOLDEN = [2.4, 1.5, .15]; // złoty znacznik = po uderzeniu ruszy jeszcze fala
@@ -44,7 +44,7 @@ const COMBO = [4, 5, 6], REST = [1.5, 1.4, 1.3];
  * Ogłuszenie to nagroda, a nie stan, w którym Malgor spędza walkę: po każdym przez TOUGH sekund
  * prawie nie traci równowagi (pasek szarzeje), a kolejne wymaga więcej trafień.
  */
-const STUN = { poise: 260, grow: 1.3, time: 3.4, dmg: 1.5 }, TOUGH = 15;
+export const STUN = { poise: 260, grow: 1.3, time: 3.4, dmg: 1.5 }, TOUGH = 15;
 /** Co wybiera chętniej, gdy gracz trzyma się daleko albo blisko. */
 const FAR = ["charge", "walls", "breath", "grab", "clap"], NEAR = ["breath", "slam", "fists", "rake"];
 /** Natarcie: co ile sekund rusza na odległego gracza, zanim zacznie atak z bliska. */
@@ -68,6 +68,8 @@ const STOLEN = {
   spears: 'Las włóczni: wyrywają się i polują na ciebie!',
   shade: 'Sobowtór: cienie oddają ciosy, bij w tego, z którego kapie złoto!',
   pact: 'Krwawy szał: krew tryska przed tobą, ale łatwiej go zranić!',
+  wyrok: 'Odroczony wyrok: nacina twój ślad, zejdź z niego!',
+  slowo: 'Ostatnie słowo: zamilkł. Nie strzelaj!',
 };
 /** W trakcie tych ataków karze zryw uderzeniem w miejsce lądowania. */
 const READS_DASH = ["fists", "rain", "cast", "slam", "spiral"];
@@ -84,7 +86,7 @@ const DUETS = { walls: ["wave", 1.8, 2.6], rake: ["volley", 1.2, 2.4], spiral: [
 const FEINTS = [0, 1, 2], FEINT_CHANCE = .22, FAKES = ['slam', 'charge', 'fists'];
 const DUET_CHANCE = [.35, .8, 1];
 /** Przy tych zaklęciach na ziemi i tak dużo się dzieje, więc zrywu już nie karze. */
-const stolenLoud = { chain: 1, pact: 1, cut: 1, spears: 1, shade: 1 };
+const stolenLoud = { chain: 1, pact: 1, cut: 1, spears: 1, shade: 1, wyrok: 1, slowo: 1 };
 
 /** Ślad po czterech pazurach wzdłuż pasa; uF = dokąd doszła łapa (0..1), uK = gaśnięcie. */
 export function clawMarks(w, len) {
@@ -248,16 +250,18 @@ export class Boss {
   }
 
   // ---------- obrażenia, równowaga, fazy
-  hurt(dmg, at, { big = false, poise = 0, bolt = false, source = 'spell' } = {}) {
-    const { hud, fx } = this.G;
+  hurt(dmg, at, o = {}) {
+    const { hud, fx } = this.G; let { big = false, poise = 0, bolt = false, source = 'spell' } = o;
     if (this.hp <= 0) return;
     if (this.invuln) { hud.number(at, 'odporny', '#9aa4b8'); return; }
+    if (this.milczy && source !== 'ult') return this.uslyszal(at); // skradzione Ostatnie słowo
     if (this.guarding) {
       if (bolt) return this.deflect(at);
       this.breakGuard(); poise += 45;
     }
     this.habits.dmg += dmg; if (bolt) this.habits.bolt += dmg;
-    if (this.stunned) dmg *= STUN.dmg;
+    dmg = this.G.spells.odrocz(dmg, o); // Odroczony wyrok: większa część ciosu czeka w karbach
+    if (this.stunned) { if (!o.sad) dmg *= STUN.dmg; } // karby mają już w sobie premię z chwili trafienia, więc otwarcie jej nie dolicza drugi raz
     // otwarta paszcza to słaby punkt
     else if (this.mouth > .55) { dmg *= 1.25; poise *= 1.5; }
     if (this.rage > 0) dmg *= 1.35; // w szale nie pilnuje się wcale
@@ -1363,6 +1367,8 @@ export class Boss {
         this.keep(sunBreak(fx, d.p, d.r, d.ink)); fx.light(d.p.clone().setY(3), 0xff3355, 260, .5); fx.shake(.78); play('boom');
         arena.ignite(arena.at(d.p.x, d.p.z), .8, 6);
         this.addWave(d.p, { r: .8, hold: .3 });
+      } else if (d.kind === 'wyrok') { // skradziony Odroczony wyrok: kolejne nacięcie śladu
+        gush(fx, d.p, d.r); chips(fx, d.p.clone().setY(.5), { out: 6, up: 11 }); fx.shake(.16); play('wyrokslad', d.nr, { zly: true });
       } else if (d.ink) { // skradzione zaklęcie: ink to czas, przez jaki zostaje ślad
         d.scar = this.keep(inkHit(fx, d.p, d.r, d.ink)); fx.shake(.08); play('thud');
       } else {

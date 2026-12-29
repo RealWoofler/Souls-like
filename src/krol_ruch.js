@@ -5,10 +5,10 @@
  * Ruch spoza tej listy rysuje stary układ na tej samej skórze, a przejście między nimi trwa ułamek sekundy.
  */
 import * as THREE from 'three';
-import { Cialo } from './krol_cialo.js?v=5c2f010f';
-import { Z, ROZSTAW_Z, Topielec } from './krol_topielec.js?v=5c2f010f';
-import { KL, ROZSTAW_T, Klatka } from './krol_klatka.js?v=5c2f010f';
-import { Sceny } from './krol_sceny.js?v=5c2f010f';
+import { Cialo } from './krol_cialo.js?v=cb0275b6';
+import { Z, ROZSTAW_Z, Topielec } from './krol_topielec.js?v=cb0275b6';
+import { KL, ROZSTAW_T, Klatka } from './krol_klatka.js?v=cb0275b6';
+import { Sceny } from './krol_sceny.js?v=cb0275b6';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), Q = () => new THREE.Quaternion(), arr = (v) => [v.x, v.y, v.z];
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const euler = ([yaw, pitch, roll]) => Q().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));

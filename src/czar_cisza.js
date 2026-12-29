@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { V, PAL, WZORY, rnd, clamp, lerp, sm } from './czar_baza.js?v=5c2f010f';
-import { GL, noise } from './plomien.js?v=5c2f010f';
-import { jezyki, rozbryzg, iskry } from './rysy.js?v=5c2f010f';
+import { V, PAL, WZORY, rnd, clamp, lerp, sm } from './czar_baza.js?v=cb0275b6';
+import { GL, noise } from './plomien.js?v=cb0275b6';
+import { jezyki, rozbryzg, iskry } from './rysy.js?v=cb0275b6';
 
 /**
  * Cięcie Ciszy: rozcięty zostaje sam obraz (jedno dodatkowe przejście po soczewce świata, włączone tylko na czas zaklęcia).

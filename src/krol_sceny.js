@@ -5,9 +5,9 @@
  * Przebieg, chwile i trafienia liczą krol.js, lustra.js i krol_koniec.js.
  */
 import * as THREE from 'three';
-import { P } from './krol_ruch.js?v=5c2f010f';
-import { Z } from './krol_topielec.js?v=5c2f010f';
-import { KL } from './krol_klatka.js?v=5c2f010f';
+import { P } from './krol_ruch.js?v=cb0275b6';
+import { Z } from './krol_topielec.js?v=cb0275b6';
+import { KL } from './krol_klatka.js?v=cb0275b6';
 const { clamp, lerp } = THREE.MathUtils, V = (...a) => new THREE.Vector3(...a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const CIALO = ['p', 'h', 'c', 'g'], obr = ([x, y, z], a) => { const s = Math.sin(a), c = Math.cos(a); return [c * x + s * z, y, -s * x + c * z]; };
 /** Poza z dodanymi przesunięciami części. */

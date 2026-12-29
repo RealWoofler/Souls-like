@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cloth, stroke, seam, vine, damask, painted, ROUND } from './stroj.js?v=5c2f010f';
+import { cloth, stroke, seam, vine, damask, painted, ROUND } from './stroj.js?v=cb0275b6';
 
 /** Strój Dyrygenta: rysunki na materiałach fraka, rękawów, spodni i butów. */
 const TAU = Math.PI * 2, INK = '#07040c';

@@ -1,10 +1,11 @@
-import { poglos } from './fale.js?v=5c2f010f';
+import { poglos } from './fale.js?v=cb0275b6';
 import * as THREE from 'three';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
-import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=5c2f010f';
-import { chips, scar, star } from './nadgryziony_tusz.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
+import { aimSpear, blade, bolt, inkFence, rip, seal, spearTrail, throwSpear } from './nadgryzione.js?v=cb0275b6';
+import { chips, scar, star } from './nadgryziony_tusz.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { suction } from './zacmienie.js?v=cb0275b6';
 
 const BLOOD = [3.6, .3, .2], HOT = [4.5, .7, .5], TOXIC = [3.6, .5, 3.4], TAU = Math.PI * 2;
 const RAGE = 10;
@@ -22,7 +23,7 @@ export const stolen = {
     for (const e of this.marks) fx.remove(e); this.marks.length = 0;
     this.seal?.quit(); this.seal = null;
     if (this.dusk) { this.dusk = false; world.setDark(0); }
-    this.rage = 0;
+    this.rage = 0; this.milczy = null;
   },
 
   // ---------- Cięcie Ciszy: zapada mrok i całą arenę przecinają kolejne linie, zawsze przez miejsce, w którym stoisz
@@ -300,6 +301,47 @@ export const stolen = {
   },
 
   // ---------- Krwawy pakt: rozlana krew tnie arenę promieniami, a potem wpada w szał; bije szybciej, leczy się ciosami i zalewa krwią drogę przed graczem, ale sam dostaje mocniej
+  // ---------- Odroczony wyrok: nacina posadzkę za graczem, a potem wali łapami i cały ślad otwiera się po kolei
+  *cast_wyrok() {
+    const { fx, player } = this.G, N = 5 + this.phase, EVERY = .34, R = 2.1, L = [], WARN = .95, GAP = .13; let last = null, t = EVERY;
+    this.mouthTo = .3; play('wyrokmlot', 0, { zly: true, vol: .5 }); this.gra('gasnie', N * EVERY + .3);
+    yield* this.wait(N * EVERY + .3, (k, dt) => {
+      this.turn(3, dt); this.approach(13, 4, dt); if ((t += dt) < EVERY || L.length >= N) return; t = 0; const p = this.prey.pos.clone().setY(0);
+      if (last && p.distanceTo(last) < 1.5) return; last = p; const a = Math.random() * TAU, d = new THREE.Vector3(Math.sin(a) * 1.5, 0, Math.cos(a) * 1.5);
+      L.push(p); rip(fx, p.clone().sub(d), p.clone().add(d), .8, { dur: .35, spikes: 0 }); p.znak = this.keep(scar(fx, p, 1.1, 9)); play('wyroknac', L.length, { zly: true, vol: .8 });
+    });
+    if (!L.length) L.push(this.prey.pos.clone().setY(0));
+    const home = this.pos.clone().setY(0), at = (h, y) => { const s = Math.sin(this.angle), c = Math.cos(this.angle), x = h.sx * 3.4; h.over = { x: home.x + s * 3.4 + c * x, y, z: home.z + c * 3.4 - s * x }; };
+    this.mouthTo = 1; play('charge'); this.gra('ryk', WARN); L.forEach((p, i) => { p.znak?.quit?.(); this.addDrop(p.x, p.z, R, { kind: 'wyrok', dur: WARN + i * GAP, dmg: 14, poise: 14, ink: 1.4, nr: i }); });
+    yield* this.wait(WARN - .06, (k, dt) => { home.copy(this.pos).setY(0); this.turn(2, dt); for (const h of this.hands) at(h, k < .82 ? 4 + 6 * Math.min(1, k * 2) : 10 - 9.3 * ((k - .82) / .18) ** 2); });
+    play('wyrokmlot', 0, { zly: true }); fx.shake(.5); for (const h of this.hands) star(fx, new THREE.Vector3(h.over.x, .9, h.over.z), 2, { arms: 7 });
+    yield* this.wait(L.length * GAP + .1); for (const h of this.hands) h.over = null;
+    this.mouthTo = 0; this.gra('gasnie', .4); yield* this.wait(.4);
+  },
+
+  // ---------- Ostatnie słowo: milknie z zaciśniętą paszczą. Kto wtedy w niego trafi, dostaje ryk w twarz; kto poczeka, ma chwilę na bezkarny cios
+  *cast_slowo() {
+    const { fx, hud } = this.G, ROUNDS = this.phase > 2 ? 2 : 1, HUSH = 1.5, ARC = .42, LEN = 34;
+    for (let r = 0; r < ROUNDS; r++) {
+      this.mouthTo = 0; this.hoverTo = 4.6; this.gra('gasnie', .6); play('slowocisza', 0, { zly: true }); // chwila na to, żeby kule w locie zdążyły dolecieć
+      yield* this.wait(.6, (k, dt) => { this.turn(3, dt); for (let j = perFrame(1.2, dt); j--;) suction(fx, this.center, TOXIC, 8); });
+      const M = this.milczy = { hit: false, mark: null }; hud.attack('Milczy: nie strzelaj!', HUSH); this.seal?.quit(); this.seal = seal(fx, () => this.mesh.position);
+      yield* this.wait(HUSH, (k, dt) => { if (M.hit) return; this.turn(1.5, dt); });
+      this.milczy = null; this.seal?.quit(); this.seal = null;
+      if (!M.hit) { play('slowopudlo', 0, { zly: true }); hud.number(this.center, 'Nikt się nie odezwał!', '#8ff0e0', true); this.mouthTo = 1; this.hoverTo = 3.8; this.gra('zdemaskowany', 1.3); yield* this.wait(1.3); this.mouthTo = 0; continue; }
+      const a = this.toPlayer(), WARN = .62; this.marks.push(this.tell(this.pos.clone().setY(0), { r: LEN, dur: WARN, arc: ARC, angle: a })); play('ready'); this.gra('ryk', WARN);
+      yield* this.wait(WARN, (k, dt) => { this.angle += Math.atan2(Math.sin(a - this.angle), Math.cos(a - this.angle)) * Math.min(1, dt * 14); if (k > .7) this.mouthTo = 1; });
+      play('slowokrzyk', 0, { zly: true }); fx.shake(.7); this.recoil = .8; this.marks.length = 0; const c0 = this.pos.clone().setY(0), P = this.G.player.pos, S = this.G.spells;
+      for (let i = -2; i <= 2; i++) { const b = a + i * ARC * .42, s = Math.sin(b), c = Math.cos(b), q = c0.x * s + c0.z * c, len = Math.min(LEN, -q + Math.sqrt(Math.max(1, q * q - c0.lengthSq() + ARENA_R ** 2))); rip(fx, c0, c0.clone().add(new THREE.Vector3(s * len, 0, c * len)), 1.7, { dur: .5, run: .12, spikes: i ? .8 : 1.2 }); }
+      const w = (q) => { const d = Math.atan2(q.x - c0.x, q.z - c0.z) - a; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < ARC && q.y < 5; };
+      if (S.double && w(S.double.pos)) S.absorb(); if (w(P)) this.G.player.hurt(18, c0, 24);
+      yield* this.wait(.45); this.mouthTo = 0;
+    }
+    this.hoverTo = 5.2; this.gra('gasnie', .4); yield* this.wait(.4);
+  },
+  /** Coś trafiło go w ciszy: cios przepada, a on zaraz odpowie. */
+  uslyszal(at) { const M = this.milczy, { hud, fx } = this.G; if (!M.hit) { M.hit = true; hud.number(at, 'Usłyszał!', '#ff6f8a', true); play('steal'); fx.shake(.3); this.flash = .5; star(fx, this.center.clone(), 3.4, { arms: 11, dur: .3 }); } else if (Math.random() < .3) hud.number(at, 'cisza', '#9aa4b8'); },
+
   *cast_pact() {
     const { fx, hud, scene } = this.G;
     this.castCd = 20; this.mouthTo = 1; this.hoverTo = 6.5; play('pact'); this.gra('rozrywa', .8);

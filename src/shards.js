@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { starMesh } from './ultimate.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
+import { starMesh } from './ultimate.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
 
 const COLOR = [.7, 3.2, 2.8], LIFE = 7, PULL = 4.5, MAX = 9;
 const HEAL = 1, CHARGE = 2, EVERY = 600, EATEN = 50; // co tyle obrażeń Malgor wypluwa jeden odłamek
 
-/** Pożarte zaklęcia: ranny Malgor wypluwa świecące odłamki. Leczą i ładują Siedem Kaźni, ale leżą blisko niego i szybko gasną. */
+/** Pożarte zaklęcia: ranny Malgor wypluwa świecące odłamki. Leczą i ładują Karę główną, ale leżą blisko niego i szybko gasną. */
 export class Shards {
   constructor(G) { this.G = G; this.list = []; this.reset(); }
 

@@ -4,7 +4,7 @@
  * Model: modele/rece.py (jedna dłoń, druga to jej odbicie). Kości i wagi powstają tutaj, z tych samych liczb co w skrypcie.
  */
 import * as THREE from 'three';
-import { toon } from './toon.js?v=5c2f010f';
+import { toon } from './toon.js?v=cb0275b6';
 
 const { clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2, V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

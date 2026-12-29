@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=5c2f010f';
-import { toon } from './toon.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
-import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=5c2f010f';
-import { raiseWard } from './odbicie.js?v=5c2f010f';
-import { openRift } from './rift.js?v=5c2f010f';
-import { Sciety, flames } from './sciety.js?v=5c2f010f';
-import { Fabric } from './tkanina.js?v=5c2f010f';
-import { Ruch } from './mag_ruch.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
+import { shared } from './fx.js?v=cb0275b6';
+import { toon } from './toon.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
+import { gestPose, mix as gestMix, CHARGE0, CHARGE1 } from './gesty.js?v=cb0275b6';
+import { raiseWard } from './odbicie.js?v=cb0275b6';
+import { openRift } from './rift.js?v=cb0275b6';
+import { Sciety, flames } from './sciety.js?v=cb0275b6';
+import { Fabric } from './tkanina.js?v=cb0275b6';
+import { Ruch } from './mag_ruch.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
 
 const SPEED = 9.5, JUMP = 11.5, GRAVITY = 28;
 const DASH_SPEED = 34, DASH_TIME = .2, DASH_CD = 1.1;
@@ -109,6 +109,7 @@ export class Player {
   /** Zwraca false (nietykalny), true (trafiony) albo "parry" (odbite). poise = ile równowagi traci boss po odbiciu. */
   hurt(dmg, from, poise = 6) {
     if (this.hp <= 0 || this.after()) return false;
+    if (this.G.spells?.odpowiedz(dmg)) return "parry"; // Ostatnie słowo (wyroki.js)
     if (this.parryT > 0) {
       this.parryT = 0; this.parryCd = .1; this.riposteT = 1; // w złotej sali otwiera kontrę (wrecz.js)
       this.iframes = Math.max(this.iframes, .45);
@@ -149,6 +150,7 @@ export class Player {
     const f = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
     const s = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
     let mx = -sin * f + cos * s, mz = -cos * f - sin * s;
+    const still = !!this.G.spells?.stoi; if (still) mx = mz = 0; // Ostatnie słowo: ani kroku
     const ml = Math.hypot(mx, mz); this.wish = ml > 0; // gracz trzyma kierunek (dla animacji: hamowanie zaczyna się od puszczenia klawisza)
     if (ml) { mx /= ml; mz /= ml; }
 
@@ -174,16 +176,16 @@ export class Player {
     if (input.pressed('Space')) want.jump = BUFFER;
     const thrust = this.G.melee?.cur?.dash, flying = !!thrust && !thrust.done && this.grounded; // przelot Przebicia przy ziemi: Spacja czeka i skacze zaraz po lądowaniu
     if (flying && want.jump) want.jump = BUFFER;
-    if (want.jump && !this.grounded && this.coyote <= 0 && this.plunge()) { this.diving(dt); return; }
+    if (want.jump && !this.grounded && this.coyote <= 0 && !still && this.plunge()) { this.diving(dt); return; }
     if (input.pressed('ShiftLeft', 'ShiftRight')) want.dash = BUFFER;
     if (input.pressed('Mouse2', 'KeyF')) want.parry = BUFFER;
-    if (want.parry && this.parryCd === 0) {
+    if (want.parry && this.parryCd === 0 && !still) {
       want.parry = 0;
       this.parryT = PARRY_TIME; this.parryCd = PARRY_CD;
       this.mPose = null; this.gesture(this.blade > .5 ? 'gardaO' : 'garda'); this.ward = raiseWard(this.G, this, PARRY_TIME); // garda i tarcza z run (odbicie.js)
     }
 
-    if (want.dash && this.dashCd === 0) {
+    if (want.dash && this.dashCd === 0 && !still) {
       want.dash = 0;
       if (ml) this.dashDir.set(mx, 0, mz); else this.dashDir.set(-sin, 0, -cos);
       this.dashT = DASH_TIME; this.dashCd = DASH_CD;
@@ -201,11 +203,11 @@ export class Player {
       const k = 1 - Math.exp(-(this.hurtT > .2 ? 4 : this.grounded ? 14 : 7) * dt), fast = Math.hypot(vel.x, vel.z);
       if (this.grounded && ml && fast > 6.5 && this.skid <= 0 && (vel.x * mx + vel.z * mz) / fast < -.25) { this.skid = 1; fx.burst(pos, { n: 12, color: [.34, .4, .56], speed: 3, up: 1.6, size: .45, life: .4, spread: .5 }); } // zapiera się nogą i zawraca
       const cap = SPEED * (this.mSlow ?? 1); // w ciosie kosturem mag prawie stoi, idzie go doskok
-      vel.x += (mx * cap - vel.x) * k; vel.z += (mz * cap - vel.z) * k;
+      vel.x += (mx * cap - vel.x) * k; vel.z += (mz * cap - vel.z) * k; if (still && this.hurtT <= .2) vel.x = vel.z = 0;
       vel.y -= GRAVITY * dt;
     }
     this.coyote = this.grounded ? .12 : this.coyote - dt;
-    if (want.jump && this.coyote > 0 && !flying) {
+    if (want.jump && this.coyote > 0 && !flying && !still) {
       want.jump = 0; this.leap = true; // leap: mag skoczył sam, a nie uniósł go cios (wir w tafli łapie tylko skok)
       vel.y = JUMP; this.grounded = false; this.coyote = 0; play('jump');
       fx.ring(pos, [.4, 1.2, 1.4], 1.6, .3);

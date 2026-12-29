@@ -1,9 +1,9 @@
-import { SPELLS, SLOTS } from './spells.js?v=5c2f010f';
-import { initAudio, play } from './audio.js?v=5c2f010f';
-import { drobny, pilnuj, przygotuj } from './litery.js?v=5c2f010f';
-import { KartkaWalka } from './kartka_walka.js?v=5c2f010f';
-import { KartkaWynik } from './kartka_wynik.js?v=5c2f010f';
-import { ZmianaAreny } from './kartka_arena.js?v=5c2f010f';
+import { SPELLS, SLOTS } from './spells.js?v=cb0275b6';
+import { initAudio, play } from './audio.js?v=cb0275b6';
+import { drobny, pilnuj, przygotuj } from './litery.js?v=cb0275b6';
+import { KartkaWalka } from './kartka_walka.js?v=cb0275b6';
+import { KartkaWynik } from './kartka_wynik.js?v=cb0275b6';
+import { ZmianaAreny } from './kartka_arena.js?v=cb0275b6';
 
 /**
  * Wygląd „Jedna kartka”: menu z plakatem przybitym zębem, a spod niego wystają pozostali bossowie. Ekran walki jest w kartka_walka.js, wynik w kartka_wynik.js,
@@ -39,7 +39,7 @@ export function kartka(G, { picker, settings, BOSSES }) {
   function buduj() {
     if (K) return;
     K = document.createElement('div'); K.id = 'kartka'; K.className = 'kt-ekran'; K.hidden = true;
-    K.innerHTML = `${farba('tytul', 'kt-tytul')}<div class="kt-lewa"><div class="kt-plakat"><div class="kt-arkusz"><img alt=""><div class="kt-imie" role="heading" aria-level="1"></div><p class="kt-opis" aria-live="polite"></p></div><img class="kt-zab" alt="" src="${OBR}zab.webp"></div>
+    K.innerHTML = `<img class="kt-tytul" alt="CAPITAL SIN" src="${OBR}tytul.webp"><div class="kt-lewa"><div class="kt-plakat"><div class="kt-arkusz"><img alt=""><div class="kt-imie" role="heading" aria-level="1"></div><img class="kt-grzech" alt=""><p class="kt-opis" aria-live="polite"></p></div><img class="kt-zab" alt="" src="${OBR}zab.webp"></div>
       <div id="kt-pas" role="group" aria-label="Pozostałe zaklęcia" hidden><img alt="" src="${OBR}pas.webp"><p></p></div><div id="kt-spis" hidden><img alt="" src="${OBR}spis.webp"><dl></dl></div></div>
       <div class="kt-male"><button type="button" data-co="trening">Trening</button><button type="button" data-co="ustawienia">Ustawienia</button><button type="button" data-co="sterowanie" aria-expanded="false">Sterowanie</button></div>
       <button type="button" class="kt-walcz" aria-label="Walcz">${dwie('walcz')}</button>`;
@@ -47,7 +47,7 @@ export function kartka(G, { picker, settings, BOSSES }) {
     for (const id in BOSSES) {
       const b = document.createElement('button'), [w, h] = ROZMIAR[id] ?? [290, 165]; b.type = 'button'; b.className = 'kt-rog'; b.dataset.id = id; b.setAttribute('aria-label', BOSSES[id].name); b.style.cssText = `width:calc(${w}*var(--u));height:calc(${h}*var(--u))`;
       b.innerHTML = `<img alt="" src="${OBR}rog_${id}.webp"><span hidden></span>`; b.onclick = (e) => { if (e.detail) b.blur(); wybierz(id); }; rogi[id] = b; K.querySelector('.kt-lewa').append(b);
-      const im = new Image(); im.src = `${OBR}plakat_${id}.webp`; im.decode?.().catch(() => {}); (kartka.obrazy ??= []).push(im); // plakaty są gotowe przed pierwszym kliknięciem
+      const im = new Image(); im.src = `${OBR}plakat_${id}.webp`; im.decode?.().catch(() => {}); const gr = new Image(); gr.src = `${OBR}grzech_${id}.webp`; (kartka.obrazy ??= []).push(im, gr); // plakaty są gotowe przed pierwszym kliknięciem
     }
     miejsca = SLOTS.map((s, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'kt-miejsce'; b.style.setProperty('--i', i); b.onclick = (e) => { if (e.detail) b.blur(); otworz(slot === i ? -1 : i); };
@@ -77,16 +77,17 @@ export function kartka(G, { picker, settings, BOSSES }) {
       const s = arkusz.cloneNode(true); s.classList.add('kt-stary'); s.setAttribute('aria-hidden', 'true'); s.inert = true; plakat.querySelectorAll('.kt-stary').forEach((q) => q.remove()); arkusz.after(s);
       s.animate([{ transform: 'none' }, { transform: `translateY(${-7 * U}px) rotate(2.5deg)`, offset: .16, easing: 'cubic-bezier(.5,0,.9,.5)' }, { transform: `translate(${-190 * U}px,${900 * U}px) rotate(-24deg)` }], { duration: 420, fill: 'forwards' }).onfinish = () => s.remove();
     }
-    arkusz.querySelector('img').src = `${OBR}plakat_${id}.webp`; const imie = arkusz.querySelector('.kt-imie'); imie.innerHTML = dwie(`imie_${id}`); imie.setAttribute('aria-label', BOSSES[id].name);
+    arkusz.querySelector('img').src = `${OBR}plakat_${id}.webp`; const imie = arkusz.querySelector('.kt-imie'); imie.innerHTML = dwie(`imie_${id}`); imie.setAttribute('aria-label', BOSSES[id].name); const grzech = arkusz.querySelector('.kt-grzech'); grzech.src = `${OBR}grzech_${id}.webp`; grzech.alt = BOSSES[id].sin;
     const skad = miejsce[id] ?? 0; if (byl && miejsce[id] !== undefined) { miejsce[byl] = miejsce[id]; delete miejsce[id]; } else { miejsce = {}; Object.keys(BOSSES).filter((q) => q !== id).forEach((q, i) => { miejsce[q] = i; }); }
     for (const q in rogi) { const r = rogi[q], m = miejsce[q]; r.hidden = m === undefined; if (r.hidden) continue; const [x, y, k] = ROGI[m % 3]; r.style.left = `calc(${x}*var(--u))`; r.style.top = `calc(${y}*var(--u))`; r.style.setProperty('--r', `${k}deg`); r.style.zIndex = 3 - m; }
     stan(); if (!zRuchem) return;
-    for (const a of [arkusz, zab, imie, plakat]) a.getAnimations().forEach((q) => q.cancel());
+    for (const a of [arkusz, zab, imie, grzech, plakat]) a.getAnimations().forEach((q) => q.cancel());
     const [x, y, k] = ROGI[skad % 3];
     arkusz.animate([{ transform: `translate(${(x - 190) * U}px,${(y - 150) * .45 * U}px) rotate(${k * 1.6}deg) scale(.93)` }, { transform: `translate(${-10 * U}px,${4 * U}px) rotate(-1.4deg) scale(1.015)`, offset: .8, easing: 'ease-out' }, { transform: 'none' }], { duration: ZAB - 10, easing: 'cubic-bezier(.2,.75,.3,1)' });
     zab.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${24 * U}px,${-70 * U}px) rotate(50deg)`, opacity: 0, offset: .3 }, { transform: `translate(${46 * U}px,${-150 * U}px) rotate(34deg)`, opacity: 0, offset: .62 }, { transform: `translate(${30 * U}px,${-100 * U}px) rotate(24deg)`, opacity: 1, offset: .7, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: `translate(0,${6 * U}px)`, offset: .94 }, { transform: 'none' }], { duration: ZAB + 20 });
     plakat.animate([{ transform: 'none' }, { transform: `translateY(${5 * U}px) rotate(1.1deg)` }, { transform: 'rotate(-.6deg)' }, { transform: 'none' }], { delay: ZAB, duration: 150, easing: 'ease-out' });
     imie.animate([{ transform: 'scale(2.5) rotate(-5deg)', opacity: 0 }, { transform: 'scale(1.9) rotate(-4deg)', opacity: 1, offset: .35 }, { transform: 'scale(.97)', offset: .85 }, { transform: 'none' }], { delay: IMIE - 110, duration: 130, easing: 'cubic-bezier(.6,0,1,.7)', fill: 'backwards' });
+    grzech.animate([{ transform: 'scale(1.7) rotate(4deg)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'scale(.97)', offset: .85 }, { transform: 'none' }], { delay: IMIE + 30, duration: 110, easing: 'cubic-bezier(.6,0,1,.7)', fill: 'backwards' });
     imie.querySelector('i').animate([{ transform: 'none' }, { transform: `translate(${11 * U}px,${-8 * U}px)`, offset: .5 }, {}], { delay: IMIE, duration: 120, fill: 'backwards' });
     K.animate([{ transform: 'none' }, { transform: `translate(${3 * U}px,${4 * U}px)` }, { transform: `translate(${-2 * U}px,${-1 * U}px)` }, { transform: 'none' }], { delay: IMIE, duration: 110 });
     rogi[byl]?.animate([{ transform: `translateX(${-210 * U}px) rotate(0deg)` }, { transform: `translateX(${12 * U}px) rotate(${ROGI[miejsce[byl] % 3][2] * 1.5}deg)`, offset: .75 }, {}], { delay: 150, duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
@@ -111,8 +112,9 @@ export function kartka(G, { picker, settings, BOSSES }) {
     if (slot < 0) return; const reszta = SPELLS.filter((s) => !hand.some((h) => h.id === s.id)), klucz = reszta.map((s) => s.id).join();
     if (pas.dataset.co !== klucz) {
       pas.dataset.co = klucz; const fokus = pas.contains(document.activeElement); pas.querySelectorAll('.kt-karta').forEach((q) => q.remove()); nad = null;
+      const kol = reszta.length === 5 || reszta.length === 6 ? 3 : 4, rz = Math.ceil(reszta.length / kol); pas.style.setProperty('--kol', kol); pas.style.setProperty('--rz', rz); pas.querySelector('img').src = `${OBR}${rz > 1 ? 'spis' : 'pas'}.webp`; // wyższa kartka ma własny papier, żeby strzępy się nie rozciągały
       reszta.forEach((s, i) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'kt-karta'; b.dataset.id = s.id; b.style.setProperty('--i', i); b.innerHTML = `${znak(s.id)}<span class="kt-nazwa"></span>`; podpisz(b.lastElementChild, s, true);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'kt-karta'; b.dataset.id = s.id; b.style.setProperty('--x', i % kol); b.style.setProperty('--y', Math.floor(i / kol)); b.innerHTML = `${znak(s.id)}<span class="kt-nazwa"></span>`; podpisz(b.lastElementChild, s, true);
         b.onclick = (e) => { if (e.detail) b.blur(); wloz(s.id, slot); }; b.onpointerenter = b.onfocus = () => { nad = s.id; opis(); }; b.onpointerleave = b.onblur = () => { nad = null; opis(); }; pas.insertBefore(b, pas.lastElementChild);
       });
       if (fokus) pas.querySelector('.kt-karta')?.focus();
@@ -133,7 +135,7 @@ export function kartka(G, { picker, settings, BOSSES }) {
     if (!laduje && !chcialem && boss !== G.bossId) { po = false; zmien(G.bossId, widac); return; } // boss się nie wczytał albo zmienił go ktoś inny
     if (po && !laduje && !chcialem && !start.disabled) { po = false; start.click(); return; }
     const t = $('trening-btn'); trening.hidden = !t || t.hidden; trening.disabled = !!t?.disabled;
-    arkusz.querySelector('.kt-opis').textContent = laduje === boss ? 'Wczytywanie…' : BOSSES[boss].note;
+    arkusz.querySelector('.kt-opis').textContent = laduje === boss ? 'Wczytywanie…' : ''; arkusz.querySelector('.kt-grzech').hidden = laduje === boss; // pod imieniem stoi grzech, a na czas wczytywania ustępuje miejsca
     for (const id in rogi) { const zle = stary(id)?.querySelector('small')?.textContent.startsWith('Nie wczytał'); const s = rogi[id].querySelector('span'); s.hidden = !zle; s.textContent = zle ? 'Nie wczytał się' : ''; }
   }
 
@@ -160,7 +162,7 @@ export function kartka(G, { picker, settings, BOSSES }) {
   for (const id of ['menu-title', 'menu-btn', 'cine-title', 'rytm-name']) pilnuj($(id)); // tytuł, główny przycisk, tytuł supera i ranga w złotej sali
   for (const id of ['opcje-btn', 'trening-btn', 'opcje-ok', 'do-menu', 'od-nowa', 'wyjdz']) if ($(id)) pilnuj($(id), drobny);
   const panel = $('trening-panel'), dzialy = () => panel.querySelectorAll('h3:not([data-lit])').forEach((h) => drobny(h)); if (panel) { dzialy(); new MutationObserver(dzialy).observe(panel, { childList: true, subtree: true }); } // nagłówki zmieniają się z bossem
-  przygotuj(['Siedem Kaźni', 'Pauza', 'Uczta', 'Przejedzenie', 'Marsz', 'Solo', 'Tafla', 'Pęknięta tafla', 'Rysa', 'Cięcie', 'Pęknięcie', 'Burza', 'Szał', 'Rzeź', ...WYRWANI]);
+  przygotuj(['CAPITAL SIN', 'Kara główna', 'Pauza', 'Uczta', 'Przejedzenie', 'Marsz', 'Solo', 'Tafla', 'Pęknięta tafla', 'Rysa', 'Cięcie', 'Pęknięcie', 'Burza', 'Szał', 'Rzeź', ...WYRWANI]);
   const draw = picker.draw; picker.draw = function () { draw.call(this); rysuj(); }; // zestaw zmieniony w treningu widać i tutaj
   new MutationObserver(() => { if (overlay.hidden) { pokaz(false); wynik.schowaj(); } }).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
   for (const id of ['menu-btn', 'trening-btn']) $(id)?.addEventListener('click', () => { if (chcialem) gotowe(); }, true);

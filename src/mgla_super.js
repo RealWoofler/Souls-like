@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { Ultimate } from './ultimate.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { wstep, kadr, poWstepie, WYBUCH } from './wstep.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { Ultimate } from './ultimate.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { wstep, kadr, poWstepie, WYBUCH } from './wstep.js?v=cb0275b6';
 
 /**
- * Siedem Kaźni przeciw Bezcielesnemu: Zaćmienie. Mag porywa go wysoko przed tarczę księżyca i świat robi się teatrem cieni: obaj są czarni, a kolor ma tylko fioletowy ogień.
+ * Kara główna przeciw Bezcielesnemu: Zaćmienie. Mag porywa go wysoko przed tarczę księżyca i świat robi się teatrem cieni: obaj są czarni, a kolor ma tylko fioletowy ogień.
  * Każde cięcie zostawia w powietrzu ognisty łuk i zasłania kawałek księżyca. Siódmy cios spada pionowo w chwili pełnego zaćmienia. Księżyc jest tylko zasłonięty: po ciosie wraca cały.
  * Rytm, ocena kliknięć i obrażenia są takie same jak w innych wersjach.
  */
@@ -104,7 +104,7 @@ export class Zacmienie extends Ultimate {
 
   go(mode) {
     this.mode = mode; this.t = 0; this.red = false; this.wstep = mode === 'cut' ? WSTEP : 0; const { fx, player, boss } = this.G, title = $('cine-title');
-    $('combo').hidden = mode !== 'combo' && mode !== 'last'; title.textContent = { cut: 'Siedem Kaźni', broken: `${boss.name} się wyrwał!` }[mode] || ''; title.className = mode; this.from = player.pos.clone(); this.bossFrom = boss.hover;
+    $('combo').hidden = mode !== 'combo' && mode !== 'last'; title.textContent = { cut: 'Kara główna', broken: `${boss.name} się wyrwał!` }[mode] || ''; title.className = mode; this.from = player.pos.clone(); this.bossFrom = boss.hover;
     if (mode === 'cut') wstep(this); else poWstepie(this);
     if (mode === 'launch') { boss.obraz?.teatr(0, 1); play('dash'); player.grounded = false; this.hit = false; }
     if (mode === 'combo') { this.period = .95; this.beatStart(); }

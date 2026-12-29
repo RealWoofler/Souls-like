@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { ZAR, luk, jezyki, rozbryzg, iskry, pas, ognie, pekniecie, grot } from './rysy.js?v=5c2f010f';
-import { fala, wstrzas } from './sala.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { ZAR, luk, jezyki, rozbryzg, iskry, pas, ognie, pekniecie, grot } from './rysy.js?v=cb0275b6';
+import { fala, wstrzas } from './sala.js?v=cb0275b6';
 
 /**
  * Efekty wszystkich ruchów ostrza poza combo (pozy: modele/mag_ostrze.py, zasady: wrecz.js, wspólny kod: popis.js). Zasada ta sama: jeden krótki, mocny rozbłysk na cios i zaraz czysto.

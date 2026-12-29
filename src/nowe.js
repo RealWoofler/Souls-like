@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { CISZA } from './czar_cisza.js?v=5c2f010f';
-import { KOSCI } from './czar_kosci.js?v=5c2f010f';
-import { SOBOWTOR } from './czar_sobowtor.js?v=5c2f010f';
-import { LACZONE } from './czar_laczone.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { CISZA } from './czar_cisza.js?v=cb0275b6';
+import { KOSCI } from './czar_kosci.js?v=cb0275b6';
+import { SOBOWTOR } from './czar_sobowtor.js?v=cb0275b6';
+import { LACZONE } from './czar_laczone.js?v=cb0275b6';
 
 const $ = (id) => document.getElementById(id), { clamp, lerp } = THREE.MathUtils;
 const BLOOD = [3.6, .3, .2];
@@ -36,9 +36,9 @@ const segment = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = clamp((
 export const more = {
   resetMore() {
     this.endSilence(); this.endDouble(); this.endBones(); for (const l of [...this.lances || []]) this.dropLance(l); // kopia listy: dropLance z niej usuwa, więc bez kopii co druga zostawała w powietrzu
-    this.lances = []; this.toThrow = 0; this.lanceT = 0; this.pactT = 0; this.owed = 0;
+    this.lances = []; this.toThrow = 0; this.lanceT = 0; this.pactT = 0; this.owed = 0; this.resetVerdicts();
   },
-  updateMore(dt) { this.updateLances(dt); this.updateJoins(dt); this.updateDouble(dt); this.updatePact(dt); },
+  updateMore(dt) { this.updateLances(dt); this.updateJoins(dt); this.updateDouble(dt); this.updatePact(dt); this.updateVerdicts(dt); },
   /** Napis na ikonie: stan zaklęcia, które właśnie trwa. */
   mark(id) {
     if (id === 'spears') { const n = this.stuck().length; return n ? { text: n, hot: this.lanceT >= RIPE } : null; }
@@ -46,13 +46,15 @@ export const more = {
     if (id === 'hole' && this.vortex) return { text: this.vortex.lit || '', hot: this.vortex.lit >= 6 };
     if (id === 'chain' && this.volts > 0) return { text: this.volts, hot: true };
     if (id === 'pact' && this.pactT > 0) return { text: Math.ceil(this.pactT), hot: true };
-    return null;
+    return this.markVerdict(id);
   },
   /** Malgor zabrał zaklęcie: to, co po nim zostało, rozpada się. */
   lose(id) {
     if (id === 'spears') { for (const l of [...this.lances]) if (l.state !== 'hole') this.crumble(l); this.toThrow = 0; }
     if (id === 'pact') { this.pactT = this.owed = 0; this.splitTwin(); }
     if (id === 'chain') this.volts = 0;
+    if (id === 'slowo') this.endSlowo();
+    if (id === 'wyrok') this.loseWyrok();
     if (id === 'spears' || id === 'chain' || id === 'meteor') this.endBones();
   },
 
@@ -149,6 +151,7 @@ export const more = {
   },
   /** Drugie wciśnięcie tego samego klawisza; zwraca true, gdy zostało zużyte. */
   second(id) {
+    if (id === 'wyrok') return this.secondVerdict(id);
     if (id !== 'spears' || (!this.toThrow && !this.stuck().length)) return false;
     if (!this.toThrow && this.lanceT > .25) this.ripOut();
     return true;

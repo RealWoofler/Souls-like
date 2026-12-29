@@ -1,7 +1,7 @@
-import { PARRY_CD } from './player.js?v=5c2f010f';
-import { TECH } from './wrecz.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
-import { drobny, odbij } from './litery.js?v=5c2f010f';
+import { PARRY_CD } from './player.js?v=cb0275b6';
+import { TECH } from './wrecz.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
+import { drobny, odbij } from './litery.js?v=cb0275b6';
 
 /**
  * Ekran walki na podartym papierze. Dane czyta z gry, niczego w niej nie zmienia; stary ekran (hud.js) liczy dalej pod spodem,
@@ -19,7 +19,7 @@ export class KartkaWalka {
     const box = this.box = el(`<div id="kt-hud" aria-hidden="true">
       <div class="kh-boss"><div class="kh-pas"><img alt="" src="${OBR}papier_boss.webp"><div class="kh-tor">${f('farba', 'kh-slad')}${f('farba', 'kh-hp')}</div><div class="kh-progi"></div><div class="kh-zeby">${`<i>${f('zab_maly')}</i>`.repeat(ZEBY)}</div></div>
         <img class="kh-glowa" alt=""><span class="kh-imie"></span><p class="kh-lekcja"></p></div>
-      <div class="kh-super"><i></i><img alt="" src="${OBR}wstazka.webp"><b class="kh-iks"></b><span>Siedem Kaźni</span></div>
+      <div class="kh-super"><i></i><img alt="" src="${OBR}wstazka.webp"><b class="kh-iks"></b><span>Kara główna</span></div>
       <div class="kh-mag"><img alt="" src="${OBR}papier_mag.webp"><div class="kh-zycie">${f('farba', 'kh-slad')}${f('farba', 'kh-hp')}<u></u></div><b class="kh-ile"></b><div class="kh-krzyze">${`<i><s></s>${f('krzyz')}</i>`.repeat(BLOKI)}</div><div class="kh-czary"></div></div>
     </div>`);
     document.getElementById('hud').prepend(box); const q = (s) => box.querySelector(s);
@@ -39,6 +39,10 @@ export class KartkaWalka {
     const { boss, bossId } = this.G; this.glowa.src = `${OBR}glowa_${bossId}.webp`; this.imie.textContent = boss.title; drobny(this.imie);
     this.progi.innerHTML = boss.limits.slice(1).map((p, i) => `<i style="left:${p * 100}%" data-at="${p}"><small>${['II', 'III', 'IV'][i]}</small></i>`).join(''); this.czysc();
   }
+  /**
+   * Trwające zaklęcie opisuje spells.mark(id): text to liczba na znaku, hot: warto działać teraz. Dodatkowo czas od 1 do 0 (farba spływa ze znaku),
+   * okno: krótka chwila na reakcję, a wynik 'trafil' albo 'pudlo' pokazuje, jak się skończyła.
+   */
   zestaw() {
     const { hand } = this.G.spells; this.czary.innerHTML = [...hand.map((s, i) => `<div class="kh-czar" style="--i:${i}">${f(`klawisz_${s.key.toLowerCase()}`, 'kh-lit')}`), ...['dash', 'parry'].map((id, i) => `<div class="kh-czar kh-maly" style="--i:${i}">`)]
       .map((h) => `${h}<div class="kh-pole"><b class="kt-farba kh-znak"><u></u></b>${f('krzyz', 'kh-skradzione')}<em></em></div></div>`).join('');
@@ -85,10 +89,11 @@ export class KartkaWalka {
     const zloto = !!melee?.on(), hand = spells.hand;
     this.pola.forEach((p, i) => {
       const t = zloto && i < 3 ? TECH[i] : null, s = hand[i], cd = i === 3 ? 1.1 : i === 4 ? PARRY_CD : t ? t.cd : s.cd, left = i === 3 ? player.dashCd : i === 4 ? player.parryCd : t ? melee.tcd[i] : spells.cds[s.id];
-      const zabrane = i < 3 && !t && boss.stolen === s.id, trwa = i < 3 && !t && !zabrane ? spells.mark(s.id) : null, stan = zabrane ? 'zabrane' : trwa ? trwa.hot ? 'goracy' : 'trwa' : left > 0 ? 'wraca' : 'gotowy';
+      const zabrane = i < 3 && !t && boss.stolen === s.id, trwa = i < 3 && !t && !zabrane ? spells.mark(s.id) : null, stan = zabrane ? 'zabrane' : trwa ? trwa.wynik ?? (trwa.okno ? 'okno' : trwa.czas !== undefined ? 'liczy' : trwa.hot ? 'goracy' : 'trwa') : left > 0 ? 'wraca' : 'gotowy';
       this.daj(`cz${i}`, t ? RYSUNEK[i] : i === 3 ? 'dash' : i === 4 ? 'parry' : s.id, (v) => { p.znak.style.cssText = url(`znak_${v}`); });
-      this.daj(`cs${i}`, stan, (v, b) => { p.d.dataset.stan = v; if (v === 'gotowy' && b && i < 3) { p.pole.animate([{ transform: 'scale(1.55) rotate(-7deg)' }, { transform: 'scale(.93)', offset: .7 }, { transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.6,0,1,.7)' }); play('kznak'); } });
-      this.daj(`cw${i}`, stan === 'wraca' ? +(1 - Math.min(1, left / cd)).toFixed(3) : 0, (v) => { p.wypel.style.transform = `scaleY(${v})`; });
+      this.daj(`cs${i}`, stan, (v, b) => { p.d.dataset.stan = v; if (v === 'gotowy' && b && i < 3) { p.pole.animate([{ transform: 'scale(1.55) rotate(-7deg)' }, { transform: 'scale(.93)', offset: .7 }, { transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.6,0,1,.7)' }); play('kznak'); } if (v === 'trafil') p.pole.animate([{ transform: 'scale(1.7) rotate(-8deg)' }, { transform: 'scale(.94)', offset: .6 }, { transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.6,0,1,.7)' }); if (v === 'pudlo') p.pole.animate([{ transform: 'scale(1.14)' }, { transform: 'translateY(9%) rotate(9deg)', offset: .4 }, { transform: 'rotate(-4deg)', offset: .7 }, { transform: 'none' }], 260); });
+      this.daj(`cg${i}`, stan === 'liczy' && !!trwa.hot, (v) => p.d.classList.toggle('goracy', v));
+      this.daj(`cw${i}`, stan === 'wraca' ? +(1 - Math.min(1, left / cd)).toFixed(3) : trwa?.czas !== undefined ? +Math.min(1, Math.max(0, trwa.czas)).toFixed(3) : 0, (v) => { p.wypel.style.transform = `scaleY(${v})`; });
       this.daj(`ct${i}`, trwa ? trwa.text : i < 3 && stan === 'wraca' ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '', (v) => { p.czas.textContent = v; p.czas.classList.toggle('dlugi', String(v).length > 2); });
     });
   }

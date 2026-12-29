@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { V, UP, TAU, PAL, WZORY, PLASKO, OUT, ink, free, tarcza, rnd, num, clamp, sm, zKostura, wypchniete, krater, skorupa, zuzel, bryla, gruz } from './czar_baza.js?v=5c2f010f';
-import { ognie, iskry, dym, pekniecie, jezyki } from './rysy.js?v=5c2f010f';
+import { V, UP, TAU, PAL, WZORY, PLASKO, OUT, ink, free, tarcza, rnd, num, clamp, sm, zKostura, wypchniete, krater, skorupa, zuzel, bryla, gruz } from './czar_baza.js?v=cb0275b6';
+import { ognie, iskry, dym, pekniecie, jezyki } from './rysy.js?v=cb0275b6';
 
 /**
  * Upadłe słońce: ogromne, konające słońce schodzi prosto z góry na miejsce, które wskazał mag.

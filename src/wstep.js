@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { iskry, pekniecie, rozbryzg } from './rysy.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { iskry, pekniecie, rozbryzg } from './rysy.js?v=cb0275b6';
 
 /**
  * Początek super ataku: mag nie ma głowy, więc bohaterem ujęcia jest ogień z jego karku.

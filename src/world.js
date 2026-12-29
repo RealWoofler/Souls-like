@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { malgorFloor } from './podloga.js?v=5c2f010f';
-import { Surroundings } from './otoczenie.js?v=5c2f010f';
-import { Teatr, deski } from './teatr.js?v=5c2f010f';
-import { Sala, salaTextures } from './sala.js?v=5c2f010f';
-import { Tafla } from './tafla.js?v=5c2f010f';
+import { malgorFloor } from './podloga.js?v=cb0275b6';
+import { Surroundings } from './otoczenie.js?v=cb0275b6';
+import { Teatr, deski } from './teatr.js?v=cb0275b6';
+import { Sala, salaTextures } from './sala.js?v=cb0275b6';
+import { Tafla } from './tafla.js?v=cb0275b6';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';

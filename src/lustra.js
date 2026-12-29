@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { play, ucisz } from './audio.js?v=5c2f010f';
-import { Ultimate } from './ultimate.js?v=5c2f010f';
-import { gash } from './demon.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { wstep, kadr, poWstepie, CISZA, WYBUCH } from './wstep.js?v=5c2f010f';
+import { play, ucisz } from './audio.js?v=cb0275b6';
+import { Ultimate } from './ultimate.js?v=cb0275b6';
+import { gash } from './demon.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { wstep, kadr, poWstepie, CISZA, WYBUCH } from './wstep.js?v=cb0275b6';
 
 /**
- * Siedem Kaźni przeciw Zatopionemu Królowi: Siedem luster. Mag stawia siedem szklanych tafli w kręgu wokół Króla
+ * Kara główna przeciw Zatopionemu Królowi: Siedem luster. Mag stawia siedem szklanych tafli w kręgu wokół Króla
  * i odbija się między nimi jak promień światła: każde trafione uderzenie to przelot na wylot przez Króla do następnego lustra,
  * a ślady przelotów rysują w powietrzu siedmioramienną gwiazdę. Dwa razy Król tnie glewią w lustro, w którym stoi mag (odbić).
  * Na koniec wszystkie lustra kierują światło w maga nad Królem, a on spada w dół słupem światła. Lustra pękają.
@@ -87,7 +87,7 @@ export class Lustra extends Ultimate {
     this.mode = mode; this.t = 0; this.red = false; this.wstep = mode === 'cut' ? 1.3 : 0;
     const { fx, player, boss } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
-    title.textContent = { cut: 'Siedem Kaźni', broken: 'Lustra pękły!' }[mode] || ''; title.className = mode;
+    title.textContent = { cut: 'Kara główna', broken: 'Lustra pękły!' }[mode] || ''; title.className = mode;
     this.from = player.pos.clone();
     if (mode === 'cut') { wstep(this); boss.go('garda', 8); boss.krolRuch?.lustraRosna(1.3); } else poWstepie(this);
     if (mode === 'launch') { play('dash'); player.grounded = false; }

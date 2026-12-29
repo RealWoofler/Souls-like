@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { copyInk } from './ciecie.js?v=5c2f010f';
-import { FACE, ink, quad } from './nadgryziony_tusz.js?v=5c2f010f';
+import { copyInk } from './ciecie.js?v=cb0275b6';
+import { FACE, ink, quad } from './nadgryziony_tusz.js?v=cb0275b6';
 
 /**
  * Przemiany Malgora: skradzione zaklęcie zmienia mu skórę, futro i oczy, a z ciała wyrastają dodatki (łuki, dym, kolce, krople...).
@@ -17,6 +17,8 @@ const noise = (x) => { const i = Math.floor(x), f = x - i, q = f * f * (3 - 2 * 
 /** Kolejność jest numerem przemiany w shaderze. */
 export const FORMS = ['chain', 'meteor', 'hole', 'spears', 'shade', 'cut', 'pact'];
 /** Po ilu sekundach rzutu zaklęcie opuszcza ciało i przemiana słabnie. Sobowtór i pakt trzymają ją do końca sztuczki albo szału. */
+/** Dwa najnowsze zaklęcia pożyczają skórę: wyrok przecina ciało jak Cięcie Ciszy, a słowo gasi je jak Zaćmienie. */
+const SKORA = { wyrok: 'cut', slowo: 'hole' };
 const LEAVES = { chain: .9, meteor: .4, hole: .7, spears: 1.2, cut: .6, shade: .5, pact: .8 };
 const CALM = .8, WEAK = .25, FULL = 1.35, CAST = 1.9;
 const WAVE = { from: .35, run: .65, back: .55 };
@@ -162,7 +164,7 @@ export class Przemiana {
   wear(id) { this.forced = id; }
   /** Od razu cała, bez fali (trening). */
   settle() { this.id = this.want; this.F = this.id ? 99 : -2; this.t = 9; this.roared = true; }
-  get want() { return this.forced !== undefined ? this.forced : this.b.stolen; }
+  get want() { const id = this.forced !== undefined ? this.forced : this.b.stolen; return SKORA[id] ?? id; }
   /** Ile przemiany widać na ciele: 0 nic, 1 cała. */
   get shown() { return sm(this.F, 2, 12); }
 

@@ -1,4 +1,4 @@
-import { trwa, cisza, ucisz, hush } from './audio.js?v=5c2f010f';
+import { trwa, cisza, ucisz, hush } from './audio.js?v=cb0275b6';
 
 /**
  * Długie dźwięki zaklęć maga. Co klatkę wynikają ze stanu zaklęć, więc cokolwiek je przerwie (super atak, koniec walki, zmiana bossa, kradzież), pętla sama gaśnie,
@@ -6,7 +6,7 @@ import { trwa, cisza, ucisz, hush } from './audio.js?v=5c2f010f';
  */
 const RIPE = 6; // włócznie dojrzewają tyle sekund (nowe.js)
 /** Uderzenia z długim ogonem: na super atak milkną, bo ma własny początek. */
-const DLUGIE = 'niebo niebop slonce sloncu ciszau koscz sob sobu burzas burzaf stoss stosf wirogs cburzas wirks blizs blizf'.split(' ');
+const DLUGIE = 'niebo niebop slonce sloncu ciszau koscz sob sobu burzas burzaf stoss stosf wirogs cburzas wirks blizs blizf wyrokmlot wyrokfinal wyrokslad slowocisza slowokrzyk slowopudlo'.split(' ');
 const WSTEP = ['swbk', 'swbd', 'swbw', 'swciag', 'swybuch']; // początek super ataku (wstep.js); gdy coś go przerwie, milknie razem z nim
 let loty = [], byl = false;
 

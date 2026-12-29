@@ -53,7 +53,7 @@ def busy(url, port, show):
         pass
     if mark == MARK:
         print(f"Gra juz dziala w innym oknie: {url}")
-    elif mark is None and "<title>Siedem Kaźni".encode() in page:
+    elif mark is None and any(f"<title>{t}".encode() in page for t in ("CAPITAL SIN", "Siedem Kaźni")):  # druga nazwa jest sprzed 29.12.2026
         print(f"Port {port} jest zajety: dziala na nim gra ze starszego serwera, moze z innego folderu: {url}")
     elif mark:
         print(f"Port {port} jest zajety: dziala na nim gra z INNEGO folderu. Zamknij tamto okno i uruchom jeszcze raz.")

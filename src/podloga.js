@@ -1,5 +1,5 @@
 ﻿import * as THREE from 'three';
-import { paintFloor } from './malowanie.js?v=5c2f010f';
+import { paintFloor } from './malowanie.js?v=cb0275b6';
 
 const TAU = Math.PI * 2;
 
@@ -7,10 +7,10 @@ const TAU = Math.PI * 2;
 export const malgorFloor = () => malowana('malgor', 16);
 
 const RYSUNKI = {
-  malgor: async () => paintFloor, deski: async () => (await import('./malowanie_sal.js?v=5c2f010f')).deski,
-  sala: async () => (await import('./malowanie_sal.js?v=5c2f010f')).sala, zlota: async () => { const { sala } = await import('./malowanie_sal.js?v=5c2f010f'); return (c) => sala(c, true); },
+  malgor: async () => paintFloor, deski: async () => (await import('./malowanie_sal.js?v=cb0275b6')).deski,
+  sala: async () => (await import('./malowanie_sal.js?v=cb0275b6')).sala, zlota: async () => { const { sala } = await import('./malowanie_sal.js?v=cb0275b6'); return (c) => sala(c, true); },
 };
-RYSUNKI.plac = async () => (await import('./malowanie_plac.js?v=5c2f010f')).plac;
+RYSUNKI.plac = async () => (await import('./malowanie_plac.js?v=cb0275b6')).plac;
 
 export function malowana(co, anisotropy = 8) {
   const tex = () => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t; };
@@ -21,7 +21,7 @@ export function malowana(co, anisotropy = 8) {
     let w, late, over = false;
     const end = async (images) => { if (over) return; over = true; clearTimeout(late); w?.terminate(); if (images) fill(images, true); else await here(); done(); }; // bez wątku maluje jak dawniej, na miejscu
     try {
-      w = new Worker(new URL('./podloga_watek.js?v=5c2f010f', import.meta.url), { type: 'module', name: co });
+      w = new Worker(new URL('./podloga_watek.js?v=cb0275b6', import.meta.url), { type: 'module', name: co });
       w.onmessage = (e) => end(e.data); // null = wątek nie umie malować
       w.onerror = (e) => { e.preventDefault?.(); end(); };
       late = setTimeout(end, 15000); // wątek zamilkł: gra nie może czekać na niego w nieskończoność

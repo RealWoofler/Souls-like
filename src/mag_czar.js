@@ -9,6 +9,7 @@ import * as THREE from 'three';
 const { clamp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), PI = Math.PI, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** in: w tyle sekund ciało wchodzi w ruch, free: od tej chwili może go przejąć ładowanie albo połączenie, steps: stopy grają kroki z klipu (inaczej stoją, dopóki nie trzeba kroku), aim: ile klatka idzie za celownikiem w górę i w dół. */
 const MOVES = {
+  wyrok: { in: .05, free: .34, steps: 1, aim: .4 }, mlot: { in: .07, free: .62, steps: 1 }, slowo: { in: .04, steps: 1 }, krzyk: { in: .03, free: .55, steps: 1 },
   s1: { in: .05, shot: 1, aim: .5 }, s2: { in: .05, shot: 1, aim: .5 }, s3: { in: .05, shot: 1, aim: .5 }, s4: { in: .05, shot: 1, aim: .5 }, pol: { in: .035, shot: 1, aim: .5 }, moc: { in: .03, shot: 1, aim: .5 }, lad: { in: .18, aim: .4 },
   chain: { in: .06, free: .5, steps: 1, aim: .45 }, hole: { in: .10, free: .80, steps: 1 }, meteor: { in: .09, free: .76, steps: 1 }, cuta: { in: .14, steps: 1 }, cutb: { in: .03, free: .46, steps: 1 }, spears: { in: .05, free: .52, steps: 1, aim: .35 },
   wyrwij: { in: .05, free: .40, steps: 1 }, shade: { in: .07, free: .56, steps: 1 }, pact: { in: .07, free: .66, steps: 1 }, zlacz: { in: .10, free: .36, steps: 0 }, garda: { in: .035, free: .28 }, odbite: { in: .03, free: .34, steps: 1 }, chwyt: { in: .14, steps: 1, loop: 1 },

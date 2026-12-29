@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { lot } from './czar_dzwiek.js?v=5c2f010f';
-import { more, PACT } from './nowe.js?v=5c2f010f';
-import { eclipse } from './zacmienie.js?v=5c2f010f';
-import { joins } from './polaczenia.js?v=5c2f010f';
-import { Pociski } from './pociski.js?v=5c2f010f';
-import { NIEBO } from './czar_niebo.js?v=5c2f010f';
-import { SLONCE } from './czar_slonce.js?v=5c2f010f';
-import { LACZONE } from './czar_laczone.js?v=5c2f010f';
-export { suction } from './zacmienie.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { lot } from './czar_dzwiek.js?v=cb0275b6';
+import { more, PACT } from './nowe.js?v=cb0275b6';
+import { eclipse } from './zacmienie.js?v=cb0275b6';
+import { joins } from './polaczenia.js?v=cb0275b6';
+import { verdicts } from './wyroki.js?v=cb0275b6';
+import { Pociski } from './pociski.js?v=cb0275b6';
+import { NIEBO } from './czar_niebo.js?v=cb0275b6';
+import { SLONCE } from './czar_slonce.js?v=cb0275b6';
+import { LACZONE } from './czar_laczone.js?v=cb0275b6';
+export { suction } from './zacmienie.js?v=cb0275b6';
 
 
 const ICONS = {
@@ -19,6 +20,8 @@ const ICONS = {
   spears: '<path d="M8 37 14 13M20 37V11M32 37 26 13"/><path d="M12 14 16 3l1 11zM17 12l3-10 3 10zM23 14l1-11 4 11z" fill="currentColor"/>',
   shade: '<path d="M27 5c-7 4-9 10-8 16l-4 16h22l-4-16c1-6 0-12-6-16z"/><path d="M14 5C7 9 5 15 6 21L3 37h9l4-16c-1-5 0-10 3-13-1-1-3-2-5-3z" fill="currentColor"/>',
   pact: '<path d="M20 3c7 10 11 16 11 22a11 11 0 0 1-22 0C9 19 13 13 20 3z"/><path d="M20 14c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="currentColor"/>',
+  wyrok: '<path d="M8 4v32M16 3v34M24 4v32M32 3v34"/><path d="M2 31 38 10"/>',
+  slowo: '<path d="M20 22V3M15 22 9 6M25 22l6-16M11 24 3 15M29 24l8-9"/><path d="M4 37c3-7 9-10 16-10s13 3 16 10l-9-3-7 4-7-4z" fill="currentColor"/>',
 };
 /** Klawisze trzech miejsc na zaklęcia. */
 export const SLOTS = [{ key: 'Q', codes: ['KeyQ', 'Digit1'] }, { key: 'E', codes: ['KeyE', 'Digit2'] }, { key: 'R', codes: ['KeyR', 'Digit3'] }];
@@ -34,6 +37,8 @@ export const SPELLS = [
   { id: 'spears', name: 'Włócznie z kości', hint: 'Wbij, odczekaj i wyrwij drugim wciśnięciem', cd: 12, color: '#efe0b4', icon: ICONS.spears },
   { id: 'shade', name: 'Sobowtór', hint: 'Cień przyjmuje trzy ciosy za ciebie i od razu oddaje je bossowi', cd: 17, color: '#a78bff', icon: ICONS.shade },
   { id: 'pact', name: 'Krwawy pakt', hint: 'Oddaj życie, trzymaj LPM i odzyskaj je trafieniami', cd: 20, color: '#ff3f56', icon: ICONS.pact },
+  { id: 'wyrok', name: 'Odroczony wyrok', hint: 'Trafienia zostają w karbach na ciele bossa. Drugie wciśnięcie otwiera je wszystkie naraz', cd: 16, color: '#b79bff', icon: ICONS.wyrok },
+  { id: 'slowo', name: 'Ostatnie słowo', hint: 'Zastygnij tuż przed ciosem, a wróci do bossa krzykiem. Na ogień pod stopami nie działa', cd: 14, color: '#e3d6ff', icon: ICONS.slowo },
 ];
 
 /** Ładowany strzał: puść w oknie PERFECT_FROM..PERFECT_TO (sekundy). */
@@ -89,6 +94,7 @@ export class Spells {
       this.quiet[s.id] = Math.max(0, (this.quiet[s.id] || 0) - dt);
       const press = input.pressed(...s.codes), wish = press ? BUFFER : this.wish[s.id] || 0, i = this.hand.indexOf(s);
       if (wish <= 0) continue;
+      if (this.stoi) { this.wish[s.id] = press ? wish : wish - dt; continue; } // Ostatnie słowo: bezruch
       this.wish[s.id] = press ? wish : wish - dt;
       if (boss.stolen === s.id) { hud.attack('To zaklęcie ma Malgor. Ogłusz go, żeby je odzyskać!', 1.5); this.refuse(s.id); continue; }
       const blade = melee?.on(), left = blade ? melee.tcd[i] : this.cds[s.id];
@@ -113,6 +119,7 @@ export class Spells {
   updateCharge(dt, input) {
     const { player, fx, hud } = this.G;
     if ((this.streakT -= dt) <= 0) this.streak = 0;
+    if (this.stoi) { this.charging = false; this.charge = 0; return; }
     if (this.pactT > 0 && !this.G.melee?.on() && !this.G.melee?.mute?.()) { // w pakcie wystarczy trzymać przycisk, każdy strzał jest idealny
       this.charging = false; this.charge = 0;
       if (this.boltCd <= 0 && (input.fire || input.pressed('Mouse0'))) { player.cast(); player.gesture?.('lekki'); this.perfectShot(true); this.twinShot(); this.boltCd = PACT.gap; }
@@ -301,3 +308,4 @@ export class Spells {
 }
 
 Object.assign(Spells.prototype, more, eclipse, joins);
+Object.defineProperties(Spells.prototype, Object.getOwnPropertyDescriptors(verdicts)); // z getterem, więc nie Object.assign

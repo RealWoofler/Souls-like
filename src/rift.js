@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ZAR, zestaw, jezyki, grot, pas, rozbryzg, iskry } from './rysy.js?v=5c2f010f';
-import { GL, LOOK, noise } from './plomien.js?v=5c2f010f';
+import { ZAR, zestaw, jezyki, grot, pas, rozbryzg, iskry } from './rysy.js?v=cb0275b6';
+import { GL, LOOK, noise } from './plomien.js?v=cb0275b6';
 
 /**
  * Zryw: mag rozpada się w ogień, przelatuje jako smuga ognia i składa się z niego po drugiej stronie.

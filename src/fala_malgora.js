@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=5c2f010f';
-import { PAL } from './nadgryziony_tusz.js?v=5c2f010f';
+import { shared } from './fx.js?v=cb0275b6';
+import { PAL } from './nadgryziony_tusz.js?v=cb0275b6';
 
 /**
  * Fala uderzeniowa Malgora: szczęki sunące pod podłogą. Dwa rzędy zębów, między nimi czarne gardło, a po obu stronach czerwony brzeg.

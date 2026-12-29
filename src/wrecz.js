@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { play, hush } from './audio.js?v=5c2f010f';
-import { CHARGE } from './spells.js?v=5c2f010f';
-import { bladeTrail } from './smuga.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { Popis, FIRE } from './popis.js?v=5c2f010f';
-import { ZLOTO } from './popis_ruchy.js?v=5c2f010f';
-import { ZAR, probki, iskry } from './rysy.js?v=5c2f010f';
-import { widmo } from './rift.js?v=5c2f010f';
-import { Ruch, loadRuch } from './mag_ruch.js?v=5c2f010f';
+import { play, hush } from './audio.js?v=cb0275b6';
+import { CHARGE } from './spells.js?v=cb0275b6';
+import { bladeTrail } from './smuga.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { Popis, FIRE } from './popis.js?v=cb0275b6';
+import { ZLOTO } from './popis_ruchy.js?v=cb0275b6';
+import { ZAR, probki, iskry } from './rysy.js?v=cb0275b6';
+import { widmo } from './rift.js?v=cb0275b6';
+import { Ruch, loadRuch } from './mag_ruch.js?v=cb0275b6';
 
 /**
  * Walka wręcz maga w złotej sali Zatopionego Króla (faza II, gdy obaj są w tym samym, złotym świecie). Bronią jest Ostrze odbicia.
@@ -22,8 +22,8 @@ import { Ruch, loadRuch } from './mag_ruch.js?v=5c2f010f';
  *   LPM, LPM, pauza, LPM  Grad: seria pchnięć, póki LPM jest wciśnięty albo klikany, na koniec długie pchnięcie
  *   W + LPM z daleka   Doskok: przelot do Króla z pchnięciem
  *   Spacja w ciosie    skok przerywa cios (z ziemi prosto w combo w powietrzu)
- * Rytm walki: trafienia różnymi ruchami podnoszą rangę (Rysa … Siedem Kaźni), powtarzanie jednego ruchu mniej, trafienie maga zrzuca o dwie;
- * im wyższa ranga, tym szybciej ładuje się Siedem Kaźni.
+ * Rytm walki: trafienia różnymi ruchami podnoszą rangę (Rysa … Kara główna), powtarzanie jednego ruchu mniej, trafienie maga zrzuca o dwie;
+ * im wyższa ranga, tym szybciej ładuje się Kara główna.
  *   odbicie, potem LPM kontra: błyskawiczne pchnięcie za odbitym ciosem Króla
  * Zaklęcia w złotej sali milczą, a Q/E/R to techniki ostrza (TECH, z własnym odnowieniem):
  *   Q ogniste widma    cięcie, a trzy widma maga wstają z ognia wokół Króla i tną po kolei, ostatnie z tyłu
@@ -114,7 +114,7 @@ const GRAD = { w: P.c3w, h: P.rh, f: P.rf, dur: .45, wind: .12, at: .5, dmg: 34,
 // Doskok: W + LPM z daleka: przelot do Króla z pchnięciem
 const DOSKOK = { w: P.rw, h: P.rh, f: P.rf, dur: .5, wind: .16, at: .55, dmg: 30, poise: 4, fx: 't', lunge: 13, step: 1, next: 1, clip: 'doskok', name: 'Doskok' };
 // Rytm walki: progi punktów i nazwy rang
-const RANKS = [[30, 'Rysa'], [100, 'Cięcie'], [190, 'Pęknięcie'], [290, 'Burza'], [400, 'Szał'], [520, 'Rzeź'], [650, 'Siedem Kaźni']];
+const RANKS = [[30, 'Rysa'], [100, 'Cięcie'], [190, 'Pęknięcie'], [290, 'Burza'], [400, 'Szał'], [520, 'Rzeź'], [650, 'Kara główna']];
 
 const RUCHY = { widma: 'widma', wir: 'wir', przeb: 'przeb', zrywc: 'zrywc', spad: '', kontra: 'kontra', wzlot: 'wzlot', lot1: 'lot1', lot2: 'lot2', lot3: 'lot3', grad: '', doskok: 'doskok' }; // dźwięk całego ruchu, liczony tak, że najgłośniej jest w chwili trafienia; pusty: ruch gra swoje dźwięki po kolei
 const comboAt = (s) => Math.max(STRIKES.indexOf(s), COMBO.indexOf(s)); // który to cios combo; -1: inny ruch

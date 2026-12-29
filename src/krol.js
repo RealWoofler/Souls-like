@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { toon } from './toon.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { Boss } from './boss.js?v=5c2f010f';
+import { toon } from './toon.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { Boss } from './boss.js?v=cb0275b6';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
-import { play } from './audio.js?v=5c2f010f';
-import { bladeTrail } from './smuga.js?v=5c2f010f';
-import { shared } from './fx.js?v=5c2f010f';
-import { Ruch } from './krol_ruch.js?v=5c2f010f';
-import { islands } from './krol_cialo.js?v=5c2f010f';
-import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=5c2f010f';
-import { Pletwa } from './krol_pletwa.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { bladeTrail } from './smuga.js?v=cb0275b6';
+import { shared } from './fx.js?v=cb0275b6';
+import { Ruch } from './krol_ruch.js?v=cb0275b6';
+import { islands } from './krol_cialo.js?v=cb0275b6';
+import { przekroj, bryla, FALE_BRYLY } from './fala_bryla.js?v=cb0275b6';
+import { Pletwa } from './krol_pletwa.js?v=cb0275b6';
 
 /**
  * Trzeci boss: Zatopiony Król. Dwie postacie na jednym szkielecie (modele/krol.py):
@@ -170,7 +170,7 @@ export class Krol extends Boss {
   /** Faza III: płaty zbroi krążące wokół Klatki zatrzymują część kul i zaklęć (ostrze z bliska bije w pełni, a gdy płaty odlecą, wszystko). */
   hurt(dmg, at, o = {}) {
     if (this.away && o.source !== 'ult') return; // przez taflę nie sięga żaden czar, tylko super atak
-    if (this.phase > 2 && !o.blade && o.source !== 'ult' && this.form === 'T' && this.J.plyty?.visible && !this.stunned && this.hp > 0 && !this.invuln) {
+    if (this.phase > 2 && !o.blade && !o.sad && o.source !== 'ult' && this.form === 'T' && this.J.plyty?.visible && !this.stunned && this.hp > 0 && !this.invuln) {
       dmg *= .55; if (at && Math.random() < .6) { this.G.fx.burst(at, { n: 8, color: [2.6, 1.9, .7], speed: 6, size: .28, life: .25 }); if (Math.random() < .3) play('deny'); }
     }
     if (this.phase > 2 && !this.audDone && this.form === 'T') { // Ostatnia audiencja zawsze przychodzi, nawet po wielkim ciosie, a żaden cios nie jest za 0
@@ -2232,7 +2232,7 @@ function waterWall(len) {
 export function* bryly(models) {
   yield new Promise((ok) => { // bez wątku fale zbuduje zwykła droga niżej
     let w; const koniec = (e) => { clearTimeout(late); w?.terminate(); for (const [k, nazwa] of [['odplyw', 'fala-odplywu'], ['sciana', 'sciana-wody']]) if (e?.data) shared(nazwa, () => { const g = new THREE.BufferGeometry(), d = e.data[k]; for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, new THREE.BufferAttribute(d[a], a === 'uv' ? 2 : 3)); for (const q of d.groups) g.addGroup(q.start, q.count, q.materialIndex); return k === 'sciana' ? g.translate(.5, 0, 0) : g; }); ok(); };
-    const late = setTimeout(koniec, 8000); try { w = new Worker(new URL('./fala_watek.js?v=5c2f010f', import.meta.url), { type: 'module' }); w.onmessage = koniec; w.onerror = (e) => { e.preventDefault?.(); koniec(); }; w.postMessage(import.meta.resolve('three')); } catch { koniec(); }
+    const late = setTimeout(koniec, 8000); try { w = new Worker(new URL('./fala_watek.js?v=cb0275b6', import.meta.url), { type: 'module' }); w.onmessage = koniec; w.onerror = (e) => { e.preventDefault?.(); koniec(); }; w.postMessage(import.meta.resolve('three')); } catch { koniec(); }
   });
   waterWall(1); yield; tide(); yield;
   let n = 0; for (const o of models.krol.children) if (o.isMesh) { islands(o.geometry); if ((n += o.geometry.attributes.position.count) > 6000) { n = 0; yield; } }

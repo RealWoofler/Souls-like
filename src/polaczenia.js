@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { play } from './audio.js?v=5c2f010f';
-import { LACZONE } from './czar_laczone.js?v=5c2f010f';
+import { play } from './audio.js?v=cb0275b6';
+import { LACZONE } from './czar_laczone.js?v=cb0275b6';
 
 /**
  * Połączenia zaklęć bez Zaćmienia, dołączane do klasy Spells. Wygląd jest w czar_laczone.js:

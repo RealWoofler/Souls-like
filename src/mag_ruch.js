@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { rest, studs } from './sciety.js?v=5c2f010f';
-import { Chod, loadPoses } from './mag_chod.js?v=5c2f010f';
-import { Czar } from './mag_czar.js?v=5c2f010f';
+import { rest, studs } from './sciety.js?v=cb0275b6';
+import { Chod, loadPoses } from './mag_chod.js?v=cb0275b6';
+import { Czar } from './mag_czar.js?v=cb0275b6';
 
 /**
  * System animacji maga: szkielet ze skórą i klipy z Blendera (modele/mag_szkielet.py, tory ruchów w modele/mag_ruchy.py, modele/mag_chod.py i modele/mag_czar.py).

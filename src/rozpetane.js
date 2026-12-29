@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { inkMaterial, inkFire } from './nowe.js?v=5c2f010f';
+import { inkMaterial, inkFire } from './nowe.js?v=cb0275b6';
 
 /**
  * Rozpętane zaklęcia z zakończenia Malgora (oddaje.js mówi, kiedy i gdzie są, a ten plik je rysuje): żywe słońce i Zaćmienie, piorun, krąg włóczni, cień maga, cięcie i strugi krwi.

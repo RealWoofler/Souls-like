@@ -26,10 +26,11 @@ body.kt-czeka #menu #menu-text { font: 600 18px/1.5 var(--pismo); color: #efe6d3
 .kt-arkusz { position: absolute; inset: 0; transform-origin: 50% 5%; will-change: transform; }
 .kt-arkusz > img { left: calc(-20 * var(--u)); top: calc(-20 * var(--u)); width: calc(540 * var(--u)); height: calc(724 * var(--u)); }
 .kt-stary { z-index: 2; pointer-events: none; }
-.kt-imie { position: absolute; left: calc(28 * var(--u)); top: calc(396 * var(--u)); width: calc(444 * var(--u)); height: calc(172 * var(--u)); transform-origin: 50% 48%; }
+.kt-imie { position: absolute; left: calc(28 * var(--u)); top: calc(386 * var(--u)); width: calc(444 * var(--u)); height: calc(172 * var(--u)); transform-origin: 50% 48%; }
 .kt-imie .kt-farba { inset: 0; }
 .kt-imie i, .kt-walcz i { color: var(--fio); transform: translate(calc(5 * var(--u)), calc(-4 * var(--u))); }
 .kt-opis { position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(547 * var(--u)); font-weight: 400; color: #cfc4b6; text-align: center; }
+.kt-ekran .kt-grzech { left: 0; right: 0; margin: auto; top: calc(531 * var(--u)); width: auto; height: calc(52 * var(--u)); }
 .kt-zab { left: calc(228 * var(--u)); top: calc(-34 * var(--u)); width: calc(43 * var(--u)); height: calc(76 * var(--u)); z-index: 4; transform-origin: 45% 86%; filter: drop-shadow(calc(3 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, .6)); }
 
 /* trzy zaklęcia u dołu kartki i pas z resztą */
@@ -42,12 +43,13 @@ body.kt-czeka #menu #menu-text { font: 600 18px/1.5 var(--pismo); color: #efe6d3
 .kt-miejsce[aria-expanded=true] .kt-nazwa, .kt-karta:hover .kt-nazwa { color: #fff; }
 .kt-miejsce[aria-expanded=true]::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: calc(1 * var(--u)); height: calc(4 * var(--u)); background: var(--fio); rotate: -1deg; }
 #kt-pas, #kt-spis { position: absolute; z-index: 4; }
-#kt-pas { left: calc(494 * var(--u)); top: calc(512 * var(--u)); width: calc(404 * var(--u)); height: calc(190 * var(--u)); rotate: 1deg; }
+/* pas rośnie w górę razem z liczbą zaklęć: --kol kolumn i --rz rzędów podaje kartka.js */
+#kt-pas { left: calc(494 * var(--u)); bottom: calc(18 * var(--u)); width: calc(404 * var(--u)); height: calc((82 + 14 * min(1, var(--rz, 1) - 1) + 108 * var(--rz, 1)) * var(--u)); rotate: 1deg; }
 #kt-pas > img, #kt-spis > img { left: calc(-15 * var(--u)); top: calc(-15 * var(--u)); width: calc(100% + 30 * var(--u)); height: calc(100% + 30 * var(--u)); }
-#kartka .kt-karta { left: calc((15 + 94 * var(--i)) * var(--u)); top: calc(14 * var(--u)); width: calc(92 * var(--u)); height: calc(108 * var(--u)); }
-#kartka .kt-karta .kt-znak { left: calc(15 * var(--u)); width: calc(62 * var(--u)); height: calc(62 * var(--u)); }
+#kartka .kt-karta { --w: calc(376 / var(--kol, 4)); left: calc((15 + var(--w) * var(--x)) * var(--u)); top: calc((14 + 108 * var(--y)) * var(--u)); width: calc((var(--w) - 2) * var(--u)); height: calc(108 * var(--u)); }
+#kartka .kt-karta .kt-znak { left: calc((var(--w) - 64) / 2 * var(--u)); width: calc(62 * var(--u)); height: calc(62 * var(--u)); }
 .kt-karta .kt-nazwa { top: calc(69 * var(--u)); white-space: normal; }
-#kt-pas p { position: absolute; left: calc(18 * var(--u)); right: calc(18 * var(--u)); top: calc(130 * var(--u)); margin: 0; font-weight: 400; font-size: max(12px, 14 * var(--u)); color: #cfc4b6; text-align: center; text-wrap: balance; }
+#kt-pas p { position: absolute; left: calc(18 * var(--u)); right: calc(18 * var(--u)); bottom: calc(10 * var(--u)); height: calc((50 + 14 * min(1, var(--rz, 1) - 1)) * var(--u)); margin: 0; font-weight: 400; font-size: max(12px, 14 * var(--u)); color: #cfc4b6; text-align: center; text-wrap: balance; }
 #kt-spis { left: calc(478 * var(--u)); top: calc(44 * var(--u)); width: calc(480 * var(--u)); height: calc(330 * var(--u)); rotate: -.8deg; }
 #kt-spis dl { position: absolute; inset: calc(20 * var(--u)) calc(20 * var(--u)) calc(14 * var(--u)) calc(26 * var(--u)); margin: 0; display: flex; flex-direction: column; justify-content: space-around; font-size: max(11.5px, 14.5 * var(--u)); }
 #kt-spis div { display: flex; }
@@ -62,7 +64,7 @@ body.kt-czeka #menu #menu-text { font: 600 18px/1.5 var(--pismo); color: #efe6d3
 #kartka .kt-rog span { position: absolute; right: calc(12 * var(--u)); top: calc(12 * var(--u)); padding: 0 calc(5 * var(--u)); background: #1c1526; font-size: max(11px, 13 * var(--u)); }
 
 /* prawa strona: tytuł, małe odnośniki, Walcz */
-.kt-tytul { right: calc(44 * var(--u)); top: calc(20 * var(--u)); width: calc(224 * var(--u)); height: calc(69 * var(--u)); opacity: .92; }
+.kt-ekran .kt-tytul { right: calc(40 * var(--u)); top: calc(22 * var(--u)); width: calc(336 * var(--u)); height: auto; }
 .kt-male { position: absolute; right: calc(58 * var(--u)); bottom: calc(152 * var(--u) + var(--y) * .4); display: flex; flex-direction: column; align-items: flex-end; gap: calc(5 * var(--u)); font-size: max(14px, 17 * var(--u)); text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .9); }
 .kt-ekran .kt-male button { position: static; padding: calc(3 * var(--u)) 0; border-bottom: 2px solid transparent; transition: transform .1s; }
 .kt-ekran .kt-male button:hover, .kt-ekran .kt-male button[aria-expanded=true] { border-color: var(--fio); transform: translateX(calc(-4 * var(--u))); }
@@ -154,6 +156,16 @@ body.kt .kh-iks[data-lit]::before { background: var(--noc); }
 #kt-hud .kh-czar:is([data-stan=trwa], [data-stan=goracy]) .kh-lit { color: var(--kosc); }
 .kh-czar[data-stan=goracy] .kh-pole { animation: kh-bije .34s ease-in-out infinite alternate; }
 @keyframes kh-bije { from { transform: scale(.94); } to { transform: scale(1.07); } }
+.kh-czar[data-stan=liczy] { --tlo: #452c6b; --farba: #a764ff; } /* Odroczony wyrok: farba spływa razem z czasem, a liczba to nacięcia */
+.kh-czar[data-stan=liczy].goracy { --tlo: #5c3a96; --farba: #d3b3ff; }
+.kh-czar[data-stan=okno] { --tlo: #8b62c9; --farba: #fff; } /* Ostatnie słowo: bezruch, wynik i przepadnięcie */
+.kh-czar[data-stan=okno] .kh-pole { transform: scale(1.14); }
+.kh-czar[data-stan=trafil] { --tlo: #c79bff; }
+.kh-czar[data-stan=pudlo] { --tlo: #40364e; }
+#kt-hud .kh-czar:is([data-stan=liczy], [data-stan=okno], [data-stan=trafil]) .kh-lit { color: var(--kosc); }
+#kt-hud .kh-czar[data-stan=pudlo] .kh-lit { color: #6f5a91; }
+#kt-hud .kh-czar[data-stan=pudlo] .kh-skradzione { display: block; color: #c4b9cb; }
+.kh-czar.goracy .kh-pole { animation: kh-bije .34s ease-in-out infinite alternate; }
 .kh-czar[data-stan=zabrane] { --tlo: #594c69; }
 #kt-hud .kh-skradzione { inset: 15%; color: #b36bff; display: none; }
 #kt-hud .kh-czar[data-stan=zabrane] .kh-skradzione { display: block; }
@@ -221,12 +233,15 @@ body.kt #cisza-opis { font-size: max(13px, 16 * var(--k)); }
 body.kt #kt-wynik .kw-ocena { --s: calc(236 * var(--u)); position: absolute; left: 67%; top: calc(296 * var(--u)); margin: calc(var(--lh) * var(--s) * -.52) 0 0 calc(var(--lw) * var(--s) * -.5); rotate: -7deg; }
 body.kt #kt-wynik .kw-ocena[data-lit]::after { background: #9a52ff; }
 body.kt #kt-wynik .kw-ocena[data-lit]::before { background: #120d14; transform: translate(calc(9 * var(--u)), calc(8 * var(--u))); }
-.kw-kreska { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); top: calc(482 * var(--u)); height: calc(9 * var(--u)); background: var(--fio); rotate: -3deg; transform-origin: 0 50%; clip-path: polygon(0 30%, 30% 0, 100% 40%, 70% 100%, 4% 90%); }
-.kw-podpis { position: absolute; left: 0; right: 0; top: calc(566 * var(--u)); margin: 0; text-align: center; }
+.kw-kreska { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); top: calc(472 * var(--u)); height: calc(9 * var(--u)); background: var(--fio); rotate: -3deg; transform-origin: 0 50%; clip-path: polygon(0 30%, 30% 0, 100% 40%, 70% 100%, 4% 90%); }
+.kw-grzech { position: absolute; left: 50%; top: calc(531 * var(--u)); height: calc(52 * var(--u)); transform: translateX(-50%); }
+.kt-ekran .kw-grzech .kt-grzech { position: static; height: 100%; }
+.kw-kreska2 { left: 3%; right: 3%; top: 46%; height: calc(5 * var(--u)); background: var(--kosc); rotate: 2deg; }
+.kw-podpis { position: absolute; left: 0; right: 0; top: calc(584 * var(--u)); margin: 0; text-align: center; }
 .kw-podpis b { display: block; font-size: calc(30 * var(--u)); line-height: 1.2; font-variant-numeric: lining-nums; }
 .kw-podpis span { font-weight: 400; color: #cfc4b6; font-size: max(12px, 16 * var(--u)); }
-.kw-zostalo { position: absolute; left: calc(46 * var(--u)); right: calc(46 * var(--u)); top: calc(622 * var(--u)); height: calc(20 * var(--u)); overflow: hidden; background: rgba(0, 0, 0, .5); }
-.przegrana .kw-podpis { top: calc(572 * var(--u)); }
+.kw-zostalo { position: absolute; left: calc(46 * var(--u)); right: calc(46 * var(--u)); top: calc(630 * var(--u)); height: calc(20 * var(--u)); overflow: hidden; background: rgba(0, 0, 0, .5); }
+.przegrana .kw-podpis { top: calc(588 * var(--u)); }
 .przegrana .kw-podpis b { font-size: calc(22 * var(--u)); }
 .kw-zostalo .kh-slad { color: transparent; }
 .kw-prawa { position: absolute; left: calc(78 * var(--u) + (100vw - 1280 * var(--u)) * .12 + 556 * var(--u)); right: calc(36 * var(--u)); top: calc(var(--y) + 46 * var(--u)); }
@@ -287,8 +302,6 @@ body.kt .wybor .karta.mam { color: #fff; } body.kt .wybor .karta.mam::before { b
 body.kt .wybor .karta:hover::before { background: #fff; }
 body.kt .wybor .karta kbd { box-shadow: none; border-radius: 0; background: none; color: #a56bff; font: 700 13px/1 var(--serif); }
 body.kt .wybor .opis b { color: #b98aff; font-style: normal; font-weight: 700; }
-body.kt .wybor [data-z=chain] { --z: url(../obrazy/menu/znak_chain.webp); } body.kt .wybor [data-z=hole] { --z: url(../obrazy/menu/znak_hole.webp); } body.kt .wybor [data-z=meteor] { --z: url(../obrazy/menu/znak_meteor.webp); }
-body.kt .wybor [data-z=cut] { --z: url(../obrazy/menu/znak_cut.webp); } body.kt .wybor [data-z=spears] { --z: url(../obrazy/menu/znak_spears.webp); } body.kt .wybor [data-z=shade] { --z: url(../obrazy/menu/znak_shade.webp); } body.kt .wybor [data-z=pact] { --z: url(../obrazy/menu/znak_pact.webp); }
 
 /* panel treningu */
 body.kt #trening { background: rgba(7, 4, 14, .3); }

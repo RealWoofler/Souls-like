@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { shared } from './fx.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
-import { Demon, gash } from './demon.js?v=5c2f010f';
-import { Chains } from './chains.js?v=5c2f010f';
-import { perFrame } from './iskry.js?v=5c2f010f';
-import { wstep, kadr, poWstepie } from './wstep.js?v=5c2f010f';
+import { shared } from './fx.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
+import { Demon, gash } from './demon.js?v=cb0275b6';
+import { Chains } from './chains.js?v=cb0275b6';
+import { perFrame } from './iskry.js?v=cb0275b6';
+import { wstep, kadr, poWstepie } from './wstep.js?v=cb0275b6';
 
 const $ = (id) => document.getElementById(id);
 const DIM = [1.5, .14, .16], EMBER = [3, .75, .2], RED = [3.6, .4, .35], GREY = [.12, .08, .12];
@@ -35,7 +35,7 @@ export function starMesh(color, size) {
   return new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), side: THREE.DoubleSide }));
 }
 
-/** Super atak „Siedem Kaźni”: wybicie w powietrze, sześć cięć w rytm i upadek siódmej gwiazdy. Mag krąży dookoła Malgora, tnie go na wylot i jak pająk oplata łańcuchami. Reszta walki wtedy stoi. */
+/** Super atak „Kara główna”: wybicie w powietrze, sześć cięć w rytm i upadek siódmej gwiazdy. Mag krąży dookoła Malgora, tnie go na wylot i jak pająk oplata łańcuchami. Reszta walki wtedy stoi. */
 export class Ultimate {
   /** parts: wspólny demon i łańcuchy, gdy super atak ma kilka wersji (przejecie.js). */
   constructor(G, parts) {
@@ -53,12 +53,12 @@ export class Ultimate {
   gain(n) {
     if (this.active || this.charge >= 100) return;
     this.charge = Math.min(100, this.charge + n * RATE);
-    if (this.charge >= 100) { play('ultready'); this.G.hud.attack('Siedem Kaźni gotowe: X', 2); }
+    if (this.charge >= 100) { play('ultready'); this.G.hud.attack('Kara główna gotowa: X', 2); }
   }
 
   /** Super atak zaczyna się od czystego stanu: mag kończy zryw, nurek, chwyt i cios, a klawisze z tej klatki już niczego nie zaczną. */
   settle() {
-    const { player, spells, input } = this.G; player.stop(true); player.hurtT = 0; spells.charging = false; spells.charge = 0; spells.wish = {}; input.endFrame();
+    const { player, spells, input } = this.G; player.stop(true); player.hurtT = 0; spells.charging = false; spells.charge = 0; spells.wish = {}; spells.hush(); input.endFrame();
   }
 
   tryStart() {
@@ -100,7 +100,7 @@ export class Ultimate {
     this.mode = mode; this.t = 0; this.red = false; this.wstep = mode === 'cut' ? 1.2 : 0;
     const { fx, player, boss } = this.G, title = $('cine-title');
     $('combo').hidden = mode !== 'combo' && mode !== 'last';
-    title.textContent = { cut: 'Siedem Kaźni', broken: `${boss.name} się wyrwał!` }[mode] || '';
+    title.textContent = { cut: 'Kara główna', broken: `${boss.name} się wyrwał!` }[mode] || '';
     title.className = mode;
     this.from = player.pos.clone(); this.bossFrom = boss.hover;
     if (mode === 'cut') wstep(this); else poWstepie(this);
@@ -152,7 +152,7 @@ export class Ultimate {
     this.red = this.mode === 'combo' && this.claws.includes(this.n);
     this.claw = this.spin; // ta łapa, w której stronę mag leci
     $('combo-key').textContent = this.red ? 'PPM' : 'LPM';
-    $('combo-hint').textContent = this.red ? 'Odbij łapę: prawy przycisk' : this.mode === 'last' ? 'Siódma kaźń: spadnij!' : 'Tnij, gdy pierścień jest złoty';
+    $('combo-hint').textContent = this.red ? 'Odbij łapę: prawy przycisk' : this.mode === 'last' ? 'Siódmy cios: spadnij!' : 'Tnij, gdy pierścień jest złoty';
   }
 
   /** Ocena kliknięcia: 2 idealnie, 1 za wcześnie, 0 pudło. */

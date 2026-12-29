@@ -1,21 +1,23 @@
 import * as THREE from 'three';
-import { Fx } from './fx.js?v=5c2f010f';
-import { Boss, clawMarks } from './boss.js?v=5c2f010f';
-import { stolen } from './kradzione.js?v=5c2f010f';
-import { suction } from './spells.js?v=5c2f010f';
-import { NIEBO } from './czar_niebo.js?v=5c2f010f';
-import { SLONCE } from './czar_slonce.js?v=5c2f010f';
-import { CISZA } from './czar_cisza.js?v=5c2f010f';
-import { KOSCI } from './czar_kosci.js?v=5c2f010f';
-import { SOBOWTOR } from './czar_sobowtor.js?v=5c2f010f';
-import { LACZONE } from './czar_laczone.js?v=5c2f010f';
-import { sunMesh, darkPillar } from './zacmienie.js?v=5c2f010f';
-import { geyser } from './zywa_arena.js?v=5c2f010f';
-import { gash } from './demon.js?v=5c2f010f';
-import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=5c2f010f';
-import { drum, ripple, poglos } from './fale.js?v=5c2f010f';
-import { openRift } from './rift.js?v=5c2f010f';
-import * as bite from './nadgryzione.js?v=5c2f010f';
+import { Fx } from './fx.js?v=cb0275b6';
+import { Boss, clawMarks } from './boss.js?v=cb0275b6';
+import { stolen } from './kradzione.js?v=cb0275b6';
+import * as WYROK from './czar_wyrok.js?v=cb0275b6';
+import * as SLOWO from './czar_slowo.js?v=cb0275b6';
+import { suction } from './spells.js?v=cb0275b6';
+import { NIEBO } from './czar_niebo.js?v=cb0275b6';
+import { SLONCE } from './czar_slonce.js?v=cb0275b6';
+import { CISZA } from './czar_cisza.js?v=cb0275b6';
+import { KOSCI } from './czar_kosci.js?v=cb0275b6';
+import { SOBOWTOR } from './czar_sobowtor.js?v=cb0275b6';
+import { LACZONE } from './czar_laczone.js?v=cb0275b6';
+import { sunMesh, darkPillar } from './zacmienie.js?v=cb0275b6';
+import { geyser } from './zywa_arena.js?v=cb0275b6';
+import { gash } from './demon.js?v=cb0275b6';
+import { thrust, arc, whirl, plunge, string, beam } from './batuta.js?v=cb0275b6';
+import { drum, ripple, poglos } from './fale.js?v=cb0275b6';
+import { openRift } from './rift.js?v=cb0275b6';
+import * as bite from './nadgryzione.js?v=cb0275b6';
 
 /**
  * Rozgrzewka shaderów: karta graficzna kompiluje je, zanim będą potrzebne w walce, a nie w chwili pierwszego ciosu.
@@ -63,7 +65,7 @@ function samples(G) {
   const S = { fx, camera: G.camera, scene: group, world: { setLens() {}, setHaze() {} } };
   const M = Object.assign(Object.create(G), { fx, scene: group, world: S.world }); // zaklęcia maga potrzebują jeszcze jego samego i bossa
   const list = [
-    ...[NIEBO, SLONCE, CISZA, KOSCI, SOBOWTOR, LACZONE].map((c) => () => c.probki(M, group)),
+    ...[NIEBO, SLONCE, CISZA, KOSCI, SOBOWTOR, LACZONE, WYROK, SLOWO].map((c) => () => c.probki(M, group)),
     () => fx.ring(v(), C, 3), () => fx.sphere(v(), C, 2), () => fx.lightning(v(), v(0, 0, 5), C),
     () => fx.telegraph(v(), { r: 3 }), () => fx.telegraph(v(), { r: 3, inner: .5 }), () => fx.telegraph(v(), { w: 2, len: 5 }),
     () => fx.telegraph(v(), { path: [v(), v(0, 0, 3), v(1, 0, 6)], w: 3 }),

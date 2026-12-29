@@ -1,21 +1,21 @@
 import * as THREE from 'three';
-import { Orchestra } from './orkiestra.js?v=5c2f010f';
-import { toon } from './toon.js?v=5c2f010f';
-import { ARENA_R } from './world.js?v=5c2f010f';
-import { Boss } from './boss.js?v=5c2f010f';
-import { thrust, arc, whirl, plunge, string, beam, Footpath, Trail } from './batuta.js?v=5c2f010f';
-import { drum, ripple, poglos } from './fale.js?v=5c2f010f';
-import { play } from './audio.js?v=5c2f010f';
-import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=5c2f010f';
-import { Pendulum } from './wahadlo.js?v=5c2f010f';
-import { Battalion, bake } from './batalion.js?v=5c2f010f';
-import { dress } from './frak.js?v=5c2f010f';
-import { Metronome } from './metronom.js?v=5c2f010f';
-import { Cien } from './cien.js?v=5c2f010f';
-import { WielkiFinal } from './wielki_final.js?v=5c2f010f';
-import * as ruch from './dyrygent_ruch.js?v=5c2f010f';
-import { Taniec } from './dyrygent_taniec.js?v=5c2f010f';
-import './dyrygent_scena.js?v=5c2f010f';
+import { Orchestra } from './orkiestra.js?v=cb0275b6';
+import { toon } from './toon.js?v=cb0275b6';
+import { ARENA_R } from './world.js?v=cb0275b6';
+import { Boss } from './boss.js?v=cb0275b6';
+import { thrust, arc, whirl, plunge, string, beam, Footpath, Trail } from './batuta.js?v=cb0275b6';
+import { drum, ripple, poglos } from './fale.js?v=cb0275b6';
+import { play } from './audio.js?v=cb0275b6';
+import { beatNow, sing, stab, MARSZ, SOLO, WALC } from './music.js?v=cb0275b6';
+import { Pendulum } from './wahadlo.js?v=cb0275b6';
+import { Battalion, bake } from './batalion.js?v=cb0275b6';
+import { dress } from './frak.js?v=cb0275b6';
+import { Metronome } from './metronom.js?v=cb0275b6';
+import { Cien } from './cien.js?v=cb0275b6';
+import { WielkiFinal } from './wielki_final.js?v=cb0275b6';
+import * as ruch from './dyrygent_ruch.js?v=cb0275b6';
+import { Taniec } from './dyrygent_taniec.js?v=cb0275b6';
+import './dyrygent_scena.js?v=cb0275b6';
 
 const S = .42;                                   // model jest w jednostkach szkicu, w grze ma około 6 wysokości
 const UARM = 3, FARM = 3, THIGH = 4.2, SHIN = 4.3; // długości kości modelu

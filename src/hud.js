@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=5c2f010f';
-import { PARRY_CD } from './player.js?v=5c2f010f';
-import { znak } from './znak.js?v=5c2f010f';
-import { TECH } from './wrecz.js?v=5c2f010f';
+import { DASH_ICON, PARRY_ICON, CHARGE } from './spells.js?v=cb0275b6';
+import { PARRY_CD } from './player.js?v=cb0275b6';
+import { znak } from './znak.js?v=cb0275b6';
+import { TECH } from './wrecz.js?v=cb0275b6';
 
 const $ = (id) => document.getElementById(id);
 const v = new THREE.Vector3();
@@ -167,8 +167,8 @@ export class Hud {
       const left = s.id === 'dash' ? player.dashCd : s.id === 'parry' ? player.parryCd : spells.cds[s.id];
       const mark = stolen ? null : spells.mark(s.id);
       el.classList.toggle('stolen', stolen); el.classList.toggle('active', !!mark); el.classList.toggle('hot', !!mark?.hot);
-      cd.style.setProperty('--p', `${mark ? 0 : left / s.cd * 100}%`);
-      time.textContent = stolen ? '✕' : mark ? mark.text : left > 0 && !move ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+      cd.style.setProperty('--p', `${mark ? (mark.czas === undefined ? 0 : (1 - mark.czas) * 100) : left / s.cd * 100}%`);
+      time.textContent = stolen || mark?.wynik === 'pudlo' ? '✕' : mark ? mark.wynik || mark.okno ? '!' : mark.text : left > 0 && !move ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
       el.classList.toggle('ready', left === 0 && !stolen);
     }
     for (let i = this.nums.length - 1; i >= 0; i--) {
